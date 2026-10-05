@@ -1,0 +1,63 @@
+# Deployment on the VM: `docker compose -f compose.prod.yml up -d --build`
+# Requires the external `mobilicat` network (shared with the Cloudflare tunnel):
+#   docker network create mobilicat
+name: mobilicat-prod
+
+# Cap container logs: the VM has little disk space
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '3'
+
+services:
+  api:
+    build:
+      context: .
+      target: production
+    image: mobilicat-api:prod
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: 8080
+      DATABASE_HOST: db
+    networks:
+      - mobilicat
+      - internal
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *logging
+
+  db:
+    image: postgis/postgis:18-3.6-alpine
+    environment:
+      POSTGRES_USER: ${DATABASE_USER:?Missing DATABASE_USER in .env}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?Missing DATABASE_PASSWORD in .env}
+      POSTGRES_DB: ${DATABASE_NAME:?Missing DATABASE_NAME in .env}
+    ports:
+      # Only reachable from the VM itself (e.g. through an SSH tunnel)
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - internal
+    restart: unless-stopped
+    logging: *logging
+
+networks:
+  mobilicat:
+    external: true
+  # Private network between the API and the database. Not `internal: true`,
+  # because Docker does not publish ports of containers on internal networks.
+  internal:
+
+volumes:
+  db-data:

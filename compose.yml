@@ -1,0 +1,43 @@
+# Local development: `cp .env.example .env && docker compose up`
+services:
+  db:
+    image: postgis/postgis:18-3.6-alpine
+    environment:
+      POSTGRES_USER: ${DATABASE_USER:?Missing .env, run cp .env.example .env}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?Missing .env, run cp .env.example .env}
+      POSTGRES_DB: ${DATABASE_NAME:?Missing .env, run cp .env.example .env}
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      # PostgreSQL 18+ images keep their data under /var/lib/postgresql
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  api:
+    build:
+      context: .
+      target: development
+    env_file: .env
+    environment:
+      DATABASE_HOST: db
+      # File events do not cross bind mounts on Docker Desktop (Windows/macOS),
+      # so the TypeScript watcher polls instead.
+      TSC_WATCHFILE: DynamicPriorityPolling
+      TSC_WATCHDIRECTORY: RecursiveDirectoryUsingDynamicPriorityPolling
+    ports:
+      - '3000:3000'
+    volumes:
+      - .:/app
+      # Keep the container's own node_modules (Linux binaries), not the host's
+      - /app/node_modules
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:

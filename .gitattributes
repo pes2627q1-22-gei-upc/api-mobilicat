@@ -1,0 +1,4 @@
+# Keep LF line endings in the repo and working tree on every OS, so Prettier
+# (endOfLine: lf) and shell scripts like .husky/pre-commit behave the same on
+# Windows, macOS and Linux.
+* text=auto eol=lf

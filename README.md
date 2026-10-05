@@ -1,0 +1,244 @@
+# Mobilicat API
+
+Backend de **Mobilicat**, una aplicació de mobilitat per a Catalunya. És una API REST feta amb [NestJS](https://nestjs.com/) i TypeScript, amb PostgreSQL + [PostGIS](https://postgis.net/) com a base de dades (via TypeORM).
+
+Aquesta és la configuració base del projecte. Inclou la validació de variables d'entorn, la base de dades amb migracions, un endpoint de salut, Swagger, Docker, el linter, el formatador i els tests.
+
+## Índex
+
+- [Requisits](#requisits)
+- [Posada en marxa amb Docker](#posada-en-marxa-amb-docker)
+- [Posada en marxa sense Docker](#posada-en-marxa-sense-docker)
+- [Connexió a la base de dades amb DBeaver](#connexió-a-la-base-de-dades-amb-dbeaver)
+- [Variables d'entorn](#variables-dentorn)
+- [Scripts disponibles](#scripts-disponibles)
+- [Migracions](#migracions)
+- [Tests](#tests)
+- [Estructura del projecte](#estructura-del-projecte)
+- [Desplegament](#desplegament)
+- [Estratègia de branques](#estratègia-de-branques)
+
+## Requisits
+
+- **Node.js 24** (LTS), instal·lat amb nvm:
+  - Linux/macOS ([nvm](https://github.com/nvm-sh/nvm)): des de l'arrel del projecte, `nvm install` i `nvm use` (llegeixen el fitxer `.nvmrc`).
+  - Windows ([nvm-windows](https://github.com/coreybutler/nvm-windows)): `nvm install 24` i `nvm use 24` (nvm-windows no llegeix `.nvmrc`).
+  - Comprova-ho amb `node -v` (ha de ser `v24.x`, com a mínim `v24.11`).
+- **Docker** amb **Docker Compose v2** (Docker Desktop a Windows/macOS). Comprova-ho amb `docker compose version`.
+- **Git**.
+
+## Posada en marxa amb Docker
+
+És la manera més senzilla: aixeca la base de dades i l'API amb recàrrega automàtica (hot reload).
+
+```bash
+npm install                # instal·la les dependències i activa el hook de pre-commit
+cp .env.example .env       # crea la configuració local (només el primer cop)
+docker compose up          # aixeca la BD (PostGIS) i l'API
+```
+
+> A Windows PowerShell 5.1 no funciona `&&`: executa les comandes d'una en una, com aquí.
+
+En arrencar, l'API executa les migracions pendents. Quan estigui en marxa:
+
+- API: <http://localhost:3000>
+- Estat de salut: <http://localhost:3000/health>
+- Swagger: <http://localhost:3000/docs> (JSON a <http://localhost:3000/docs-json>)
+
+Les rutes no porten prefix `/api`, perquè a producció l'API es serveix des del seu propi subdomini (`api.<domini>`).
+
+Quan desis un fitxer de `src/`, l'API es recompila i es reinicia sola.
+
+Comandes útils:
+
+| Comanda                           | Què fa                                                         |
+| --------------------------------- | -------------------------------------------------------------- |
+| `docker compose up -d`            | Aixeca els serveis en segon pla                                |
+| `docker compose logs -f api`      | Mostra els logs de l'API                                       |
+| `docker compose down`             | Atura els serveis (les dades de la BD es conserven)            |
+| `docker compose down -v`          | Atura els serveis i **esborra** les dades de la BD             |
+| `docker compose up --build -V`    | Reconstrueix la imatge després de canviar `package.json`       |
+| `docker compose exec api npm ...` | Executa un script dins del contenidor (p. ex. `migration:run`) |
+
+> Els `node_modules` del contenidor viuen en un volum propi. Si algú afegeix o actualitza una dependència, fes `docker compose up --build -V` perquè el contenidor les tingui.
+
+## Posada en marxa sense Docker
+
+La base de dades continua anant a Docker, però l'API s'executa directament amb npm. Va bé per depurar des de l'editor.
+
+```bash
+npm install
+cp .env.example .env       # DATABASE_HOST=localhost ja apunta a la BD del compose
+docker compose up -d db    # aixeca només la base de dades
+npm run start:dev          # API amb recàrrega automàtica a http://localhost:3000
+```
+
+Si el port `5432` ja està ocupat (per exemple, per un PostgreSQL instal·lat a l'ordinador), atura aquest servei abans d'aixecar la BD.
+
+## Connexió a la base de dades amb DBeaver
+
+Amb la BD aixecada (`docker compose up -d db`):
+
+1. A DBeaver, **Database → New Database Connection → PostgreSQL**.
+2. Omple les dades amb els valors del teu `.env`:
+
+   | Camp     | Valor                                         |
+   | -------- | --------------------------------------------- |
+   | Host     | `localhost`                                   |
+   | Port     | `5432`                                        |
+   | Database | `DATABASE_NAME` (per defecte `mobilicat`)     |
+   | Username | `DATABASE_USER` (per defecte `mobilicat`)     |
+   | Password | `DATABASE_PASSWORD` (per defecte `mobilicat`) |
+
+3. Si DBeaver t'ho demana, deixa que descarregui el driver de PostgreSQL. Després, **Test Connection → Finish**.
+
+El port només està publicat a `127.0.0.1`, així que la BD no és accessible des d'altres ordinadors de la xarxa.
+
+## Variables d'entorn
+
+Es defineixen a `.env` (que no es puja mai a git). La plantilla és [`.env.example`](.env.example). En arrencar, l'API les valida (`src/config/env.validation.ts`): si en falta alguna o té un format incorrecte, no arrenca i mostra un missatge amb tots els errors.
+
+| Variable                  | Obligatòria | Per defecte | Descripció                                                         |
+| ------------------------- | ----------- | ----------- | ------------------------------------------------------------------ |
+| `NODE_ENV`                | Sí          | —           | `development`, `production` o `test`                               |
+| `PORT`                    | No          | `3000`      | Port HTTP de l'API                                                 |
+| `DATABASE_HOST`           | Sí          | —           | Host de PostgreSQL (`localhost` fora de Docker, `db` dins)         |
+| `DATABASE_PORT`           | Sí          | —           | Port de PostgreSQL                                                 |
+| `DATABASE_USER`           | Sí          | —           | Usuari de PostgreSQL                                               |
+| `DATABASE_PASSWORD`       | Sí          | —           | Contrasenya de PostgreSQL                                          |
+| `DATABASE_NAME`           | Sí          | —           | Nom de la base de dades                                            |
+| `DATABASE_RUN_MIGRATIONS` | No          | `true`      | Executa les migracions pendents en arrencar                        |
+| `CORS_ORIGINS`            | Sí          | —           | Orígens permesos, separats per comes (`http://localhost:5173,...`) |
+| `SWAGGER_ENABLED`         | No          | `false`     | Serveix Swagger a `/docs`                                          |
+
+Les variables definides a l'entorn tenen prioritat sobre les del fitxer `.env`.
+
+## Scripts disponibles
+
+| Script                       | Què fa                                                                           |
+| ---------------------------- | -------------------------------------------------------------------------------- |
+| `npm run start`              | Arrenca l'API (sense recàrrega)                                                  |
+| `npm run start:dev`          | Arrenca l'API amb recàrrega automàtica                                           |
+| `npm run start:debug`        | Com `start:dev`, amb el depurador activat                                        |
+| `npm run start:prod`         | Arrenca la versió compilada (`dist/main.js`)                                     |
+| `npm run build`              | Compila TypeScript a `dist/`                                                     |
+| `npm run lint`               | Passa el linter (oxlint) i corregeix el que pot                                  |
+| `npm run lint:check`         | Passa el linter sense corregir res; falla amb qualsevol avís (per a la CI)       |
+| `npm run format`             | Formata tots els fitxers amb Prettier                                            |
+| `npm run format:check`       | Comprova el format sense modificar res (per a la CI)                             |
+| `npm run typecheck`          | Comprova els tipus de TypeScript (`tsc --noEmit`)                                |
+| `npm test`                   | Executa els tests unitaris                                                       |
+| `npm run test:watch`         | Tests unitaris en mode watch                                                     |
+| `npm run test:cov`           | Tests unitaris amb informe de cobertura (`coverage/`)                            |
+| `npm run test:debug`         | Tests unitaris amb el depurador activat                                          |
+| `npm run test:e2e`           | Tests end-to-end contra la BD real                                               |
+| `npm run typeorm`            | CLI de TypeORM amb el `data-source` del projecte                                 |
+| `npm run migration:generate` | Genera una migració a partir dels canvis a les entitats                          |
+| `npm run migration:create`   | Crea una migració buida                                                          |
+| `npm run migration:run`      | Executa les migracions pendents                                                  |
+| `npm run migration:revert`   | Desfà l'última migració executada                                                |
+| `npm run migration:show`     | Llista les migracions i si s'han executat (`[X]`) o no (`[ ]`)                   |
+| `npm run deploy`             | `nest deploy` (generat per Nest per a Mau, la seva plataforma; no el fem servir) |
+
+En cada commit, el hook de pre-commit (Husky + lint-staged) passa oxlint i Prettier pels fitxers que hi ha a l'stage. Si troba errors que no pot corregir, el commit es cancel·la.
+
+## Migracions
+
+L'esquema de la BD es gestiona **només amb migracions**: `synchronize` està desactivat sempre. Les migracions són a `src/database/migrations/`. La primera (`EnablePostgis`) activa l'extensió PostGIS.
+
+Totes aquestes comandes necessiten la BD aixecada. Des de l'ordinador fan servir el `.env` (`DATABASE_HOST=localhost`). Dins de Docker, posa-hi davant `docker compose exec api`.
+
+```bash
+# Genera una migració comparant les entitats (*.entity.ts) amb l'esquema actual de la BD
+npm run migration:generate -- src/database/migrations/AddStops
+
+# Crea una migració buida per escriure-la a mà
+npm run migration:create -- src/database/migrations/AddStopsIndex
+
+# Executa les migracions pendents
+npm run migration:run
+
+# Desfà l'última migració executada (repeteix-ho per desfer-ne més)
+npm run migration:revert
+
+# Mostra l'estat de les migracions
+npm run migration:show
+```
+
+- El nom del fitxer (p. ex. `AddStops`) ha d'estar en PascalCase i descriure el canvi. TypeORM hi afegeix un timestamp davant.
+- Revisa sempre la migració generada abans de pujar-la, i no modifiquis una migració que ja s'ha fusionat a `development`: crea'n una de nova.
+- Amb `DATABASE_RUN_MIGRATIONS=true` (per defecte), l'API executa les migracions pendents en arrencar, també a producció.
+- Revertir la primera migració (`EnablePostgis`) falla a la BD del compose, i és normal. La imatge `postgis/postgis` hi instal·la també `postgis_topology` i `postgis_tiger_geocoder`, que depenen de `postgis`. PostgreSQL cancel·la l'operació sense tocar res. Si vols tornar a començar de zero, fes `docker compose down -v`.
+
+## Tests
+
+```bash
+npm test                   # tests unitaris (*.spec.ts, al costat del codi)
+npm run test:cov           # amb informe de cobertura
+```
+
+Els tests **end-to-end** (`test/*.e2e-spec.ts`) aixequen l'aplicació sencera contra una BD PostGIS real:
+
+```bash
+docker compose up -d db    # cal la BD en marxa
+npm run test:e2e
+```
+
+La connexió es llegeix de les variables d'entorn `DATABASE_*`, amb el `.env` com a valor per defecte. Per apuntar-los a una altra BD (per exemple, un servei de la CI), defineix les variables abans d'executar-los:
+
+```bash
+DATABASE_HOST=127.0.0.1 DATABASE_PORT=5433 npm run test:e2e
+```
+
+## Estructura del projecte
+
+```text
+src/
+├── main.ts                  # punt d'entrada: arrenca l'API
+├── app.module.ts            # mòdul arrel
+├── config/                  # validació de les variables d'entorn (Joi)
+├── database/                # connexió TypeORM, data-source.ts (CLI) i migrations/
+├── common/                  # codi compartit (configuració global de l'app: CORS, validació, Swagger...)
+└── modules/
+    └── health/              # GET /health (PostgreSQL + PostGIS)
+test/                        # tests end-to-end
+Dockerfile                   # imatges development, build i production
+compose.yml                  # entorn de desenvolupament
+compose.prod.yml             # desplegament a la VM
+```
+
+Cada funcionalitat nova va al seu propi mòdul dins de `src/modules/`. Les entitats s'han d'anomenar `*.entity.ts` perquè TypeORM les trobi.
+
+## Desplegament
+
+A la VM es fa servir `compose.prod.yml`, amb la imatge `production` (només dependències de producció i `dist/`, executada amb l'usuari `node`). L'API escolta al port `8080` sense publicar-lo: s'hi arriba pel túnel de Cloudflare a través de la xarxa Docker externa `mobilicat`.
+
+```bash
+docker network create mobilicat                   # només el primer cop
+cp .env.example .env                              # i posa-hi valors de producció
+docker compose -f compose.prod.yml up -d --build
+```
+
+Al `.env` de producció, posa com a mínim `NODE_ENV=production`, una contrasenya forta a `DATABASE_PASSWORD`, els orígens reals a `CORS_ORIGINS` i `SWAGGER_ENABLED=false` si no vols exposar la documentació.
+
+## Estratègia de branques
+
+```text
+feature/*  ──PR──▶  development  ──PR──▶  main
+```
+
+- **`main`**: el codi desplegat. Només rep canvis per PR des de `development`.
+- **`development`**: la branca d'integració. Totes les funcionalitats s'hi fusionen abans de passar a `main`.
+- **`feature/*`**: una branca per a cada història de Taiga, creada a partir de `development`. Per exemple, `feature/TG-12-health-check`.
+
+Normes:
+
+1. No es fa mai push directe a `development` ni a `main`: tots els canvis hi entren amb una **Pull Request**.
+2. Cada PR ha de referenciar la història de Taiga amb **`TG-XX`** (al títol i al nom de la branca), per exemple: `TG-12: Endpoint de health`.
+3. Abans d'obrir la PR, comprova que passa tot:
+
+   ```bash
+   npm run lint:check && npm run format:check && npm run typecheck && npm test
+   ```
+
+4. Manté la branca al dia amb `development` i resol els conflictes abans de fusionar.

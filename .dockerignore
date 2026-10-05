@@ -1,0 +1,20 @@
+# Dependencies and build output are produced inside the image
+node_modules
+dist
+coverage
+*.tsbuildinfo
+
+# Secrets: environment variables are injected at runtime
+.env
+.env.*
+
+# Not needed to build or run the API
+.git
+.husky
+.vscode
+.idea
+*.log
+Dockerfile
+.dockerignore
+compose*.yml
+README.md

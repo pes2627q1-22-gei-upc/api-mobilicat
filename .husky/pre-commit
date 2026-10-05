@@ -1,0 +1,3 @@
+# Husky adds node_modules/.bin to PATH. Not `npx`: on Windows it is a bash
+# script, and Git clients without bash (GitHub Desktop) end up launching WSL.
+lint-staged

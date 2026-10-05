@@ -1,0 +1,7 @@
+# Prettier also skips everything in .gitignore
+package-lock.json
+
+# AI agent skills, installed and kept in sync by their own tool
+.agents/
+.claude/
+skills-lock.json

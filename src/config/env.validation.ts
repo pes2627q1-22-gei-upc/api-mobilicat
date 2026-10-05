@@ -1,0 +1,80 @@
+import Joi from 'joi';
+
+export interface EnvironmentVariables {
+  NODE_ENV: 'development' | 'production' | 'test';
+  PORT: number;
+  DATABASE_HOST: string;
+  DATABASE_PORT: number;
+  DATABASE_USER: string;
+  DATABASE_PASSWORD: string;
+  DATABASE_NAME: string;
+  DATABASE_RUN_MIGRATIONS: boolean;
+  CORS_ORIGINS: string[];
+  SWAGGER_ENABLED: boolean;
+}
+
+// Accepts a comma-separated string wherever an array is expected.
+const JoiWithCsv: Joi.Root = Joi.extend({
+  type: 'array',
+  base: Joi.array(),
+  coerce: {
+    from: 'string',
+    method: (value: string) => ({
+      value: value
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean),
+    }),
+  },
+});
+
+// An origin is scheme://host[:port], with no path or trailing slash.
+const origin = Joi.string()
+  .custom((value: string, helpers) =>
+    URL.canParse(value) && new URL(value).origin === value
+      ? value
+      : helpers.error('origin.invalid'),
+  )
+  .messages({
+    'origin.invalid':
+      '{{#label}} must be an origin like http://localhost:5173 (got "{{#value}}")',
+  });
+
+export const envValidationSchema = Joi.object<EnvironmentVariables, true>({
+  NODE_ENV: Joi.string().valid('development', 'production', 'test').required(),
+  PORT: Joi.number().port().default(3000),
+  DATABASE_HOST: Joi.string().hostname().required(),
+  DATABASE_PORT: Joi.number().port().required(),
+  DATABASE_USER: Joi.string().required(),
+  DATABASE_PASSWORD: Joi.string().required(),
+  DATABASE_NAME: Joi.string().required(),
+  DATABASE_RUN_MIGRATIONS: Joi.boolean().default(true),
+  CORS_ORIGINS: JoiWithCsv.array().items(origin).min(1).required(),
+  SWAGGER_ENABLED: Joi.boolean().default(false),
+});
+
+/**
+ * Validates and converts the raw environment (strings) into typed values.
+ * Throws with every problem listed at once so the app refuses to boot.
+ */
+export function validateEnv(
+  config: Record<string, unknown>,
+): EnvironmentVariables {
+  const { error, value } = envValidationSchema.validate(config, {
+    abortEarly: false,
+    allowUnknown: true,
+    stripUnknown: true,
+  });
+
+  if (error) {
+    const problems = error.details
+      .map((detail) => `  - ${detail.message}`)
+      .join('\n');
+    throw new Error(
+      `Invalid environment configuration:\n${problems}\n` +
+        'Check your .env file (see .env.example).',
+    );
+  }
+
+  return value;
+}

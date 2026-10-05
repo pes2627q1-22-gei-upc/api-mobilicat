@@ -1,0 +1,31 @@
+import { type INestApplication, ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import type { EnvironmentVariables } from '../config/env.validation';
+
+export const SWAGGER_PATH = 'docs';
+
+/**
+ * Global HTTP setup shared by `main.ts` and the e2e tests, so both exercise
+ * the same application.
+ */
+export function setupApp(app: INestApplication): void {
+  const config =
+    app.get<ConfigService<EnvironmentVariables, true>>(ConfigService);
+
+  app.enableCors({ origin: config.get('CORS_ORIGINS', { infer: true }) });
+  app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+  app.enableShutdownHooks();
+
+  if (config.get('SWAGGER_ENABLED', { infer: true })) {
+    const document = SwaggerModule.createDocument(
+      app,
+      new DocumentBuilder()
+        .setTitle('Mobilicat API')
+        .setDescription('Mobility API for Catalonia')
+        .build(),
+    );
+    // Serves the UI at /docs and the OpenAPI JSON at /docs-json.
+    SwaggerModule.setup(SWAGGER_PATH, app, document);
+  }
+}
