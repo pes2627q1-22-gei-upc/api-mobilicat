@@ -52,6 +52,21 @@ services:
     restart: unless-stopped
     logging: *logging
 
+  # Cloudflare Tunnel: exposes the API at https://api.mobili.cat without
+  # opening any port on the VM (outbound connection only)
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run
+    environment:
+      # Passed separately (not in .env) so the API container never sees it
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?Missing TUNNEL_TOKEN}
+    networks:
+      - mobilicat
+    depends_on:
+      - api
+    restart: unless-stopped
+    logging: *logging
+
 networks:
   mobilicat:
     external: true
