@@ -1,0 +1,84 @@
+import {
+  Check,
+  Column,
+  DeleteDateColumn,
+  Entity,
+  Index,
+  OneToMany,
+  OneToOne,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
+import { DeviceToken } from './device-token.entity';
+import { FavouriteLine } from './favourite-line.entity';
+import { FavouriteLocation } from './favourite-location.entity';
+import { FavouriteRoute } from './favourite-route.entity';
+import { UserSettings } from './user-settings.entity';
+import { UserSubscription } from './user-subscription.entity';
+
+// Only table with soft delete. Nickname and email are unique among active
+// users only, so a deleted account does not block them. Dependent rows are
+// kept on soft delete; the FKs' onDelete applies when the user is purged.
+@Entity('users')
+@Index('uq_users_nickname', ['nickname'], {
+  unique: true,
+  where: '"deleted_at" IS NULL',
+})
+@Index('uq_users_email', ['email'], {
+  unique: true,
+  where: '"deleted_at" IS NULL',
+})
+@Check('chk_users_walking_speed_pos', '"walking_speed" > 0')
+@Check('chk_users_biking_speed_pos', '"biking_speed" > 0')
+export class User {
+  @PrimaryGeneratedColumn('uuid')
+  userId: string;
+
+  /** Login name. */
+  @Column('text')
+  nickname: string;
+
+  /** Stored in lowercase by the app. */
+  @Column('text')
+  email: string;
+
+  @Column('text')
+  preferredName: string;
+
+  @Column('bytea', { select: false })
+  passwordSeed: Buffer;
+
+  @Column('bytea', { select: false })
+  passwordHash: Buffer;
+
+  @Column('boolean', { default: false })
+  isPremium: boolean;
+
+  /** m/s */
+  @Column('real', { default: 1.4 })
+  walkingSpeed: number;
+
+  /** m/s */
+  @Column('real', { default: 4.5 })
+  bikingSpeed: number;
+
+  @DeleteDateColumn({ type: 'timestamptz' })
+  deletedAt: Date | null;
+
+  @OneToOne(() => UserSettings, (settings) => settings.user)
+  settings: UserSettings | null;
+
+  @OneToMany(() => DeviceToken, (deviceToken) => deviceToken.user)
+  deviceTokens: DeviceToken[];
+
+  @OneToMany(() => UserSubscription, (subscription) => subscription.user)
+  subscriptions: UserSubscription[];
+
+  @OneToMany(() => FavouriteLocation, (favourite) => favourite.user)
+  favouriteLocations: FavouriteLocation[];
+
+  @OneToMany(() => FavouriteLine, (favourite) => favourite.user)
+  favouriteLines: FavouriteLine[];
+
+  @OneToMany(() => FavouriteRoute, (favourite) => favourite.user)
+  favouriteRoutes: FavouriteRoute[];
+}
