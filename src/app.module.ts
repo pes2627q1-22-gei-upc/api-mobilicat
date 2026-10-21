@@ -2,7 +2,19 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { validateEnv } from './config/env.validation';
 import { DatabaseModule } from './database/database.module';
+import { DeparturesModule } from './modules/departures/departures.module';
+import { HandlersModule } from './modules/handlers/handlers.module';
 import { HealthModule } from './modules/health/health.module';
+import { JourneysModule } from './modules/journeys/journeys.module';
+import { LinesModule } from './modules/lines/lines.module';
+import { LiveModule } from './modules/live/live.module';
+import { PathsModule } from './modules/paths/paths.module';
+import { ProvidersModule } from './modules/providers/providers.module';
+import { StationsModule } from './modules/stations/stations.module';
+import { StopsModule } from './modules/stops/stops.module';
+import { SystemModule } from './modules/system/system.module';
+import { TripsModule } from './modules/trips/trips.module';
+import { VehiclesModule } from './modules/vehicles/vehicles.module';
 
 @Module({
   imports: [
@@ -13,6 +25,18 @@ import { HealthModule } from './modules/health/health.module';
     }),
     DatabaseModule,
     HealthModule,
+    SystemModule,
+    ProvidersModule,
+    HandlersModule,
+    LinesModule,
+    StopsModule,
+    TripsModule,
+    PathsModule,
+    StationsModule,
+    VehiclesModule,
+    LiveModule,
+    DeparturesModule,
+    JourneysModule,
   ],
 })
 export class AppModule {}
