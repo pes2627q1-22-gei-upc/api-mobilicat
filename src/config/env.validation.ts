@@ -11,6 +11,7 @@ export interface EnvironmentVariables {
   DATABASE_RUN_MIGRATIONS: boolean;
   CORS_ORIGINS: string[];
   SWAGGER_ENABLED: boolean;
+  OTP_URL: string;
 }
 
 // Accepts a comma-separated string wherever an array is expected.
@@ -51,6 +52,9 @@ export const envValidationSchema = Joi.object<EnvironmentVariables, true>({
   DATABASE_RUN_MIGRATIONS: Joi.boolean().default(true),
   CORS_ORIGINS: JoiWithCsv.array().items(origin).min(1).required(),
   SWAGGER_ENABLED: Joi.boolean().default(false),
+  OTP_URL: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .default('http://localhost:8080'),
 });
 
 /**
