@@ -10,6 +10,9 @@ export class Agency {
   @Column('text', { nullable: true })
   sourceId: string | null;
 
+  @Column('text', { nullable: true })
+  otpFeedId: string | null;
+
   @Column('text')
   agencyName: string;
 
