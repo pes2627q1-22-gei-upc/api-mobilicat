@@ -1,4 +1,8 @@
-import { Injectable, NotImplementedException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  NotImplementedException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Agency } from '../../database/entities/gtfs/agency.entity';
@@ -19,7 +23,11 @@ export class ProvidersService {
    * The agency, or NotFoundException. Every route with :agencyId calls it
    * first; it also gives the agencyTimezone the planning routes need.
    */
-  findOneOrFail(_agencyId: string): Promise<Agency> {
-    throw new NotImplementedException();
+  async findOneOrFail(agencyId: string): Promise<Agency> {
+    const agency = await this.agenciesRepo.findOneBy({ agencyId });
+    if (!agency) {
+      throw new NotFoundException(`Agency ${agencyId} not found`);
+    }
+    return agency;
   }
 }

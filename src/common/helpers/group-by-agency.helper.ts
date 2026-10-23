@@ -3,7 +3,11 @@
  * without :agencyId. Agencies without items are left out.
  */
 export function groupByAgency<T extends { agencyId: string }>(
-  _items: readonly T[],
+  items: readonly T[],
 ): Record<string, T[]> {
-  throw new Error('Not implemented');
+  const groups: Record<string, T[]> = {};
+  for (const item of items) {
+    (groups[item.agencyId] ??= []).push(item);
+  }
+  return groups;
 }
