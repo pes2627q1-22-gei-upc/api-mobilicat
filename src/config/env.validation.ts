@@ -12,6 +12,9 @@ export interface EnvironmentVariables {
   CORS_ORIGINS: string[];
   SWAGGER_ENABLED: boolean;
   OTP_URL: string;
+  /** TMB API credentials; without them the TMB realtime feed stays off. */
+  TMB_APP_ID: string;
+  TMB_APP_KEY: string;
 }
 
 // Accepts a comma-separated string wherever an array is expected.
@@ -55,6 +58,8 @@ export const envValidationSchema = Joi.object<EnvironmentVariables, true>({
   OTP_URL: Joi.string()
     .uri({ scheme: ['http', 'https'] })
     .default('http://localhost:8080'),
+  TMB_APP_ID: Joi.string().allow('').default(''),
+  TMB_APP_KEY: Joi.string().allow('').default(''),
 });
 
 /**

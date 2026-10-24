@@ -13,6 +13,7 @@ import { ProvidersModule } from './modules/providers/providers.module';
 import { StationsModule } from './modules/stations/stations.module';
 import { StopsModule } from './modules/stops/stops.module';
 import { SystemModule } from './modules/system/system.module';
+import { TmbRealtimeModule } from './modules/tmb-realtime/tmb-realtime.module';
 import { TripsModule } from './modules/trips/trips.module';
 import { VehiclesModule } from './modules/vehicles/vehicles.module';
 
@@ -37,6 +38,7 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
     LiveModule,
     DeparturesModule,
     JourneysModule,
+    TmbRealtimeModule,
   ],
 })
 export class AppModule {}
