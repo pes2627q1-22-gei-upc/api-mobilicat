@@ -11,7 +11,8 @@ export class ProviderResponseDto {
   @ApiProperty({
     type: String,
     nullable: true,
-    description: 'agency_id in the GTFS feed',
+    example: '2:2',
+    description: 'Agency id in OpenTripPlanner (feedId:agency_id)',
   })
   sourceId: string | null;
 

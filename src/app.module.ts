@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
 import { validateEnv } from './config/env.validation';
 import { DatabaseModule } from './database/database.module';
 import { DeparturesModule } from './modules/departures/departures.module';
@@ -12,6 +13,7 @@ import { PathsModule } from './modules/paths/paths.module';
 import { ProvidersModule } from './modules/providers/providers.module';
 import { StationsModule } from './modules/stations/stations.module';
 import { StopsModule } from './modules/stops/stops.module';
+import { SyncModule } from './modules/sync/sync.module';
 import { SystemModule } from './modules/system/system.module';
 import { TripsModule } from './modules/trips/trips.module';
 import { VehiclesModule } from './modules/vehicles/vehicles.module';
@@ -23,6 +25,7 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
       cache: true,
       validate: validateEnv,
     }),
+    ScheduleModule.forRoot(),
     DatabaseModule,
     HealthModule,
     SystemModule,
@@ -37,6 +40,7 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
     LiveModule,
     DeparturesModule,
     JourneysModule,
+    SyncModule,
   ],
 })
 export class AppModule {}
