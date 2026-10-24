@@ -1,12 +1,23 @@
-import { Column, Entity, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  Entity,
+  Index,
+  OneToMany,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 import { DockingStation } from '../gbfs/docking-station.entity';
 import { Route } from './route.entity';
 
 @Entity('agencies')
+@Index('uq_agencies_source_id', ['sourceId'], { unique: true })
 export class Agency {
   @PrimaryGeneratedColumn('uuid')
   agencyId: string;
 
+  /**
+   * Agency id in OTP, `feedId:agency_id` (e.g. `2:2`): the GTFS agency_id
+   * alone can repeat across feeds. The OTP sync upserts by it.
+   */
   @Column('text', { nullable: true })
   sourceId: string | null;
 
