@@ -93,4 +93,25 @@ describe('OtpService', () => {
 
     await expect(service.getAgencies()).resolves.toEqual([agency]);
   });
+
+  describe('getAgencyRoutes', () => {
+    it('asks for the agency and returns its routes', async () => {
+      const route = { gtfsId: '2:L6', shortName: 'L6', stops: [] };
+      post.mockReturnValue(
+        of({ data: { data: { agency: { routes: [route] } } } }),
+      );
+
+      await expect(service.getAgencyRoutes('2:2')).resolves.toEqual([route]);
+      expect(post).toHaveBeenCalledWith(OTP_GRAPHQL_PATH, {
+        query: expect.stringContaining('agency(id: $id)'),
+        variables: { id: '2:2' },
+      });
+    });
+
+    it('returns an empty list when OTP does not know the agency', async () => {
+      post.mockReturnValue(of({ data: { data: { agency: null } } }));
+
+      await expect(service.getAgencyRoutes('9:9')).resolves.toEqual([]);
+    });
+  });
 });

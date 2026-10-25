@@ -1,36 +1,27 @@
-import {
-  Injectable,
-  Logger,
-  type OnApplicationBootstrap,
-} from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Not, Repository } from 'typeorm';
-import type { EnvironmentVariables } from '../../../config/env.validation';
 import { Agency } from '../../../database/entities/gtfs/agency.entity';
+import { fromOtpId } from '../../otp/otp-id.helper';
 import { OtpService } from '../../otp/otp.service';
 
 /**
  * Copies the agencies of OTP to the `agencies` table, so the API reads them
  * from the database instead of querying OTP on every request. SyncService
- * runs it every night; on startup it only runs if the table is empty.
+ * schedules it.
  */
 @Injectable()
-export class AgenciesSyncService implements OnApplicationBootstrap {
+export class AgenciesSyncService {
   private readonly logger = new Logger(AgenciesSyncService.name);
   private running = false;
 
   constructor(
-    private readonly config: ConfigService<EnvironmentVariables, true>,
     private readonly otp: OtpService,
     @InjectRepository(Agency) private readonly agenciesRepo: Repository<Agency>,
   ) {}
 
-  /** Fills the table on the first boot, in the background. */
-  async onApplicationBootstrap(): Promise<void> {
-    if (!this.config.get('OTP_SYNC_ENABLED', { infer: true })) return;
-
-    if ((await this.agenciesRepo.count()) === 0) void this.sync();
+  async isEmpty(): Promise<boolean> {
+    return (await this.agenciesRepo.count()) === 0;
   }
 
   /**
@@ -56,6 +47,7 @@ export class AgenciesSyncService implements OnApplicationBootstrap {
       await this.agenciesRepo.upsert(
         agencies.map((agency) => ({
           sourceId: agency.gtfsId,
+          otpFeedId: fromOtpId(agency.gtfsId)?.feedId ?? null,
           agencyName: agency.name,
           agencyUrl: agency.url,
           agencyTimezone: agency.timezone,
