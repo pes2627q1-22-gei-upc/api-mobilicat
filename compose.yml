@@ -25,10 +25,15 @@ services:
     env_file: .env
     environment:
       DATABASE_HOST: db
+      # OTP runs on the host with `docker run`, outside this compose
+      OTP_URL: http://host.docker.internal:8080
       # File events do not cross bind mounts on Docker Desktop (Windows/macOS),
       # so the TypeScript watcher polls instead.
       TSC_WATCHFILE: DynamicPriorityPolling
       TSC_WATCHDIRECTORY: RecursiveDirectoryUsingDynamicPriorityPolling
+    # Docker Desktop resolves host.docker.internal on its own; Linux needs this
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
     ports:
       - '3000:3000'
     volumes:

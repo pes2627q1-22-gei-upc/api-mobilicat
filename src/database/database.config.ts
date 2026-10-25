@@ -1,6 +1,7 @@
 import { extname, join } from 'node:path';
 import type { DataSourceOptions } from 'typeorm';
 import type { EnvironmentVariables } from '../config/env.validation';
+import { SnakeNamingStrategy } from './snake-naming.strategy';
 
 export type DatabaseEnv = Pick<
   EnvironmentVariables,
@@ -29,5 +30,11 @@ export function buildDataSourceOptions(env: DatabaseEnv): DataSourceOptions {
     migrations: [join(__dirname, 'migrations', `*${ext}`)],
     migrationsRun: env.DATABASE_RUN_MIGRATIONS,
     synchronize: false,
+    namingStrategy: new SnakeNamingStrategy(),
+    // Generated uuid columns default to gen_random_uuid(), built into
+    // PostgreSQL 13+, so no extension is needed. TypeORM would otherwise
+    // create extensions on connect; only migrations do it (EnablePostgis).
+    uuidExtension: 'pgcrypto',
+    installExtensions: false,
   };
 }

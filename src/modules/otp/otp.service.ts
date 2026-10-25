@@ -1,0 +1,67 @@
+import { HttpService } from '@nestjs/axios';
+import {
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { firstValueFrom } from 'rxjs';
+import type { OtpAgency } from './interfaces/otp-agency.interface';
+import { AGENCIES_QUERY } from './queries/agencies.query';
+
+export const OTP_GRAPHQL_PATH = '/otp/gtfs/v1';
+
+interface GraphQlResponse<T> {
+  data?: T | null;
+  errors?: { message: string }[];
+}
+
+@Injectable()
+export class OtpService {
+  private readonly logger = new Logger(OtpService.name);
+
+  constructor(private readonly http: HttpService) {}
+
+  /**
+   * Runs a query against the GTFS GraphQL API. Throws a 503 if OTP is not
+   * reachable or returns no data (the details are only logged); partial
+   * errors (e.g. a feed without feed_info) are only logged.
+   */
+  async graphql<T>(
+    query: string,
+    variables?: Record<string, unknown>,
+  ): Promise<T> {
+    let body: GraphQlResponse<T>;
+    try {
+      ({ data: body } = await firstValueFrom(
+        this.http.post<GraphQlResponse<T>>(OTP_GRAPHQL_PATH, {
+          query,
+          variables,
+        }),
+      ));
+    } catch (error) {
+      // Connection refused, timeout or a non-2xx status
+      this.logger.error(`OpenTripPlanner is not reachable: ${String(error)}`);
+      throw new ServiceUnavailableException('OpenTripPlanner is not reachable');
+    }
+    const messages = body.errors?.map((error) => error.message) ?? [];
+
+    if (body.data == null) {
+      this.logger.error(
+        `OTP GraphQL query failed: ${messages.join('; ') || 'no data'}`,
+      );
+      throw new ServiceUnavailableException('OpenTripPlanner query failed');
+    }
+    if (messages.length > 0) {
+      this.logger.warn(`OTP GraphQL partial errors: ${messages.join('; ')}`);
+    }
+    return body.data;
+  }
+
+  /** Every agency of every feed loaded in OTP. */
+  async getAgencies(): Promise<OtpAgency[]> {
+    const { agencies } = await this.graphql<{ agencies: OtpAgency[] }>(
+      AGENCIES_QUERY,
+    );
+    return agencies;
+  }
+}
