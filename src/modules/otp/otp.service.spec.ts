@@ -1,7 +1,7 @@
 import { HttpService } from '@nestjs/axios';
-import { Logger } from '@nestjs/common';
+import { Logger, ServiceUnavailableException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { OTP_GRAPHQL_PATH, OtpService } from './otp.service';
 
 describe('OtpService', () => {
@@ -34,13 +34,28 @@ describe('OtpService', () => {
     expect(data).toEqual({ agencies: [] });
   });
 
-  it('throws with the error messages when there is no data', async () => {
+  it('throws a 503 and logs the error messages when there is no data', async () => {
+    const error = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
     post.mockReturnValue(
       of({ data: { data: null, errors: [{ message: 'Syntax error' }] } }),
     );
 
     await expect(service.graphql('{ nope }')).rejects.toThrow(
-      'OTP GraphQL query failed: Syntax error',
+      new ServiceUnavailableException('OpenTripPlanner query failed'),
+    );
+    expect(error).toHaveBeenCalledWith(expect.stringContaining('Syntax error'));
+  });
+
+  it('throws a 503 when OTP is not reachable', async () => {
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    post.mockReturnValue(
+      throwError(() => new Error('connect ECONNREFUSED 127.0.0.1:8080')),
+    );
+
+    await expect(service.graphql('{ agencies { gtfsId } }')).rejects.toThrow(
+      new ServiceUnavailableException('OpenTripPlanner is not reachable'),
     );
   });
 

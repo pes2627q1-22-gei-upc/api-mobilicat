@@ -20,7 +20,7 @@ export class VehiclesController {
     description: 'Live vehicles of every agency, keyed by agencyId.',
   })
   @ApiOkGroupedResponse(VehicleResponseDto)
-  findAll(): Record<string, VehicleResponseDto[]> {
+  findAll(): Promise<Record<string, VehicleResponseDto[]>> {
     return this.vehiclesService.findAll();
   }
 

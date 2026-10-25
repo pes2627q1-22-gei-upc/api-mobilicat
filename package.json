@@ -53,6 +53,8 @@
     "axios": "^1.20.0",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
+    "fflate": "^0.8.3",
+    "gtfs-realtime-bindings": "^2.2.0",
     "joi": "^18.2.9",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",

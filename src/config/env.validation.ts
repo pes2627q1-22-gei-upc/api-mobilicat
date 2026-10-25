@@ -14,6 +14,9 @@ export interface EnvironmentVariables {
   OTP_URL: string;
   OTP_TIMEOUT_MS: number;
   OTP_SYNC_ENABLED: boolean;
+  /** TMB API credentials; without them the TMB realtime feed stays off. */
+  TMB_APP_ID: string;
+  TMB_APP_KEY: string;
 }
 
 // Accepts a comma-separated string wherever an array is expected.
@@ -56,9 +59,12 @@ export const envValidationSchema = Joi.object<EnvironmentVariables, true>({
   SWAGGER_ENABLED: Joi.boolean().default(false),
   OTP_URL: Joi.string()
     .uri({ scheme: ['http', 'https'] })
+    .default('http://localhost:8080')
     .required(),
   OTP_TIMEOUT_MS: Joi.number().integer().min(1).default(10000),
   OTP_SYNC_ENABLED: Joi.boolean().default(true),
+  TMB_APP_ID: Joi.string().allow('').default(''),
+  TMB_APP_KEY: Joi.string().allow('').default(''),
 });
 
 /**
