@@ -153,7 +153,7 @@ export class StationsService {
       return [];
     }
 
-    const data = await this.otpService.query<RentalStationsQueryResult>(
+    const data = await this.otpService.graphql<RentalStationsQueryResult>(
       RENTAL_STATIONS_QUERY,
     );
     const otpStationById = new Map(

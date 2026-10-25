@@ -125,7 +125,7 @@ export class VehiclesService {
     }
 
     const feeds = [...new Set(agencies.map((agency) => agency.otpFeedId))];
-    const data = await this.otpService.query<VehiclesQueryResult>(
+    const data = await this.otpService.graphql<VehiclesQueryResult>(
       VEHICLES_QUERY,
       { feeds },
     );

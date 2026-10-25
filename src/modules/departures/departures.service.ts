@@ -145,7 +145,7 @@ export class DeparturesService {
       realtimeUpdatedAt: null,
     };
 
-    const data = await this.otpService.query<DeparturesQueryResult>(
+    const data = await this.otpService.graphql<DeparturesQueryResult>(
       DEPARTURES_QUERY,
       {
         id: toOtpId(agency.otpFeedId, stop.sourceId),
