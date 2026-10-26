@@ -16,7 +16,10 @@ interface BusStopsResponse {
     linies_trajectes: {
       /** `amb` for the AMB lines (e.g. night buses) TMB also returns. */
       transit_namespace?: string;
-      codi_linia: string;
+      /** Internal number of the line (206 for the H6): not in the GTFS. */
+      codi_linia: number;
+      /** Name of the line (`H6`, `V15`, `47`): route_short_name in the GTFS. */
+      nom_linia: string;
       desti_trajecte: string;
       propers_busos: { temps_arribada: number }[];
     }[];
@@ -81,7 +84,7 @@ export class TmbApiService {
         for (const next of line.propers_busos) {
           predictions.push({
             stopCode: stop.codi_parada,
-            line: line.codi_linia,
+            line: line.nom_linia,
             destination: line.desti_trajecte,
             arrival: new Date(next.temps_arribada),
           });

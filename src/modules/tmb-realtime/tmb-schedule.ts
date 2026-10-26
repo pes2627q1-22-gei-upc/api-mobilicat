@@ -56,6 +56,37 @@ function parseGtfsTime(time: string): number | null {
   return hours * 3600 + minutes * 60 + seconds;
 }
 
+/** A row of stop_times.txt, before its time is known for sure. */
+interface StopTimeRow {
+  stopId: string;
+  stopSequence: number;
+  arrival: number | null;
+}
+
+/**
+ * Fills the stops without a time. TMB buses only have times at some stops
+ * (timepoints); the stops in between get a time spread evenly between the
+ * timepoints around them, as OTP does. Stops after the last timepoint stay
+ * without a time.
+ */
+export function interpolateTimes(rows: StopTimeRow[]): void {
+  let previous = -1;
+  for (let i = 0; i < rows.length; i++) {
+    const arrival = rows[i].arrival;
+    if (arrival === null) {
+      continue;
+    }
+    const start = previous >= 0 ? rows[previous].arrival : null;
+    if (start !== null && i - previous > 1) {
+      const step = (arrival - start) / (i - previous);
+      for (let j = previous + 1; j < i; j++) {
+        rows[j].arrival = Math.round(start + step * (j - previous));
+      }
+    }
+    previous = i;
+  }
+}
+
 /**
  * The TMB timetable (static GTFS), indexed to answer "which trips of line X
  * call at stop Y". The realtime predictions of TMB name a stop by its code
@@ -103,29 +134,50 @@ export class TmbSchedule {
       codeOfStop.set(get('stop_id'), get('stop_code'));
     });
 
-    forEachCsvRow(read('stop_times.txt'), (get) => {
-      const trip = trips.get(get('trip_id'));
-      const stopId = get('stop_id');
-      const stopCode = codeOfStop.get(stopId);
-      const arrival = parseGtfsTime(
-        get('arrival_time') || get('departure_time'),
-      );
-      if (!trip || !stopCode || arrival === null) {
+    // stop_times.txt comes grouped by trip: the rows of a trip are kept
+    // until the next trip starts, to fill the stops without a time
+    let tripRows: StopTimeRow[] = [];
+    let currentTrip: ScheduledTrip | undefined;
+    const addTrip = (): void => {
+      if (!currentTrip) {
         return;
       }
-      const key = `${stopCode}|${trip.line}`;
-      let calls = this.callsByStopAndLine.get(key);
-      if (!calls) {
-        calls = [];
-        this.callsByStopAndLine.set(key, calls);
+      tripRows.sort((a, b) => a.stopSequence - b.stopSequence);
+      interpolateTimes(tripRows);
+      for (const row of tripRows) {
+        const stopCode = codeOfStop.get(row.stopId);
+        if (!stopCode || row.arrival === null) {
+          continue;
+        }
+        const key = `${stopCode}|${currentTrip.line}`;
+        let calls = this.callsByStopAndLine.get(key);
+        if (!calls) {
+          calls = [];
+          this.callsByStopAndLine.set(key, calls);
+        }
+        calls.push({
+          trip: currentTrip,
+          stopId: row.stopId,
+          stopSequence: row.stopSequence,
+          arrival: row.arrival,
+        });
       }
-      calls.push({
-        trip,
-        stopId,
+    };
+
+    forEachCsvRow(read('stop_times.txt'), (get) => {
+      const trip = trips.get(get('trip_id'));
+      if (trip !== currentTrip) {
+        addTrip();
+        tripRows = [];
+        currentTrip = trip;
+      }
+      tripRows.push({
+        stopId: get('stop_id'),
         stopSequence: Number(get('stop_sequence')),
-        arrival,
+        arrival: parseGtfsTime(get('arrival_time') || get('departure_time')),
       });
     });
+    addTrip();
 
     forEachCsvRow(read('calendar.txt'), (get) => {
       this.calendar.set(get('service_id'), {

@@ -1,5 +1,4 @@
 import { Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Agency } from '../../../database/entities/gtfs/agency.entity';
@@ -17,7 +16,6 @@ const fgc = {
 
 describe('AgenciesSyncService', () => {
   let service: AgenciesSyncService;
-  let env: Record<string, unknown>;
   let warn: jest.SpyInstance;
   let error: jest.SpyInstance;
   const getAgencies = jest.fn();
@@ -33,15 +31,10 @@ describe('AgenciesSyncService', () => {
       .spyOn(Logger.prototype, 'error')
       .mockImplementation(() => undefined);
     repo.find.mockResolvedValue([]);
-    env = { OTP_SYNC_ENABLED: true };
 
     const moduleRef = await Test.createTestingModule({
       providers: [
         AgenciesSyncService,
-        {
-          provide: ConfigService,
-          useValue: { get: (key: string) => env[key] },
-        },
         { provide: OtpService, useValue: { getAgencies } },
         { provide: getRepositoryToken(Agency), useValue: repo },
       ],
@@ -55,7 +48,7 @@ describe('AgenciesSyncService', () => {
   });
 
   describe('sync', () => {
-    it('upserts the OTP agencies by sourceId', async () => {
+    it('upserts the OTP agencies by sourceId, with their feed', async () => {
       getAgencies.mockResolvedValue([fgc]);
 
       await service.sync();
@@ -64,6 +57,7 @@ describe('AgenciesSyncService', () => {
         [
           {
             sourceId: '2:2',
+            otpFeedId: '2',
             agencyName: 'FGC',
             agencyUrl: 'https://www.fgc.cat',
             agencyTimezone: 'Europe/Madrid',
@@ -113,33 +107,17 @@ describe('AgenciesSyncService', () => {
     });
   });
 
-  describe('onApplicationBootstrap', () => {
-    it('syncs when the table is empty', async () => {
-      const sync = jest.spyOn(service, 'sync').mockResolvedValue();
+  describe('isEmpty', () => {
+    it('is true when there are no agencies', async () => {
       repo.count.mockResolvedValue(0);
 
-      await service.onApplicationBootstrap();
-
-      expect(sync).toHaveBeenCalledTimes(1);
+      await expect(service.isEmpty()).resolves.toBe(true);
     });
 
-    it('does not sync on startup when there are agencies', async () => {
-      const sync = jest.spyOn(service, 'sync').mockResolvedValue();
+    it('is false when there are agencies', async () => {
       repo.count.mockResolvedValue(125);
 
-      await service.onApplicationBootstrap();
-
-      expect(sync).not.toHaveBeenCalled();
-    });
-
-    it('does nothing when OTP_SYNC_ENABLED is false', async () => {
-      const sync = jest.spyOn(service, 'sync').mockResolvedValue();
-      env.OTP_SYNC_ENABLED = false;
-
-      await service.onApplicationBootstrap();
-
-      expect(repo.count).not.toHaveBeenCalled();
-      expect(sync).not.toHaveBeenCalled();
+      await expect(service.isEmpty()).resolves.toBe(false);
     });
   });
 });

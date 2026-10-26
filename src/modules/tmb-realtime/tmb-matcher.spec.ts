@@ -85,6 +85,21 @@ describe('matchPredictions', () => {
     ]);
   });
 
+  it('keeps one prediction per trip for vehicles without an id', () => {
+    // A bus (no vehicleId) seen at two stops of the same trip
+    const calls = matchPredictions(
+      [
+        prediction('Fondo', '08:00:30'),
+        { ...prediction('Fondo', '08:02:30'), stopCode: '138' },
+      ],
+      schedule,
+      TZ,
+    );
+    expect(calls.map((call) => [call.tripId, call.stopId])).toEqual([
+      ['T1', '1.137'],
+    ]);
+  });
+
   it('drops predictions with no trip close enough', () => {
     expect(
       matchPredictions([prediction('Fondo', '11:00:00')], schedule, TZ),

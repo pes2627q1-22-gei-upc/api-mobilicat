@@ -6,7 +6,9 @@ import {
 } from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
 import type { OtpAgency } from './interfaces/otp-agency.interface';
+import type { OtpRoute } from './interfaces/otp-route.interface';
 import { AGENCIES_QUERY } from './queries/agencies.query';
+import { AGENCY_ROUTES_QUERY } from './queries/agency-routes.query';
 
 export const OTP_GRAPHQL_PATH = '/otp/gtfs/v1';
 
@@ -63,5 +65,16 @@ export class OtpService {
       AGENCIES_QUERY,
     );
     return agencies;
+  }
+
+  /**
+   * The routes of an agency with the stops they call at, or an empty list
+   * if OTP does not know the agency.
+   */
+  async getAgencyRoutes(agencyGtfsId: string): Promise<OtpRoute[]> {
+    const { agency } = await this.graphql<{
+      agency: { routes: OtpRoute[] | null } | null;
+    }>(AGENCY_ROUTES_QUERY, { id: agencyGtfsId });
+    return agency?.routes ?? [];
   }
 }
