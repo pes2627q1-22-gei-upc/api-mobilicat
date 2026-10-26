@@ -25,8 +25,7 @@ services:
     env_file: .env
     environment:
       DATABASE_HOST: db
-      # OpenTripPlanner runs on the host, which `localhost` does not reach
-      # from inside the container
+      # OTP runs on the host with `docker run`, outside this compose
       OTP_URL: http://host.docker.internal:8080
       # File events do not cross bind mounts on Docker Desktop (Windows/macOS),
       # so the TypeScript watcher polls instead.

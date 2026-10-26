@@ -5,15 +5,24 @@ export interface JourneyKey {
   serviceDate: string;
 }
 
-/**
- * Opaque id of a dated trip, used by /journeys, the departure boards and the
- * live vehicles. Same key as arrival_observations (trip + service date).
- */
-export function encodeJourneyId(_tripId: string, _serviceDate: string): string {
-  throw new Error('Not implemented');
+const SERVICE_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+// Encodes a tripId
+export function encodeJourneyId(tripId: string, serviceDate: string): string {
+  return Buffer.from(`${tripId}|${serviceDate}`).toString('base64url');
 }
 
-/** Returns null if the id is malformed, so the route can answer 404. */
-export function decodeJourneyId(_journeyId: string): JourneyKey | null {
-  throw new Error('Not implemented');
+// Returns null if the id is malformed, so the route can answer 404
+export function decodeJourneyId(journeyId: string): JourneyKey | null {
+  const parts = Buffer.from(journeyId, 'base64url').toString().split('|');
+  const [tripId, serviceDate] = parts;
+  if (
+    parts.length !== 2 ||
+    !tripId ||
+    !serviceDate ||
+    !SERVICE_DATE_PATTERN.test(serviceDate)
+  ) {
+    return null;
+  }
+  return { tripId, serviceDate };
 }

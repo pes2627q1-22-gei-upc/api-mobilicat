@@ -1,9 +1,15 @@
 import { HttpService } from '@nestjs/axios';
-import { Injectable, Logger } from '@nestjs/common';
 import { isAxiosError } from 'axios';
+import {
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
 import type { OtpAgency } from './interfaces/otp-agency.interface';
+import type { OtpRoute } from './interfaces/otp-route.interface';
 import { AGENCIES_QUERY } from './queries/agencies.query';
+import { AGENCY_ROUTES_QUERY } from './queries/agency-routes.query';
 
 export const OTP_GRAPHQL_PATH = '/otp/gtfs/v1';
 /** Needs the ActuatorAPI feature enabled in otp-config.json. */
@@ -21,25 +27,34 @@ export class OtpService {
   constructor(private readonly http: HttpService) {}
 
   /**
-   * Runs a query against the GTFS GraphQL API. Throws if OTP returns no data;
-   * partial errors (e.g. a feed without feed_info) are only logged.
+   * Runs a query against the GTFS GraphQL API. Throws a 503 if OTP is not
+   * reachable or returns no data (the details are only logged); partial
+   * errors (e.g. a feed without feed_info) are only logged.
    */
   async graphql<T>(
     query: string,
     variables?: Record<string, unknown>,
   ): Promise<T> {
-    const { data: body } = await firstValueFrom(
-      this.http.post<GraphQlResponse<T>>(OTP_GRAPHQL_PATH, {
-        query,
-        variables,
-      }),
-    );
+    let body: GraphQlResponse<T>;
+    try {
+      ({ data: body } = await firstValueFrom(
+        this.http.post<GraphQlResponse<T>>(OTP_GRAPHQL_PATH, {
+          query,
+          variables,
+        }),
+      ));
+    } catch (error) {
+      // Connection refused, timeout or a non-2xx status
+      this.logger.error(`OpenTripPlanner is not reachable: ${String(error)}`);
+      throw new ServiceUnavailableException('OpenTripPlanner is not reachable');
+    }
     const messages = body.errors?.map((error) => error.message) ?? [];
 
     if (body.data == null) {
-      throw new Error(
+      this.logger.error(
         `OTP GraphQL query failed: ${messages.join('; ') || 'no data'}`,
       );
+      throw new ServiceUnavailableException('OpenTripPlanner query failed');
     }
     if (messages.length > 0) {
       this.logger.warn(`OTP GraphQL partial errors: ${messages.join('; ')}`);
@@ -74,5 +89,16 @@ export class OtpService {
       AGENCIES_QUERY,
     );
     return agencies;
+  }
+
+  /**
+   * The routes of an agency with the stops they call at, or an empty list
+   * if OTP does not know the agency.
+   */
+  async getAgencyRoutes(agencyGtfsId: string): Promise<OtpRoute[]> {
+    const { agency } = await this.graphql<{
+      agency: { routes: OtpRoute[] | null } | null;
+    }>(AGENCY_ROUTES_QUERY, { id: agencyGtfsId });
+    return agency?.routes ?? [];
   }
 }

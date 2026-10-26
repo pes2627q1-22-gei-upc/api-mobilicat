@@ -98,31 +98,36 @@ El port només està publicat a `127.0.0.1`, així que la BD no és accessible d
 
 Es defineixen a `.env` (que no es puja mai a git). La plantilla és [`.env.example`](.env.example). En arrencar, l'API les valida (`src/config/env.validation.ts`): si en falta alguna o té un format incorrecte, no arrenca i mostra un missatge amb tots els errors.
 
-| Variable                  | Obligatòria | Per defecte | Descripció                                                         |
-| ------------------------- | ----------- | ----------- | ------------------------------------------------------------------ |
-| `NODE_ENV`                | Sí          | —           | `development`, `production` o `test`                               |
-| `PORT`                    | No          | `3000`      | Port HTTP de l'API                                                 |
-| `DATABASE_HOST`           | Sí          | —           | Host de PostgreSQL (`localhost` fora de Docker, `db` dins)         |
-| `DATABASE_PORT`           | Sí          | —           | Port de PostgreSQL                                                 |
-| `DATABASE_USER`           | Sí          | —           | Usuari de PostgreSQL                                               |
-| `DATABASE_PASSWORD`       | Sí          | —           | Contrasenya de PostgreSQL                                          |
-| `DATABASE_NAME`           | Sí          | —           | Nom de la base de dades                                            |
-| `DATABASE_RUN_MIGRATIONS` | No          | `true`      | Executa les migracions pendents en arrencar                        |
-| `CORS_ORIGINS`            | Sí          | —           | Orígens permesos, separats per comes (`http://localhost:5173,...`) |
-| `SWAGGER_ENABLED`         | No          | `false`     | Serveix Swagger a `/docs`                                          |
-| `OTP_URL`                 | Sí          | —           | URL base d'OpenTripPlanner, sense `/otp` (`http://localhost:8080`) |
-| `OTP_TIMEOUT_MS`          | No          | `10000`     | Temps màxim de cada petició a OTP, en mil·lisegons                 |
-| `OTP_SYNC_ENABLED`        | No          | `true`      | Sincronitza cada nit (03:00) les agències d'OTP a la BD            |
+| Variable                  | Obligatòria | Per defecte | Descripció                                                                 |
+| ------------------------- | ----------- | ----------- | -------------------------------------------------------------------------- |
+| `NODE_ENV`                | Sí          | —           | `development`, `production` o `test`                                       |
+| `PORT`                    | No          | `3000`      | Port HTTP de l'API                                                         |
+| `DATABASE_HOST`           | Sí          | —           | Host de PostgreSQL (`localhost` fora de Docker, `db` dins)                 |
+| `DATABASE_PORT`           | Sí          | —           | Port de PostgreSQL                                                         |
+| `DATABASE_USER`           | Sí          | —           | Usuari de PostgreSQL                                                       |
+| `DATABASE_PASSWORD`       | Sí          | —           | Contrasenya de PostgreSQL                                                  |
+| `DATABASE_NAME`           | Sí          | —           | Nom de la base de dades                                                    |
+| `DATABASE_RUN_MIGRATIONS` | No          | `true`      | Executa les migracions pendents en arrencar                                |
+| `CORS_ORIGINS`            | Sí          | —           | Orígens permesos, separats per comes (`http://localhost:5173,...`)         |
+| `SWAGGER_ENABLED`         | No          | `false`     | Serveix Swagger a `/docs`                                                  |
+| `TMB_APP_ID`              | No          | —           | Credencials de l'API de TMB. Sense elles, el temps real de TMB no s'activa |
+| `TMB_APP_KEY`             | No          | —           | Clau de l'API de TMB (no la pugis mai a git)                               |
+| `OTP_URL`                 | Sí          | —           | URL base d'OpenTripPlanner, sense `/otp` (`http://localhost:8080`)         |
+| `OTP_TIMEOUT_MS`          | No          | `10000`     | Temps màxim de cada petició a OTP, en mil·lisegons                         |
+| `OTP_SYNC_ENABLED`        | No          | `true`      | Sincronitza les dades estàtiques d'OTP a la BD (03:00 i 15:00)             |
 
 Les variables definides a l'entorn tenen prioritat sobre les del fitxer `.env`.
 
 ### OpenTripPlanner
 
-L'API fa servir una instància d'[OpenTripPlanner](https://www.opentripplanner.org/) (OTP) a `OTP_URL`, amb la seva API GraphQL (`/otp/gtfs/v1`). Per no carregar OTP a cada petició, les dades estàtiques es copien a la BD amb una tasca programada (`src/modules/sync/`), i endpoints com `/providers` només llegeixen de la BD:
+L'API fa servir una instància d'[OpenTripPlanner](https://www.opentripplanner.org/) (OTP) a `OTP_URL`, amb la seva API GraphQL (`/otp/gtfs/v1`). Per no carregar OTP a cada petició, les dades estàtiques es copien a la BD amb una tasca programada (`src/modules/sync/`), i endpoints com `/providers` i `/stops` només llegeixen de la BD:
 
-- La tasca s'executa cada dia a les 03:00 (hora d'Europe/Madrid), amb el decorador `@Cron` de `SyncService`.
-- En arrencar, només s'executa si la taula `agencies` és buida, en segon pla i sense endarrerir l'arrencada.
-- Les agències s'identifiquen pel `sourceId`, que és el `gtfsId` d'OTP (`feed:agency_id`, p. ex. `2:2`). Si una agència desapareix d'OTP, no s'esborra (s'esborrarien en cascada les seves línies i parades): només surt un avís al log.
+- La tasca s'executa cada dia a les 03:00 i a les 15:00 (hora d'Europe/Madrid), amb el decorador `@Cron` de `SyncService`. Les dades només canvien quan es reconstrueix el graf d'OTP; l'execució de la tarda recupera la de la nit si OTP no responia.
+- Primer copia les agències i després, agència per agència, les seves línies (`routes`), les parades (`stops` i `locations`) i quines línies passen per cada parada (`stop_routes`). Cada agència es fa amb una consulta petita a OTP i una transacció pròpia.
+- En arrencar, només s'executa si la taula `agencies` o la taula `stops` és buida, en segon pla i sense endarrerir l'arrencada.
+- Les agències s'identifiquen pel `sourceId`, que és el `gtfsId` d'OTP (`feed:agency_id`, p. ex. `2:2`), i guarden el feed a `otpFeedId`. Les línies i parades guarden com a `sourceId` l'id del GTFS sense el feed (p. ex. `L6`).
+- Una parada per on passen línies de diverses agències té una fila per a cada agència.
+- Si una agència, línia o parada desapareix d'OTP, no s'esborra (s'esborrarien en cascada dades com els missatges de xat d'una parada): només surt un avís al log. Les parades que ja no són a OTP es queden sense línies.
 
 Dins de Docker, `compose.yml` apunta `OTP_URL` a `http://host.docker.internal:8080`, és a dir, a l'OTP que corre a l'ordinador.
 
@@ -215,6 +220,8 @@ src/
 └── modules/
     ├── health/              # GET /health (PostgreSQL + PostGIS)
     ├── otp/                 # client HTTP d'OpenTripPlanner (GraphQL)
+    ├── providers/           # GET /providers (agències)
+    ├── stops/               # GET /stops (parades, amb filtre per proximitat)
     └── sync/                # tasques programades que copien dades d'OTP a la BD
 test/                        # tests end-to-end
 Dockerfile                   # imatges development, build i production
