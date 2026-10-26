@@ -73,6 +73,8 @@ export function matchPredictions(
   const usedTrips = new Set<string>();
   /** `${tripId}|${date}|${stopSequence}` of the calls already used. */
   const usedCalls = new Set<string>();
+  /** `${tripId}|${date}` of the trips that already have a bus prediction. */
+  const tripsWithBus = new Set<string>();
   const matched: MatchedCall[] = [];
 
   const earliest = (group: TmbPrediction[]): number =>
@@ -87,12 +89,24 @@ export function matchPredictions(
       continue;
     }
     const tripKey = `${fit.calls[0].trip.tripId}|${fit.date}`;
-    if (group.length > 1 || group[0].vehicleId) {
+    const isVehicle = group.length > 1 || !!group[0].vehicleId;
+    if (isVehicle) {
       usedTrips.add(tripKey);
     }
     group.forEach((prediction, i) => {
       const call = fit.calls[i];
       usedCalls.add(`${tripKey}|${call.stopSequence}`);
+      // A bus has no id, so its predictions at several stops are matched one
+      // by one and can land on different buses of the same trip. Only the
+      // earliest (the stop it is about to reach) is kept: OTP carries that
+      // delay to the following stops, and the times cannot contradict each
+      // other. Groups are in arrival order, so the first one is the earliest.
+      if (!isVehicle) {
+        if (tripsWithBus.has(tripKey)) {
+          return;
+        }
+        tripsWithBus.add(tripKey);
+      }
       matched.push({
         tripId: call.trip.tripId,
         serviceDate: fit.date,
