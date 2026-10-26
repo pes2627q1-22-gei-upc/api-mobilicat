@@ -1,0 +1,13 @@
+{
+  "transitFeeds": [
+    { "type": "gtfs", "feedId": "amb", "source": "amb_gtfs.zip" },
+    { "type": "gtfs", "feedId": "fgc", "source": "fgc_gtfs.zip" },
+    {
+      "type": "gtfs",
+      "feedId": "generalitat",
+      "source": "generalitat_gtfs.zip"
+    },
+    { "type": "gtfs", "feedId": "renfe", "source": "rodalies_renfe_gtfs.zip" },
+    { "type": "gtfs", "feedId": "tmb", "source": "tmb_gtfs.zip" }
+  ]
+}
