@@ -1,4 +1,5 @@
 import { HttpService } from '@nestjs/axios';
+import { isAxiosError } from 'axios';
 import {
   Injectable,
   Logger,
@@ -11,6 +12,8 @@ import { AGENCIES_QUERY } from './queries/agencies.query';
 import { AGENCY_ROUTES_QUERY } from './queries/agency-routes.query';
 
 export const OTP_GRAPHQL_PATH = '/otp/gtfs/v1';
+/** Needs the ActuatorAPI feature enabled in otp-config.json. */
+export const OTP_HEALTH_PATH = '/otp/actuators/health';
 
 interface GraphQlResponse<T> {
   data?: T | null;
@@ -57,6 +60,27 @@ export class OtpService {
       this.logger.warn(`OTP GraphQL partial errors: ${messages.join('; ')}`);
     }
     return body.data;
+  }
+
+  /**
+   * Resolves if OTP is ready to serve: its graph is loaded and every real-time
+   * updater is primed. Otherwise OTP answers 404 with the updaters it is still
+   * waiting for, which becomes the error message.
+   */
+  async checkHealth(signal?: AbortSignal): Promise<void> {
+    try {
+      await firstValueFrom(
+        this.http.get(OTP_HEALTH_PATH, { responseType: 'text', signal }),
+      );
+    } catch (error) {
+      if (isAxiosError<string>(error) && error.response) {
+        const reason = error.response.data?.trim() || error.message;
+        throw new Error(
+          `OTP is not ready (HTTP ${error.response.status}): ${reason}`,
+        );
+      }
+      throw error;
+    }
   }
 
   /** Every agency of every feed loaded in OTP. */

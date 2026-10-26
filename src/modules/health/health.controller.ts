@@ -6,6 +6,7 @@ import {
   TypeOrmHealthIndicator,
 } from '@nestjs/terminus';
 import { HandlersHealthIndicator } from './handlers.health';
+import { OtpHealthIndicator } from './otp.health';
 import { PostgisHealthIndicator } from './postgis.health';
 
 @ApiTags('health')
@@ -16,6 +17,7 @@ export class HealthController {
     private readonly database: TypeOrmHealthIndicator,
     private readonly postgis: PostgisHealthIndicator,
     private readonly handlers: HandlersHealthIndicator,
+    private readonly otp: OtpHealthIndicator,
   ) {}
 
   @Get()
@@ -38,14 +40,16 @@ export class HealthController {
   @ApiOperation({
     summary: 'Readiness check',
     description:
-      'The checks of /health plus the data handlers. Returns 503 while any ' +
-      'handler is stale or unavailable.',
+      'The checks of /health plus the data handlers and OpenTripPlanner. ' +
+      'Returns 503 while any handler is stale or unavailable, or while OTP ' +
+      'is down or still priming its real-time updaters.',
   })
   ready() {
     return this.health.check([
       () => this.database.pingCheck('database'),
       () => this.postgis.isHealthy('postgis'),
       () => this.handlers.isHealthy('handlers'),
+      () => this.otp.isHealthy('otp'),
     ]);
   }
 }
