@@ -1,4 +1,4 @@
-import { Injectable, NotImplementedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   type HealthIndicatorResult,
   HealthIndicatorService,
@@ -16,7 +16,10 @@ export class HandlersHealthIndicator {
     private readonly healthIndicatorService: HealthIndicatorService,
   ) {}
 
-  isHealthy<const Key extends string>(_key: Key): HealthIndicatorResult<Key> {
-    throw new NotImplementedException();
+  /** Down until HandlersService is implemented, so /health/ready answers 503. */
+  isHealthy<const Key extends string>(key: Key): HealthIndicatorResult<Key> {
+    return this.healthIndicatorService
+      .check(key)
+      .down({ message: 'Not implemented' });
   }
 }
