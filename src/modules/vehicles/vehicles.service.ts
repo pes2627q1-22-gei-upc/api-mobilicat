@@ -6,7 +6,7 @@ import { Agency } from '../../database/entities/gtfs/agency.entity';
 import { Route } from '../../database/entities/gtfs/route.entity';
 import { Stop } from '../../database/entities/gtfs/stop.entity';
 import { Trip } from '../../database/entities/gtfs/trip.entity';
-import { fromOtpId, toOtpId } from '../otp/otp-id.helper';
+import { fromOtpId } from '../otp/otp-id.helper';
 import { OtpService } from '../otp/otp.service';
 import { ProvidersService } from '../providers/providers.service';
 import { VehicleStopStatus } from '../realtime/enums/vehicle-stop-status.enum';
@@ -111,13 +111,12 @@ export class VehiclesService {
   private async fetchVehicles(
     agencies: Agency[],
   ): Promise<VehicleResponseDto[]> {
-    // OTP agency id (feedId:agency_id) → our agency. A GTFS without
-    // agency_id (FGC, TMB) gets the feedId as its id in OTP: `fgc:fgc`
+    // OTP agency id (feedId:agency_id) → our agency. The agencies sync
+    // stores that id as the sourceId
     const agencyByOtpId = new Map<string, Agency>();
     for (const agency of agencies) {
-      if (agency.otpFeedId) {
-        const sourceId = agency.sourceId ?? agency.otpFeedId;
-        agencyByOtpId.set(toOtpId(agency.otpFeedId, sourceId), agency);
+      if (agency.otpFeedId && agency.sourceId) {
+        agencyByOtpId.set(agency.sourceId, agency);
       }
     }
     if (agencyByOtpId.size === 0) {
