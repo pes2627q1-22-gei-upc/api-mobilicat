@@ -17,8 +17,17 @@ export class DepartureEventResponseDto {
   journeyId: string;
 
   @Expose()
-  @ApiProperty({ format: 'uuid' })
-  tripId: string;
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'Null while trips are not synced from OTP; see tripSourceId',
+  })
+  tripId: string | null;
+
+  @Expose()
+  @ApiProperty({ description: 'trip_id in the GTFS feed' })
+  tripSourceId: string;
 
   @Expose()
   @ApiProperty({ format: 'date', example: '2026-10-21' })
