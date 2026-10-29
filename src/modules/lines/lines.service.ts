@@ -1,44 +1,129 @@
-import { Injectable, NotImplementedException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { type FindOptionsOrder, In, Repository } from 'typeorm';
+import { groupByAgency } from '../../common/helpers/group-by-agency.helper';
 import { Route } from '../../database/entities/gtfs/route.entity';
-import { StopTime } from '../../database/entities/gtfs/stop-time.entity';
-import { Trip } from '../../database/entities/gtfs/trip.entity';
+import { Stop } from '../../database/entities/gtfs/stop.entity';
+import { fromOtpId, toOtpId } from '../otp/otp-id.helper';
+import { OtpService } from '../otp/otp.service';
 import { ProvidersService } from '../providers/providers.service';
+import { toStopResponse } from '../stops/stops.service';
 import { LineDetailResponseDto } from './dto/line-detail-response.dto';
+import { LineDirectionResponseDto } from './dto/line-direction-response.dto';
 import { LineResponseDto } from './dto/line-response.dto';
+import { toLineResponse } from './helpers/line-response.helper';
+import {
+  directionOf,
+  pickDirections,
+  stopSourceIdsOf,
+} from './helpers/otp-pattern.helper';
+import type { RoutePatternsQueryResult } from './interfaces/route-patterns-query-result.interface';
+
+// Same order as the lines of a stop in /stops/:agencyId/:stopId
+const LINE_ORDER: FindOptionsOrder<Route> = {
+  routeShortName: 'ASC',
+  routeLongName: 'ASC',
+};
+
+const ROUTE_PATTERNS_QUERY = `
+  query RoutePatterns($id: String!) {
+    route(id: $id) {
+      patterns {
+        directionId
+        headsign
+        trips { gtfsId }
+        stops { gtfsId }
+      }
+    }
+  }
+`;
 
 @Injectable()
 export class LinesService {
   constructor(
     @InjectRepository(Route) private readonly routesRepo: Repository<Route>,
-    @InjectRepository(Trip) private readonly tripsRepo: Repository<Trip>,
-    @InjectRepository(StopTime)
-    private readonly stopTimesRepo: Repository<StopTime>,
+    @InjectRepository(Stop) private readonly stopsRepo: Repository<Stop>,
     private readonly providersService: ProvidersService,
+    private readonly otpService: OtpService,
   ) {}
 
   /** Summaries of the lines of every agency, grouped with groupByAgency. */
-  findAll(): Promise<Record<string, LineResponseDto[]>> {
-    throw new NotImplementedException();
+  async findAll(): Promise<Record<string, LineResponseDto[]>> {
+    const routes = await this.routesRepo.find({ order: LINE_ORDER });
+    return groupByAgency(routes.map(toLineResponse));
   }
 
   /** Summaries of the lines of one agency (404 if it does not exist). */
-  findByAgency(_agencyId: string): Promise<LineResponseDto[]> {
-    throw new NotImplementedException();
+  async findByAgency(agencyId: string): Promise<LineResponseDto[]> {
+    await this.providersService.findOneOrFail(agencyId);
+    const routes = await this.routesRepo.find({
+      where: { agencyId },
+      order: LINE_ORDER,
+    });
+    return routes.map(toLineResponse);
   }
 
   /**
-   * One line with its directions. The model has no route → stops relation:
-   * each direction takes the trip with the most stop_times as the
-   * representative one, and its stop_times give the stops in order.
+   * One line with its directions. trips and stop_times are not synced from
+   * OTP, so the directions come from the OTP patterns of the route (see
+   * pickDirections). shapes are not synced either, so shapeId is null.
    */
-  findOne(_agencyId: string, _routeId: string): Promise<LineDetailResponseDto> {
-    throw new NotImplementedException();
+  async findOne(
+    agencyId: string,
+    routeId: string,
+  ): Promise<LineDetailResponseDto> {
+    const agency = await this.providersService.findOneOrFail(agencyId);
+    const route = await this.routesRepo.findOneBy({ agencyId, routeId });
+    if (!route) throw new NotFoundException(`Line ${routeId} not found`);
+
+    const line = Object.assign(toLineResponse(route), {
+      directions: [] as LineDirectionResponseDto[],
+    });
+    // An agency that is not in OTP has no patterns there
+    if (!agency.otpFeedId) return line;
+
+    const data = await this.otpService.graphql<RoutePatternsQueryResult>(
+      ROUTE_PATTERNS_QUERY,
+      { id: toOtpId(agency.otpFeedId, route.sourceId) },
+    );
+    const patterns = pickDirections(data.route?.patterns ?? []);
+
+    // OTP stop ids → our stops, in one query
+    const stopSourceIds = stopSourceIdsOf(patterns);
+    const stops =
+      stopSourceIds.length === 0
+        ? []
+        : await this.stopsRepo.find({
+            relations: { location: true },
+            where: { agencyId, sourceId: In(stopSourceIds) },
+          });
+    const stopBySourceId = new Map(stops.map((stop) => [stop.sourceId, stop]));
+
+    line.directions = patterns.map((pattern) => {
+      const direction = directionOf(pattern);
+      return {
+        directionId: direction === null ? null : direction === 1,
+        tripHeadsign: pattern.headsign,
+        shapeId: null,
+        // A stop that is in OTP but not in our database is left out
+        stops: pattern.stops.flatMap((otpStop) => {
+          const sourceId = fromOtpId(otpStop.gtfsId)?.sourceId;
+          const stop = sourceId ? stopBySourceId.get(sourceId) : undefined;
+          return stop ? [toStopResponse(stop)] : [];
+        }),
+      };
+    });
+    return line;
   }
 
   /** Summaries of the given lines, for /live/full. */
-  findByIds(_routeIds: string[]): Promise<LineResponseDto[]> {
-    throw new NotImplementedException();
+  async findByIds(routeIds: string[]): Promise<LineResponseDto[]> {
+    if (routeIds.length === 0) return [];
+
+    const routes = await this.routesRepo.find({
+      where: { routeId: In(routeIds) },
+      order: LINE_ORDER,
+    });
+    return routes.map(toLineResponse);
   }
 }

@@ -15,7 +15,7 @@ import { StopResponseDto } from './dto/stop-response.dto';
 const POINT = 'ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography';
 
 /** A stop (loaded with its location) in our format. */
-function toStopResponse(stop: Stop, distance?: number): StopResponseDto {
+export function toStopResponse(stop: Stop, distance?: number): StopResponseDto {
   return {
     stopId: stop.locationId,
     agencyId: stop.agencyId,
