@@ -1,5 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiNotImplemented } from '../../common/decorators/api-not-implemented.decorator';
 import { ApiOkGroupedResponse } from '../../common/decorators/api-ok-grouped-response.decorator';
 import { HandlerResponseDto } from './dto/handler-response.dto';
 import { HandlersService } from './handlers.service';
@@ -10,6 +11,7 @@ export class HandlersController {
   constructor(private readonly handlersService: HandlersService) {}
 
   @Get()
+  @ApiNotImplemented()
   @ApiOperation({
     summary: 'Handlers',
     description:

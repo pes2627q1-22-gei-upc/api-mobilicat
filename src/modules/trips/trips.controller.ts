@@ -6,6 +6,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { ApiNotImplemented } from '../../common/decorators/api-not-implemented.decorator';
 import { ApiOkGroupedResponse } from '../../common/decorators/api-ok-grouped-response.decorator';
 import { ListTripsQueryDto } from './dto/list-trips-query.dto';
 import { TripDetailResponseDto } from './dto/trip-detail-response.dto';
@@ -18,6 +19,7 @@ export class TripsController {
   constructor(private readonly tripsService: TripsService) {}
 
   @Get()
+  @ApiNotImplemented()
   @ApiOperation({
     summary: 'Trips',
     description:
@@ -32,6 +34,7 @@ export class TripsController {
   }
 
   @Get(':agencyId')
+  @ApiNotImplemented()
   @ApiOperation({ summary: 'Trips for one agency' })
   @ApiOkResponse({ type: TripResponseDto, isArray: true })
   @ApiBadRequestResponse({ description: 'Invalid query' })
@@ -44,6 +47,7 @@ export class TripsController {
   }
 
   @Get(':agencyId/:tripId')
+  @ApiNotImplemented()
   @ApiOperation({
     summary: 'A single trip',
     description: 'The trip with its stop times.',
