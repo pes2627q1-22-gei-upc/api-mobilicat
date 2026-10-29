@@ -5,6 +5,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { ApiNotImplemented } from '../../common/decorators/api-not-implemented.decorator';
 import { JourneyDetailResponseDto } from './dto/journey-detail-response.dto';
 import { JourneysService } from './journeys.service';
 
@@ -15,6 +16,7 @@ export class JourneysController {
 
   // journeyId is opaque (trip + service date): it is not a UUID
   @Get(':agencyId/:journeyId')
+  @ApiNotImplemented()
   @ApiOperation({
     summary: 'A dated trip and its calls',
     description:
