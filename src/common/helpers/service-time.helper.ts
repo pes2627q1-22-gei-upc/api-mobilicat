@@ -1,3 +1,5 @@
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 // Calendar date (YYYY-MM-DD) of `date` in `timeZone`
 export function toServiceDate(date: Date, timeZone: string): string {
   // The en-CA locale writes dates as YYYY-MM-DD
@@ -9,8 +11,15 @@ export function toServiceDate(date: Date, timeZone: string): string {
   }).format(date);
 }
 
-export function serviceDatesAt(_at: Date, _timeZone: string): string[] {
-  throw new Error('Not implemented');
+// Service dates whose trips can be running at `at`, oldest first: the day
+// before (trips past midnight, e.g. 25:10:00) and the day of `at`
+export function serviceDatesAt(at: Date, timeZone: string): string[] {
+  const today = toServiceDate(at, timeZone);
+  const [year, month, day] = today.split('-').map(Number);
+  const yesterday = new Date(Date.UTC(year, month - 1, day) - DAY_MS)
+    .toISOString()
+    .slice(0, 10);
+  return [yesterday, today];
 }
 
 // Instant of a service time on a service date.
