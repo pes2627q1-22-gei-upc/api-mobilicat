@@ -5,7 +5,6 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { ApiNotImplemented } from '../../common/decorators/api-not-implemented.decorator';
 import { ApiOkGroupedResponse } from '../../common/decorators/api-ok-grouped-response.decorator';
 import { LineDetailResponseDto } from './dto/line-detail-response.dto';
 import { LineResponseDto } from './dto/line-response.dto';
@@ -17,7 +16,6 @@ export class LinesController {
   constructor(private readonly linesService: LinesService) {}
 
   @Get()
-  @ApiNotImplemented()
   @ApiOperation({
     summary: 'Lines',
     description: 'Lines of every agency, keyed by agencyId.',
@@ -28,7 +26,6 @@ export class LinesController {
   }
 
   @Get(':agencyId')
-  @ApiNotImplemented()
   @ApiOperation({ summary: 'Lines for one agency' })
   @ApiOkResponse({ type: LineResponseDto, isArray: true })
   @ApiNotFoundResponse({ description: 'Unknown agency' })
@@ -39,7 +36,6 @@ export class LinesController {
   }
 
   @Get(':agencyId/:routeId')
-  @ApiNotImplemented()
   @ApiOperation({
     summary: 'A single line',
     description: 'The line with its stops, in order, for each direction.',
