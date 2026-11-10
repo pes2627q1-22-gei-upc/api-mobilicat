@@ -115,6 +115,9 @@ Es defineixen a `.env` (que no es puja mai a git). La plantilla és [`.env.examp
 | `OTP_URL`                 | Sí          | —           | URL base d'OpenTripPlanner, sense `/otp` (`http://localhost:8080`)         |
 | `OTP_TIMEOUT_MS`          | No          | `10000`     | Temps màxim de cada petició a OTP, en mil·lisegons                         |
 | `OTP_SYNC_ENABLED`        | No          | `true`      | Sincronitza les dades estàtiques d'OTP a la BD (03:00 i 15:00)             |
+| `JWT_ACCESS_SECRET`       | Sí          | —           | Clau que signa els access tokens, de 32 caràcters o més (no la pugis mai)  |
+| `JWT_ACCESS_EXPIRES_IN`   | No          | `15m`       | Durada dels access tokens (`30s`, `15m`, `6h`, `30d`...)                   |
+| `JWT_REFRESH_EXPIRES_IN`  | No          | `30d`       | Durada de cada refresh token; cada refresh en dona un de nou               |
 
 Les variables definides a l'entorn tenen prioritat sobre les del fitxer `.env`.
 
@@ -130,6 +133,24 @@ L'API fa servir una instància d'[OpenTripPlanner](https://www.opentripplanner.o
 - Si una agència, línia o parada desapareix d'OTP, no s'esborra (s'esborrarien en cascada dades com els missatges de xat d'una parada): només surt un avís al log. Les parades que ja no són a OTP es queden sense línies.
 
 Dins de Docker, `compose.yml` apunta `OTP_URL` a `http://host.docker.internal:8080`, és a dir, a l'OTP que corre a l'ordinador.
+
+### Autenticació
+
+El mòdul `src/modules/auth/` fa servir [`@nestjs/authentication`](https://github.com/nestjs/authentication):
+
+- `POST /auth/register` i `POST /auth/login` (amb el `nickname` o l'`email`) retornen un access token (JWT, `JWT_ACCESS_EXPIRES_IN`), un refresh token i l'usuari. `POST /auth/refresh` canvia el refresh token per tokens nous, `POST /auth/logout` el revoca i `GET /auth/me` retorna l'usuari.
+- Cada refresh token només serveix un cop. Si se'n presenta un de ja usat, es revoquen tots els tokens d'aquell login. Es guarden hashejats a `refresh_tokens` i `refresh_token_families`.
+- Les contrasenyes es guarden amb scrypt a `password_seed` i `password_hash`.
+- Les rutes són públiques si no porten `@Auth()`. Amb `@Auth()`, sense un access token vàlid (`Authorization: Bearer <token>`) responen 401. `@Auth({ optional: true })` deixa passar els anònims.
+- `@AuthUser()` dona l'usuari de la petició; `@AuthUser('userId')`, només un atribut; `@AuthUser('nickname', 'email')`, un objecte amb només aquests atributs.
+
+```ts
+@Get('favourites')
+@Auth()
+findFavourites(@AuthUser('userId') userId: string) { ... }
+```
+
+Tots els mètodes de login acaben a `AuthService.signIn(user, method)`. Per afegir-ne un d'extern (Google), cal un valor nou a `AuthMethod` i una ruta que trobi o creï l'usuari i cridi `signIn()`.
 
 ## Scripts disponibles
 
