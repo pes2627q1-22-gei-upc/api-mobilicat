@@ -31,6 +31,8 @@ export function setupApp(app: INestApplication): void {
             `Routes marked ${NOT_IMPLEMENTED_MARK} are not implemented yet ` +
             'and answer 501.',
         )
+        // Routes with @Auth() take the access token from POST /auth/login
+        .addBearerAuth()
         .build(),
     );
     flagNotImplemented(document);

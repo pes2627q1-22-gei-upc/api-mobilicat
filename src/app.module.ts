@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { validateEnv } from './config/env.validation';
 import { DatabaseModule } from './database/database.module';
+import { AuthModule } from './modules/auth/auth.module';
 import { DeparturesModule } from './modules/departures/departures.module';
 import { HandlersModule } from './modules/handlers/handlers.module';
 import { HealthModule } from './modules/health/health.module';
@@ -28,6 +29,7 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
     }),
     ScheduleModule.forRoot(),
     DatabaseModule,
+    AuthModule,
     HealthModule,
     SystemModule,
     ProvidersModule,

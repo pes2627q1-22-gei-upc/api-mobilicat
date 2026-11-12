@@ -1,4 +1,8 @@
+import type { Duration } from '@nestjs/authentication';
 import Joi from 'joi';
+
+// The string form of Duration, the only one an environment variable has
+type DurationString = Exclude<Duration, number>;
 
 export interface EnvironmentVariables {
   NODE_ENV: 'development' | 'production' | 'test';
@@ -17,6 +21,11 @@ export interface EnvironmentVariables {
   /** TMB API credentials; without them the TMB realtime feed stays off. */
   TMB_APP_ID: string;
   TMB_APP_KEY: string;
+  /** HMAC key (HS256) that signs the access tokens. */
+  JWT_ACCESS_SECRET: string;
+  JWT_ACCESS_EXPIRES_IN: DurationString;
+  /** Lifetime of each refresh token; every refresh issues a new one. */
+  JWT_REFRESH_EXPIRES_IN: DurationString;
 }
 
 // Accepts a comma-separated string wherever an array is expected.
@@ -46,6 +55,14 @@ const origin = Joi.string()
       '{{#label}} must be an origin like http://localhost:5173 (got "{{#value}}")',
   });
 
+// A duration as @nestjs/authentication reads it: 30s, 15m, 6h, 30d, 1w...
+const duration = Joi.string()
+  .pattern(/^\d+(ms|s|m|h|d|w)$/)
+  .messages({
+    'string.pattern.base':
+      '{{#label}} must be a duration like 15m, 6h or 30d (got "{{#value}}")',
+  });
+
 export const envValidationSchema = Joi.object<EnvironmentVariables, true>({
   NODE_ENV: Joi.string().valid('development', 'production', 'test').required(),
   PORT: Joi.number().port().default(3000),
@@ -65,6 +82,10 @@ export const envValidationSchema = Joi.object<EnvironmentVariables, true>({
   OTP_SYNC_ENABLED: Joi.boolean().default(true),
   TMB_APP_ID: Joi.string().allow('').default(''),
   TMB_APP_KEY: Joi.string().allow('').default(''),
+  // HS256 needs a key of at least 32 bytes
+  JWT_ACCESS_SECRET: Joi.string().min(32).required(),
+  JWT_ACCESS_EXPIRES_IN: duration.default('15m'),
+  JWT_REFRESH_EXPIRES_IN: duration.default('30d'),
 });
 
 /**
