@@ -118,6 +118,7 @@ Es defineixen a `.env` (que no es puja mai a git). La plantilla és [`.env.examp
 | `JWT_ACCESS_SECRET`       | Sí          | —           | Clau que signa els access tokens, de 32 caràcters o més (no la pugis mai)  |
 | `JWT_ACCESS_EXPIRES_IN`   | No          | `15m`       | Durada dels access tokens (`30s`, `15m`, `6h`, `30d`...)                   |
 | `JWT_REFRESH_EXPIRES_IN`  | No          | `30d`       | Durada de cada refresh token; cada refresh en dona un de nou               |
+| `GOOGLE_CLIENT_IDS`       | No          | —           | Client IDs de Google (per comes). Sense ells, no hi ha login amb Google    |
 
 Les variables definides a l'entorn tenen prioritat sobre les del fitxer `.env`.
 
@@ -139,8 +140,9 @@ Dins de Docker, `compose.yml` apunta `OTP_URL` a `http://host.docker.internal:80
 El mòdul `src/modules/auth/` fa servir [`@nestjs/authentication`](https://github.com/nestjs/authentication):
 
 - `POST /auth/register` i `POST /auth/login` (amb el `nickname` o l'`email`) retornen un access token (JWT, `JWT_ACCESS_EXPIRES_IN`), un refresh token i l'usuari. `POST /auth/refresh` canvia el refresh token per tokens nous, `POST /auth/logout` el revoca i `GET /auth/me` retorna l'usuari.
+- `POST /auth/google` rep l'ID token que l'app obté de Google (`{ "idToken": "..." }`) i retorna el mateix que `/auth/login`. El primer cop crea el compte, sense contrasenya: el `nickname` surt de l'email (amb 4 xifres al final si ja està agafat) i el `preferredName`, del nom de Google. Si l'email ja té un compte, respon 409 i cal entrar amb la contrasenya. No es vinculen sols perquè el registre no verifica l'email: algú podria haver registrat abans l'email d'una altra persona i conservar-hi l'accés.
 - Cada refresh token només serveix un cop. Si se'n presenta un de ja usat, es revoquen tots els tokens d'aquell login. Es guarden hashejats a `refresh_tokens` i `refresh_token_families`.
-- Les contrasenyes es guarden amb scrypt a `password_seed` i `password_hash`.
+- Les contrasenyes es guarden amb scrypt a `password_seed` i `password_hash`, que són nul·les als comptes que només entren amb Google. Els comptes externs es guarden a `user_identities`, identificats pel proveïdor i el `subject` (l'identificador estable del compte de Google, el `sub` del token), mai per l'email, que pot canviar.
 - Les rutes són públiques si no porten `@Auth()`. Amb `@Auth()`, sense un access token vàlid (`Authorization: Bearer <token>`) responen 401. `@Auth({ optional: true })` deixa passar els anònims.
 - `@AuthUser()` dona l'usuari de la petició; `@AuthUser('userId')`, només un atribut; `@AuthUser('nickname', 'email')`, un objecte amb només aquests atributs.
 
@@ -150,7 +152,36 @@ El mòdul `src/modules/auth/` fa servir [`@nestjs/authentication`](https://githu
 findFavourites(@AuthUser('userId') userId: string) { ... }
 ```
 
-Tots els mètodes de login acaben a `AuthService.signIn(user, method)`. Per afegir-ne un d'extern (Google), cal un valor nou a `AuthMethod` i una ruta que trobi o creï l'usuari i cridi `signIn()`.
+Tots els mètodes de login acaben a `AuthService.signIn(user, method)`. Per afegir-ne un altre d'extern (p. ex. Apple), cal un valor nou a `AuthMethod` i a `TIdentityProvider`, un servei que verifiqui els seus tokens (com `GoogleIdTokenService`) i una ruta que trobi o creï l'usuari i cridi `signIn()` (com `AuthService.loginWithGoogle()`).
+
+#### Configurar el login amb Google
+
+L'API comprova cada ID token amb les claus públiques de Google: que el signi Google, que no hagi caducat i que sigui per a un dels client IDs de `GOOGLE_CLIENT_IDS`. No necessita cap client secret. Sense `GOOGLE_CLIENT_IDS`, `POST /auth/google` respon 503.
+
+Cal fer-ho un cop per a tot l'equip, a la [Google Cloud Console](https://console.cloud.google.com/):
+
+1. A la pantalla de consentiment (**Google Auth Platform**), tria el tipus _External_ en mode _Testing_ i afegeix-hi els membres de l'equip (i els professors) com a _test users_. Els scopes `openid`, `email` i `profile` no necessiten cap revisió de Google.
+2. Crea aquests clients OAuth:
+   - **Web application**: el seu client ID va a `GOOGLE_CLIENT_IDS` i és el `serverClientId` de l'app Flutter, així que és l'`aud` dels tokens tant a Android com a iOS.
+   - **Android**: el nom del paquet i el SHA-1 de la clau de debug de cada membre de l'equip (`./gradlew signingReport` dins d'`android/`) i de la clau de release. Sense això, el login falla al mòbil.
+   - **iOS** (només si es compila per a iOS): el bundle ID.
+3. A producció, afegeix `GOOGLE_CLIENT_IDS=...` al secret `ENV_FILE` del repositori, que és el `.env` que escriu `deploy.yml`.
+
+A l'app Flutter (`google_sign_in` 7.x):
+
+```dart
+await GoogleSignIn.instance.initialize(serverClientId: '<WEB_CLIENT_ID>');
+final account = await GoogleSignIn.instance.authenticate();
+final idToken = account.authentication.idToken; // POST /auth/google { idToken }
+```
+
+En fer logout, l'app ha de cridar `POST /auth/logout` i `GoogleSignIn.instance.signOut()`.
+
+Per provar-ho sense l'app:
+
+1. Afegeix `https://developers.google.com/oauthplayground` com a _Authorized redirect URI_ del client web.
+2. A l'[OAuth 2.0 Playground](https://developers.google.com/oauthplayground), obre ⚙ → _Use your own OAuth credentials_ i posa-hi el client ID i el secret del client web. El secret només serveix per al Playground: l'API no el fa servir.
+3. Demana els scopes `openid email profile`, intercanvia el codi per tokens i envia l'`id_token` a `POST /auth/google` des de Swagger.
 
 ## Scripts disponibles
 

@@ -8,6 +8,7 @@ import {
   OneToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+import { UserIdentity } from '../auth/user-identity.entity';
 import { DeviceToken } from './device-token.entity';
 import { FavouriteLine } from './favourite-line.entity';
 import { FavouriteLocation } from './favourite-location.entity';
@@ -44,11 +45,12 @@ export class User {
   @Column('text')
   preferredName: string;
 
-  @Column('bytea', { select: false })
-  passwordSeed: Buffer;
+  /** Null for an account without a password (Google sign-in only). */
+  @Column('bytea', { select: false, nullable: true })
+  passwordSeed: Buffer | null;
 
-  @Column('bytea', { select: false })
-  passwordHash: Buffer;
+  @Column('bytea', { select: false, nullable: true })
+  passwordHash: Buffer | null;
 
   @Column('boolean', { default: false })
   isPremium: boolean;
@@ -66,6 +68,9 @@ export class User {
 
   @OneToOne(() => UserSettings, (settings) => settings.user)
   settings: UserSettings | null;
+
+  @OneToMany(() => UserIdentity, (identity) => identity.user)
+  identities: UserIdentity[];
 
   @OneToMany(() => DeviceToken, (deviceToken) => deviceToken.user)
   deviceTokens: DeviceToken[];

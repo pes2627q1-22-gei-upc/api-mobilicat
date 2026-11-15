@@ -9,7 +9,14 @@ const SCRYPT_OPTIONS = { N: 2 ** 17, r: 8, p: 1, maxmem: 256 * 1024 * 1024 };
 const SEED_BYTES = 16;
 const HASH_BYTES = 32;
 
-export type PasswordDigest = Pick<User, 'passwordSeed' | 'passwordHash'>;
+/** A password as users keeps it: the seed (salt) and the hash. */
+export interface PasswordDigest {
+  passwordSeed: Buffer;
+  passwordHash: Buffer;
+}
+
+/** The digest of a user: both null for an account without a password. */
+type StoredDigest = Pick<User, 'passwordSeed' | 'passwordHash'>;
 
 function derive(password: string, seed: Buffer): Promise<Buffer> {
   return new Promise((resolve, reject) => {
@@ -36,16 +43,20 @@ export class PasswordService {
     return { passwordSeed, passwordHash: await derive(password, passwordSeed) };
   }
 
-  /** Constant-time check. Pass `null` for an unknown user: always `false`. */
+  /**
+   * Constant-time check. Pass `null` for an unknown user: always `false`, as
+   * for an account without a password.
+   */
   async verify(
     password: string,
-    digest: PasswordDigest | null,
+    digest: StoredDigest | null,
   ): Promise<boolean> {
     const hash = await derive(password, digest?.passwordSeed ?? this.dummySeed);
+    const expected = digest?.passwordHash;
     return (
-      digest !== null &&
-      hash.length === digest.passwordHash.length &&
-      timingSafeEqual(hash, digest.passwordHash)
+      expected != null &&
+      hash.length === expected.length &&
+      timingSafeEqual(hash, expected)
     );
   }
 }

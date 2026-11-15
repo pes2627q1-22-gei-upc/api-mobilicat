@@ -10,9 +10,11 @@ import {
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCreatedResponse,
+  ApiForbiddenResponse,
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiServiceUnavailableResponse,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
@@ -21,6 +23,7 @@ import { AuthService, toUserResponse } from './auth.service';
 import { Auth } from './decorators/auth.decorator';
 import { AuthUser } from './decorators/auth-user.decorator';
 import { AuthResponseDto } from './dto/auth-response.dto';
+import { GoogleLoginDto } from './dto/google-login.dto';
 import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { RegisterDto } from './dto/register.dto';
@@ -55,6 +58,32 @@ export class AuthController {
   @ApiUnauthorizedResponse({ description: 'Wrong credentials' })
   login(@Body() dto: LoginDto): Promise<AuthResponseDto> {
     return this.authService.login(dto);
+  }
+
+  @Post('google')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Sign in with Google',
+    description:
+      'Exchanges an ID token from Google Sign-In for our tokens. The first ' +
+      'sign-in creates the account, without a password.',
+  })
+  @ApiOkResponse({ type: AuthResponseDto })
+  @ApiBadRequestResponse({ description: 'Invalid body' })
+  @ApiUnauthorizedResponse({
+    description: 'Invalid or expired Google ID token, or one for another app',
+  })
+  @ApiForbiddenResponse({ description: 'Google has not verified the email' })
+  @ApiConflictResponse({
+    description:
+      'Email already registered (log in with the password), or Google ' +
+      'account already in use',
+  })
+  @ApiServiceUnavailableResponse({
+    description: 'Google sign-in is not configured',
+  })
+  google(@Body() dto: GoogleLoginDto): Promise<AuthResponseDto> {
+    return this.authService.loginWithGoogle(dto.idToken);
   }
 
   @Post('refresh')

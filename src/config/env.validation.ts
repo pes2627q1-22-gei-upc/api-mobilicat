@@ -26,6 +26,11 @@ export interface EnvironmentVariables {
   JWT_ACCESS_EXPIRES_IN: DurationString;
   /** Lifetime of each refresh token; every refresh issues a new one. */
   JWT_REFRESH_EXPIRES_IN: DurationString;
+  /**
+   * OAuth client IDs whose Google ID tokens are accepted (their `aud`).
+   * Without them, Google sign-in stays off.
+   */
+  GOOGLE_CLIENT_IDS: string[];
 }
 
 // Accepts a comma-separated string wherever an array is expected.
@@ -86,6 +91,7 @@ export const envValidationSchema = Joi.object<EnvironmentVariables, true>({
   JWT_ACCESS_SECRET: Joi.string().min(32).required(),
   JWT_ACCESS_EXPIRES_IN: duration.default('15m'),
   JWT_REFRESH_EXPIRES_IN: duration.default('30d'),
+  GOOGLE_CLIENT_IDS: JoiWithCsv.array().items(Joi.string()).default([]),
 });
 
 /**
