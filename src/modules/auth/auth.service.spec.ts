@@ -3,10 +3,13 @@ import { ConflictException, UnauthorizedException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { QueryFailedError } from 'typeorm';
+import { UserIdentity } from '../../database/entities/auth/user-identity.entity';
 import { User } from '../../database/entities/user/user.entity';
+import { TIdentityProvider } from '../../database/enums';
 import { AuthService } from './auth.service';
 import { UserResponseDto } from './dto/user-response.dto';
 import { AuthMethod } from './enums/auth-method.enum';
+import { GoogleIdTokenService } from './google-id-token.service';
 import { PasswordService } from './password.service';
 
 const digest = {
@@ -59,13 +62,19 @@ describe('AuthService', () => {
     where: jest.fn(),
     getOne: jest.fn(),
   };
+  // The manager a transaction hands to its callback
+  const txManager = { save: jest.fn(), insert: jest.fn() };
   const usersRepo = {
     create: jest.fn(),
     save: jest.fn(),
     createQueryBuilder: jest.fn(),
+    findOneBy: jest.fn(),
+    existsBy: jest.fn(),
+    manager: { transaction: jest.fn() },
   };
   const passwords = { hash: jest.fn(), verify: jest.fn() };
   const tokens = { issue: jest.fn(), refresh: jest.fn(), revoke: jest.fn() };
+  const googleIdTokens = { verify: jest.fn() };
 
   beforeEach(async () => {
     jest.resetAllMocks();
@@ -73,6 +82,10 @@ describe('AuthService', () => {
       ...fields,
     }));
     usersRepo.createQueryBuilder.mockReturnValue(qb);
+    usersRepo.manager.transaction.mockImplementation(
+      (work: (manager: typeof txManager) => Promise<unknown>) =>
+        work(txManager),
+    );
     qb.addSelect.mockReturnValue(qb);
     qb.where.mockReturnValue(qb);
     passwords.hash.mockResolvedValue(digest);
@@ -84,6 +97,7 @@ describe('AuthService', () => {
         { provide: getRepositoryToken(User), useValue: usersRepo },
         { provide: PasswordService, useValue: passwords },
         { provide: TokenService, useValue: tokens },
+        { provide: GoogleIdTokenService, useValue: googleIdTokens },
       ],
     }).compile();
 
@@ -222,6 +236,139 @@ describe('AuthService', () => {
       ).rejects.toThrow(UnauthorizedException);
       expect(passwords.verify).toHaveBeenCalledWith('whatever', null);
       expect(tokens.issue).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('loginWithGoogle', () => {
+    const google = {
+      sub: '110169484474386276334',
+      email: 'marta@gmail.com',
+      name: 'Marta',
+    };
+
+    /** No user has this Google account yet, and the email is free. */
+    function firstSignIn(): void {
+      usersRepo.findOneBy.mockResolvedValue(null);
+      usersRepo.existsBy.mockResolvedValue(false);
+      txManager.save.mockImplementation((user: User) =>
+        Object.assign(user, { userId: marta.userId }),
+      );
+    }
+
+    beforeEach(() => {
+      googleIdTokens.verify.mockResolvedValue(google);
+    });
+
+    it('signs in the user linked to the Google account', async () => {
+      usersRepo.findOneBy.mockResolvedValue(marta);
+
+      const response = await service.loginWithGoogle('google-id-token');
+
+      expect(googleIdTokens.verify).toHaveBeenCalledWith('google-id-token');
+      expect(usersRepo.findOneBy).toHaveBeenCalledWith({
+        identities: { provider: TIdentityProvider.GOOGLE, subject: google.sub },
+      });
+      expect(usersRepo.manager.transaction).not.toHaveBeenCalled();
+      expect(tokens.issue).toHaveBeenCalledWith(marta.userId, {
+        method: AuthMethod.GOOGLE,
+      });
+      expect(response).toEqual({ ...tokensResponse, user: martaResponse });
+    });
+
+    it('creates the user, without a password, and its identity together', async () => {
+      firstSignIn();
+
+      await service.loginWithGoogle('google-id-token');
+
+      expect(usersRepo.existsBy).toHaveBeenCalledWith({
+        email: 'marta@gmail.com',
+      });
+      expect(usersRepo.create).toHaveBeenCalledWith({
+        nickname: 'marta',
+        email: 'marta@gmail.com',
+        preferredName: 'Marta',
+      });
+      expect(txManager.save).toHaveBeenCalledWith(
+        usersRepo.create.mock.results[0].value,
+      );
+      expect(txManager.insert).toHaveBeenCalledWith(UserIdentity, {
+        provider: TIdentityProvider.GOOGLE,
+        subject: google.sub,
+        userId: marta.userId,
+      });
+      expect(tokens.issue).toHaveBeenCalledWith(marta.userId, {
+        method: AuthMethod.GOOGLE,
+      });
+    });
+
+    it('defaults the preferred name to the nickname', async () => {
+      firstSignIn();
+      googleIdTokens.verify.mockResolvedValue({ ...google, name: undefined });
+
+      await service.loginWithGoogle('google-id-token');
+
+      expect(usersRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ preferredName: 'marta' }),
+      );
+    });
+
+    it('adds 4 digits to a nickname already taken', async () => {
+      firstSignIn();
+      usersRepo.existsBy.mockImplementation(
+        ({ nickname }: { nickname?: string }) =>
+          Promise.resolve(nickname === 'marta'),
+      );
+
+      await service.loginWithGoogle('google-id-token');
+
+      expect(usersRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          nickname: expect.stringMatching(/^marta\d{4}$/),
+        }),
+      );
+    });
+
+    it('throws ConflictException when the email already has an account', async () => {
+      firstSignIn();
+      usersRepo.existsBy.mockResolvedValue(true);
+
+      await expect(service.loginWithGoogle('google-id-token')).rejects.toThrow(
+        new ConflictException(
+          'Email already registered: log in with your password',
+        ),
+      );
+      expect(usersRepo.manager.transaction).not.toHaveBeenCalled();
+      expect(tokens.issue).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['pk_user_identities', 'Google account already in use'],
+      ['uq_users_email', 'Email already in use'],
+      ['uq_users_nickname', 'Nickname already in use'],
+    ])(
+      'throws ConflictException when %s is violated',
+      async (constraint, message) => {
+        firstSignIn();
+        usersRepo.manager.transaction.mockRejectedValue(
+          uniqueViolation(constraint),
+        );
+
+        await expect(
+          service.loginWithGoogle('google-id-token'),
+        ).rejects.toThrow(new ConflictException(message));
+        expect(tokens.issue).not.toHaveBeenCalled();
+      },
+    );
+
+    it('rejects an invalid token before touching the database', async () => {
+      googleIdTokens.verify.mockRejectedValue(
+        new UnauthorizedException('Invalid Google token'),
+      );
+
+      await expect(service.loginWithGoogle('bad-token')).rejects.toThrow(
+        UnauthorizedException,
+      );
+      expect(usersRepo.findOneBy).not.toHaveBeenCalled();
     });
   });
 

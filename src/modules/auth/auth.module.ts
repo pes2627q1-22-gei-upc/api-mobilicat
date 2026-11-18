@@ -9,6 +9,7 @@ import { User } from '../../database/entities/user/user.entity';
 import { JWT_AUDIENCE, JWT_ISSUER } from './auth.constants';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { GoogleIdTokenService } from './google-id-token.service';
 import { JwtAuthProvider } from './providers/jwt-auth.provider';
 import { PasswordService } from './password.service';
 import { TypeOrmRefreshTokenStore } from './stores/typeorm-refresh-token.store';
@@ -38,6 +39,7 @@ import { TypeOrmRefreshTokenStore } from './stores/typeorm-refresh-token.store';
   providers: [
     AuthService,
     PasswordService,
+    GoogleIdTokenService,
     JwtAuthProvider,
     TypeOrmRefreshTokenStore,
   ],

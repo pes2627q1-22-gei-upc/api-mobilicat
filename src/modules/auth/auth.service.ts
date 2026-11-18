@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { TokenService, type TokenPair } from '@nestjs/authentication';
 import {
   ConflictException,
@@ -7,21 +8,30 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { plainToInstance } from 'class-transformer';
 import { QueryFailedError, Repository } from 'typeorm';
+import { UserIdentity } from '../../database/entities/auth/user-identity.entity';
 import { User } from '../../database/entities/user/user.entity';
+import { TIdentityProvider } from '../../database/enums';
 import { AuthResponseDto } from './dto/auth-response.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { TokensResponseDto } from './dto/tokens-response.dto';
 import { UserResponseDto } from './dto/user-response.dto';
 import { AuthMethod } from './enums/auth-method.enum';
+import {
+  type GoogleAccount,
+  GoogleIdTokenService,
+} from './google-id-token.service';
+import { nicknameFromEmail } from './helpers/nickname.helper';
 import { PasswordService } from './password.service';
 
 const PG_UNIQUE_VIOLATION = '23505';
 
-// Unique indexes of users (among active accounts), by the field they guard
+// Unique constraints met on sign-up, by what they guard. Nickname and email
+// are unique among active accounts.
 const UNIQUE_FIELDS: Record<string, string> = {
   uq_users_nickname: 'Nickname',
   uq_users_email: 'Email',
+  pk_user_identities: 'Google account',
 };
 
 /** A user in our format. Only the exposed fields: never the password. */
@@ -62,6 +72,7 @@ export class AuthService {
     @InjectRepository(User) private readonly usersRepo: Repository<User>,
     private readonly passwords: PasswordService,
     private readonly tokens: TokenService,
+    private readonly googleIdTokens: GoogleIdTokenService,
   ) {}
 
   /** Creates an account with a password (409 if taken) and signs it in. */
@@ -92,6 +103,21 @@ export class AuthService {
   }
 
   /**
+   * Signs in with an ID token from Google Sign-In, creating the account on the
+   * first sign-in. 409 if its email already has an account: we never link
+   * them, since registering does not verify the email.
+   */
+  async loginWithGoogle(idToken: string): Promise<AuthResponseDto> {
+    const google = await this.googleIdTokens.verify(idToken);
+    // A soft-deleted user is not found
+    const user =
+      (await this.usersRepo.findOneBy({
+        identities: { provider: TIdentityProvider.GOOGLE, subject: google.sub },
+      })) ?? (await this.registerWithGoogle(google));
+    return this.signIn(user, AuthMethod.GOOGLE);
+  }
+
+  /**
    * Exchanges a refresh token for new tokens. An invalid, expired or reused
    * one is a 401; reusing one also signs that device out.
    */
@@ -109,13 +135,55 @@ export class AuthService {
 
   /**
    * Issues the tokens of a user who already proved who they are. Every sign-in
-   * method (a password now, external providers later) ends here.
+   * method (a password, Google) ends here.
    */
   async signIn(user: User, method: AuthMethod): Promise<AuthResponseDto> {
     const tokens = await this.tokens.issue(user.userId, { method });
     return Object.assign(toTokensResponse(tokens), {
       user: toUserResponse(user),
     });
+  }
+
+  /** Creates the account of a new Google user, without a password. */
+  private async registerWithGoogle({
+    sub,
+    email,
+    name,
+  }: GoogleAccount): Promise<User> {
+    // Linking would let whoever registered this email first keep access
+    if (await this.usersRepo.existsBy({ email })) {
+      throw new ConflictException(
+        'Email already registered: log in with your password',
+      );
+    }
+    const nickname = await this.freeNickname(email);
+    const user = this.usersRepo.create({
+      nickname,
+      email,
+      preferredName: name ?? nickname,
+    });
+    try {
+      // Both or neither: a user without its identity could never sign in
+      await this.usersRepo.manager.transaction(async (manager) => {
+        await manager.save(user);
+        await manager.insert(UserIdentity, {
+          provider: TIdentityProvider.GOOGLE,
+          subject: sub,
+          userId: user.userId,
+        });
+      });
+    } catch (error) {
+      throw conflictOf(error) ?? error;
+    }
+    return user;
+  }
+
+  /** A nickname from the email, with 4 random digits if it is taken. */
+  private async freeNickname(email: string): Promise<string> {
+    const nickname = nicknameFromEmail(email);
+    return (await this.usersRepo.existsBy({ nickname }))
+      ? `${nickname}${randomInt(1000, 10000)}`
+      : nickname;
   }
 
   /** The active user with this nickname, or email if it has an @, with its password. */

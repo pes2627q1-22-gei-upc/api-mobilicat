@@ -39,4 +39,13 @@ describe('PasswordService', () => {
       false,
     );
   });
+
+  it('answers false for an account without a password', async () => {
+    await expect(
+      service.verify('correct horse battery', {
+        passwordSeed: null,
+        passwordHash: null,
+      }),
+    ).resolves.toBe(false);
+  });
 });
