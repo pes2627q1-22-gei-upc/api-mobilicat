@@ -2,6 +2,10 @@ import { type INestApplication, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import type { EnvironmentVariables } from '../config/env.validation';
+import {
+  flagNotImplemented,
+  NOT_IMPLEMENTED_MARK,
+} from './decorators/api-not-implemented.decorator';
 
 export const SWAGGER_PATH = 'docs';
 
@@ -22,9 +26,16 @@ export function setupApp(app: INestApplication): void {
       app,
       new DocumentBuilder()
         .setTitle('Mobilicat API')
-        .setDescription('Mobility API for Catalonia')
+        .setDescription(
+          'Mobility API for Catalonia.\n\n' +
+            `Routes marked ${NOT_IMPLEMENTED_MARK} are not implemented yet ` +
+            'and answer 501.',
+        )
+        // Routes with @Auth() take the access token from POST /auth/login
+        .addBearerAuth()
         .build(),
     );
+    flagNotImplemented(document);
     // Serves the UI at /docs and the OpenAPI JSON at /docs-json.
     SwaggerModule.setup(SWAGGER_PATH, app, document);
   }

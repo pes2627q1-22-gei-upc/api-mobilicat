@@ -5,6 +5,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { ApiNotImplemented } from '../../common/decorators/api-not-implemented.decorator';
 import { ApiOkGroupedResponse } from '../../common/decorators/api-ok-grouped-response.decorator';
 import { PathResponseDto } from './dto/path-response.dto';
 import { PathsService } from './paths.service';
@@ -15,6 +16,7 @@ export class PathsController {
   constructor(private readonly pathsService: PathsService) {}
 
   @Get()
+  @ApiNotImplemented()
   @ApiOperation({
     summary: 'Route shapes',
     description: 'Shapes of every agency, keyed by agencyId.',
@@ -25,6 +27,7 @@ export class PathsController {
   }
 
   @Get(':agencyId')
+  @ApiNotImplemented()
   @ApiOperation({ summary: 'Route shapes for one agency' })
   @ApiOkResponse({ type: PathResponseDto, isArray: true })
   @ApiNotFoundResponse({ description: 'Unknown agency' })
@@ -35,6 +38,7 @@ export class PathsController {
   }
 
   @Get(':agencyId/:shapeId')
+  @ApiNotImplemented()
   @ApiOperation({ summary: 'A single route shape' })
   @ApiOkResponse({ type: PathResponseDto })
   @ApiNotFoundResponse({ description: 'Unknown agency or shape' })

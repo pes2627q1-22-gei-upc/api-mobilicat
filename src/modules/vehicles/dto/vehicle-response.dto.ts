@@ -26,9 +26,17 @@ export class VehicleResponseDto {
     type: String,
     format: 'uuid',
     nullable: true,
-    description: 'Null when the feed trip is not in the schedule',
+    description: 'Null while trips are not synced from OTP; see tripSourceId',
   })
   tripId: string | null;
+
+  @Expose()
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'trip_id in the GTFS feed; null when the feed gives no trip',
+  })
+  tripSourceId: string | null;
 
   @Expose()
   @ApiProperty({ type: String, format: 'uuid', nullable: true })
