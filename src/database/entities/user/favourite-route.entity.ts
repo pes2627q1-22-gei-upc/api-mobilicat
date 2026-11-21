@@ -34,6 +34,9 @@ export class FavouriteRoute {
   @JoinColumn({ name: 'personalized_route_id' })
   personalizedRoute: PersonalizedRoute;
 
+  @Column('text')
+  name: string;
+
   @Column('boolean', { default: false })
   monday: boolean;
 
