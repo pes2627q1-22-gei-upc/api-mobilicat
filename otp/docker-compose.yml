@@ -1,6 +1,6 @@
 services:
   otp:
-    image: docker.io/opentripplanner/opentripplanner:latest
+    image: docker.io/opentripplanner/opentripplanner:2.11.0_2026-11-20T16-34@sha256:2c40d2bfee6a707cf15c4b4f4fa1ddc8ec2751d5a473a87d14c8150d51731753
     command: --load --serve
     environment:
       JAVA_TOOL_OPTIONS: '-Xmx8g'
@@ -9,8 +9,6 @@ services:
     volumes:
       - ./catalonia:/var/opentripplanner
     restart: unless-stopped
-    # The image has no curl or wget, so the probe uses bash's /dev/tcp.
-    # Loading the graph takes a while, hence the long start_period.
     healthcheck:
       test:
         - CMD

@@ -43,7 +43,7 @@ try {
   # Use curl.exe (shipped with Windows 10+): in Windows PowerShell, plain
   # `curl` is an alias of Invoke-WebRequest.
 
-  Invoke-Native { curl.exe -fL https://download.geofabrik.de/europe/spain/cataluna-latest.osm.pbf -o catalonia/osm.pbf }
+  Invoke-Native { curl.exe -fL https://download.geofabrik.de/europe/spain/cataluna/cataluna-latest.osm.pbf -o catalonia/osm.pbf }
 
   # download GTFS
 
@@ -78,10 +78,10 @@ try {
 
   Invoke-Native { docker compose down }
 
-  # build graph and save it onto the host system via the volume
-  # Docker Desktop accepts a Windows path (C:\...) as the host side of -v.
+  # build graph and save it onto the host system via the volume.
+  # Uses the compose service so the image (and its pinned version) matches the one that serves it.
 
-  Invoke-Native { docker run --rm -e JAVA_TOOL_OPTIONS=-Xmx8g -v "$PWD\catalonia:/var/opentripplanner" docker.io/opentripplanner/opentripplanner:latest --build --save }
+  Invoke-Native { docker compose run --rm --no-deps otp --build --save }
 
   # load and serve graph
 
