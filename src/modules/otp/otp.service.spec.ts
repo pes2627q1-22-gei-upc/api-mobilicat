@@ -165,4 +165,63 @@ describe('OtpService', () => {
       await expect(service.getAgencyRoutes('9:9')).resolves.toEqual([]);
     });
   });
+
+  describe('planRoutes', () => {
+    const request = {
+      origin: { lat: 41.38, lon: 2.17 },
+      destination: { lat: 41.4, lon: 2.17 },
+      dateTime: { earliestDeparture: '2026-11-19T15:00:00.000Z' },
+      modes: { directOnly: true, direct: ['WALK' as const] },
+      first: 3,
+    };
+
+    it('sends the search as planConnection variables', async () => {
+      const node = { legs: [] };
+      post.mockReturnValue(
+        of({
+          data: { data: { planConnection: { edges: [{ node }, null] } } },
+        }),
+      );
+
+      await expect(service.planRoutes(request)).resolves.toEqual([node]);
+      expect(post).toHaveBeenCalledWith(OTP_GRAPHQL_PATH, {
+        query: expect.stringContaining('planConnection('),
+        variables: {
+          origin: {
+            location: { coordinate: { latitude: 41.38, longitude: 2.17 } },
+          },
+          destination: {
+            location: { coordinate: { latitude: 41.4, longitude: 2.17 } },
+          },
+          dateTime: request.dateTime,
+          modes: request.modes,
+          first: 3,
+        },
+      });
+    });
+
+    it('returns no itineraries when OTP finds none', async () => {
+      post.mockReturnValue(
+        of({ data: { data: { planConnection: { edges: [] } } } }),
+      );
+
+      await expect(service.planRoutes(request)).resolves.toEqual([]);
+    });
+
+    it('throws a 503 when the search itself failed', async () => {
+      jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      post.mockReturnValue(
+        of({
+          data: {
+            data: { planConnection: null },
+            errors: [{ message: 'BIKE_RENTAL needs WALK' }],
+          },
+        }),
+      );
+
+      await expect(service.planRoutes(request)).rejects.toThrow(
+        ServiceUnavailableException,
+      );
+    });
+  });
 });

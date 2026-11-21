@@ -4,7 +4,10 @@ import { Expose } from 'class-transformer';
 /** GeoJSON Point in WGS 84, as TypeORM returns `geography(Point, 4326)`. */
 export class GeoPointDto {
   @Expose()
-  @ApiProperty({ enum: ['Point'] })
+  @ApiProperty({
+    enum: ['Point'],
+    description: 'Always `Point` (GeoJSON geometry type)',
+  })
   type: 'Point';
 
   @Expose()

@@ -11,6 +11,7 @@ import { LinesModule } from './modules/lines/lines.module';
 import { LiveModule } from './modules/live/live.module';
 import { PathsModule } from './modules/paths/paths.module';
 import { ProvidersModule } from './modules/providers/providers.module';
+import { RoutesModule } from './modules/routes/routes.module';
 import { StationsModule } from './modules/stations/stations.module';
 import { StopsModule } from './modules/stops/stops.module';
 import { SyncModule } from './modules/sync/sync.module';
@@ -41,6 +42,7 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
     LiveModule,
     DeparturesModule,
     JourneysModule,
+    RoutesModule,
     TmbRealtimeModule,
     SyncModule,
   ],
