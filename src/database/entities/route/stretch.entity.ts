@@ -14,8 +14,8 @@ import { PersonalizedRoute } from './personalized-route.entity';
 
 // One table for every kind of stretch, with `mode` as the discriminator.
 // PUBLIC_TRANSPORT stretches go between two stop times of the same trip; the
-// others go between two locations (docking stations for BIKE and parkings for
-// CAR are checked by the service layer).
+// others go between two locations (docking stations for BIKE are checked by
+// the service layer).
 @Entity('stretches')
 @Unique('uq_stretches_personalized_route_id_sequence', [
   'personalizedRouteId',

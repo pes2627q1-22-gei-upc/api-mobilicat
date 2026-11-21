@@ -7,7 +7,10 @@ import { Expose } from 'class-transformer';
  */
 export class GeoLineStringDto {
   @Expose()
-  @ApiProperty({ enum: ['LineString'] })
+  @ApiProperty({
+    enum: ['LineString'],
+    description: 'Always `LineString` (GeoJSON geometry type)',
+  })
   type: 'LineString';
 
   @Expose()
