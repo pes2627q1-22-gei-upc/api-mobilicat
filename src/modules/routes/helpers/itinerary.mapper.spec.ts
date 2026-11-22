@@ -1,5 +1,10 @@
+import { plainToInstance } from 'class-transformer';
+import { validateSync } from 'class-validator';
 import { encodeJourneyId } from '../../../common/helpers/journey-id.helper';
 import { TRoute } from '../../../database/enums';
+import { OtpItineraryDto } from '../../favourite-routes/dto/otp-itinerary.dto';
+import { OTP_MODES } from '../../favourite-routes/enums/otp-mode.enum';
+import type { RouteResponseDto } from '../dto/route-response.dto';
 import type { TransitStretchResponseDto } from '../dto/stretch-response.dto';
 import { StretchMode } from '../enums/stretch-mode.enum';
 import { toRoute, UnsupportedItineraryError } from './itinerary.mapper';
@@ -45,11 +50,31 @@ describe('toRoute', () => {
         point: { type: 'Point', coordinates: [ORIGIN.lon, ORIGIN.lat] },
         stopId: null,
         stationId: null,
+        otpStopId: null,
+        otpStationId: null,
       });
       expect(walkOut.to.name).toBeNull();
       expect(walkIn.to).toMatchObject({
         name: 'Passeig de Gràcia',
         stopId: UUID.passeigDeGracia,
+        otpStopId: 'tmb:1.213',
+        otpStationId: null,
+      });
+    });
+
+    it('gives the OTP mode of every stretch', () => {
+      expect([walkIn.otpMode, metro.otpMode, walkOut.otpMode]).toEqual([
+        'WALK',
+        'SUBWAY',
+        'WALK',
+      ]);
+    });
+
+    it('gives the OTP ids of the stops and the trip', () => {
+      expect(metro).toMatchObject({
+        otpTripId: 'tmb:1.2.11795712',
+        from: { otpStopId: 'tmb:1.213' },
+        to: { otpStopId: 'tmb:1.216' },
       });
     });
 
@@ -143,7 +168,9 @@ describe('toRoute', () => {
       tripId: null,
       journeyId: null,
       intermediateStops: [],
-      from: { stopId: null },
+      otpMode: 'SUBWAY',
+      otpTripId: 'tmb:1.2.11795712',
+      from: { stopId: null, otpStopId: 'tmb:1.213' },
     });
   });
 
@@ -168,6 +195,20 @@ describe('toRoute', () => {
     expect(route.stretches[1].from).toMatchObject({
       name: 'PL. CATALUNYA, 5',
       stationId: UUID.bicing62,
+      otpStationId: 'bicing:62',
+      otpStopId: null,
+    });
+    expect(route.stretches.map((s) => s.otpMode)).toEqual(['WALK', 'BICYCLE']);
+  });
+
+  it('gives the OTP id of a station that is not in our database', () => {
+    const station = place({
+      vehicleRentalStation: { stationId: 'bicing:9999' },
+    });
+    const route = toRoute({ legs: [leg({ to: station })] }, lookup());
+    expect(route.stretches[0].to).toMatchObject({
+      stationId: null,
+      otpStationId: 'bicing:9999',
     });
   });
 
@@ -196,6 +237,7 @@ describe('toRoute', () => {
     expect(route.stretches).toHaveLength(1);
     expect(route.stretches[0]).toMatchObject({
       mode: StretchMode.CAR,
+      otpMode: 'CAR',
       durationSeconds: 360,
       distanceMeters: 1021,
       from: { name: null },
@@ -219,5 +261,49 @@ describe('toRoute', () => {
     expect(() => toRoute({ legs: [] }, lookup())).toThrow(
       UnsupportedItineraryError,
     );
+  });
+
+  describe('saving a route as a favourite', () => {
+    // What the app builds from GET /routes to POST /me/favourite-routes
+    type Place = RouteResponseDto['stretches'][number]['from'];
+    const toOtpPlace = (p: Place) => ({
+      lat: p.point.coordinates[1],
+      lon: p.point.coordinates[0],
+      ...(p.otpStopId && { stop: { gtfsId: p.otpStopId } }),
+      ...(p.otpStationId && {
+        vehicleRentalStation: { stationId: p.otpStationId },
+      }),
+    });
+    const toOtpItinerary = (route: RouteResponseDto) => ({
+      legs: route.stretches.map((stretch) => ({
+        mode: stretch.otpMode,
+        startTime: Date.parse(stretch.startTime),
+        endTime: Date.parse(stretch.endTime),
+        from: toOtpPlace(stretch.from),
+        to: toOtpPlace(stretch.to),
+        ...('otpTripId' in stretch &&
+          stretch.otpTripId && { trip: { gtfsId: stretch.otpTripId } }),
+      })),
+    });
+
+    it('builds a valid favourite itinerary from the stretches', () => {
+      const itinerary = toOtpItinerary(toRoute(METRO_ITINERARY, lookup()));
+      expect(itinerary.legs.map((l) => l.mode)).toEqual([
+        'WALK',
+        'SUBWAY',
+        'WALK',
+      ]);
+      expect(itinerary.legs.every((l) => l.mode in OTP_MODES)).toBe(true);
+      expect(itinerary.legs[1]).toMatchObject({
+        trip: { gtfsId: 'tmb:1.2.11795712' },
+        from: { stop: { gtfsId: 'tmb:1.213' } },
+        to: { stop: { gtfsId: 'tmb:1.216' } },
+      });
+      const errors = validateSync(plainToInstance(OtpItineraryDto, itinerary), {
+        whitelist: true,
+        forbidNonWhitelisted: false,
+      });
+      expect(errors).toEqual([]);
+    });
   });
 });

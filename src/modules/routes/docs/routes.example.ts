@@ -54,32 +54,47 @@ const line = (...coordinates: Position[]) => ({
 const place = (
   name: string | null,
   position: Position,
-  ids: { stopId?: string; stationId?: string } = {},
+  ids: {
+    stopId?: string;
+    stationId?: string;
+    otpStopId?: string;
+    otpStationId?: string;
+  } = {},
 ): PlaceResponseDto => ({
   name,
   point: point(position),
   stopId: ids.stopId ?? null,
   stationId: ids.stationId ?? null,
+  otpStopId: ids.otpStopId ?? null,
+  otpStationId: ids.otpStationId ?? null,
 });
 
 // The points sent in the request have no name: the client labels them
 const origin = place(null, ORIGIN);
 const destination = place(null, DESTINATION);
-const jaumeI = place('Jaume I', JAUME_I, { stopId: STOP_IDS.jaumeI });
+const jaumeI = place('Jaume I', JAUME_I, {
+  stopId: STOP_IDS.jaumeI,
+  otpStopId: 'tmb:1.411',
+});
 const verdaguerL4 = place('Verdaguer', VERDAGUER_L4, {
   stopId: STOP_IDS.verdaguerL4,
+  otpStopId: 'tmb:1.416',
 });
 const verdaguerL5 = place('Verdaguer', VERDAGUER_L5, {
   stopId: STOP_IDS.verdaguerL5,
+  otpStopId: 'tmb:1.516',
 });
 const sagradaFamiliaL5 = place('Sagrada Família', SAGRADA_FAMILIA_L5, {
   stopId: STOP_IDS.sagradaFamiliaL5,
+  otpStopId: 'tmb:1.519',
 });
 const bicingLaietana = place('Via Laietana, 23', BICING_LAIETANA, {
   stationId: STATION_IDS.laietana,
+  otpStationId: 'bicing:23',
 });
 const bicingMarina = place('Marina, 199', BICING_MARINA, {
   stationId: STATION_IDS.marina,
+  otpStationId: 'bicing:199',
 });
 
 const L4_ROUTE_ID = '4c1e8a2b-7d3f-4e9a-8b5c-1f2d3e4a5b64';
@@ -134,6 +149,7 @@ export const ROUTES_EXAMPLE: RoutesResponseDto = {
         {
           sequence: 0,
           mode: StretchMode.CAR,
+          otpMode: 'CAR',
           startTime: '2026-11-12T07:31:00Z',
           endTime: '2026-11-12T07:44:00Z',
           durationSeconds: 780,
@@ -163,6 +179,7 @@ export const ROUTES_EXAMPLE: RoutesResponseDto = {
         {
           sequence: 0,
           mode: StretchMode.WALK,
+          otpMode: 'WALK',
           startTime: '2026-11-12T07:31:00Z',
           endTime: '2026-11-12T07:36:00Z',
           durationSeconds: 300,
@@ -174,6 +191,7 @@ export const ROUTES_EXAMPLE: RoutesResponseDto = {
         {
           sequence: 1,
           mode: StretchMode.PUBLIC_TRANSPORT,
+          otpMode: 'SUBWAY',
           transitMode: TRoute.SUBWAY,
           startTime: '2026-11-12T07:38:30Z',
           endTime: '2026-11-12T07:44:30Z',
@@ -200,6 +218,7 @@ export const ROUTES_EXAMPLE: RoutesResponseDto = {
           textColor: '#000000',
           headsign: 'Trinitat Nova',
           tripId: '7e3a1c5d-9f2b-4a6c-8d7e-3b4c5d6e7f80',
+          otpTripId: 'tmb:1.4.11795712',
           journeyId: 'VE1COjQ6MjAyNjExMTI6MDczNg',
           fromStopSequence: 8,
           toStopSequence: 12,
@@ -230,6 +249,7 @@ export const ROUTES_EXAMPLE: RoutesResponseDto = {
           // Change of platform inside the station: same name, other stop
           sequence: 2,
           mode: StretchMode.WALK,
+          otpMode: 'WALK',
           startTime: '2026-11-12T07:44:30Z',
           endTime: '2026-11-12T07:47:30Z',
           durationSeconds: 180,
@@ -242,6 +262,7 @@ export const ROUTES_EXAMPLE: RoutesResponseDto = {
           // Waits 2:30 at the platform (07:47:30 to 07:50:00)
           sequence: 3,
           mode: StretchMode.PUBLIC_TRANSPORT,
+          otpMode: 'SUBWAY',
           transitMode: TRoute.SUBWAY,
           startTime: '2026-11-12T07:50:00Z',
           endTime: '2026-11-12T07:51:30Z',
@@ -262,6 +283,7 @@ export const ROUTES_EXAMPLE: RoutesResponseDto = {
           textColor: '#FFFFFF',
           headsign: "Vall d'Hebron",
           tripId: '8f4b2d6e-1a3c-4b7d-9e8f-4c5d6e7f8091',
+          otpTripId: 'tmb:1.5.11795870',
           journeyId: 'VE1COjU6MjAyNjExMTI6MDc1MA',
           fromStopSequence: 15,
           toStopSequence: 16,
@@ -272,6 +294,7 @@ export const ROUTES_EXAMPLE: RoutesResponseDto = {
         {
           sequence: 4,
           mode: StretchMode.WALK,
+          otpMode: 'WALK',
           startTime: '2026-11-12T07:51:30Z',
           endTime: '2026-11-12T07:53:30Z',
           durationSeconds: 120,
@@ -295,6 +318,7 @@ export const ROUTES_EXAMPLE: RoutesResponseDto = {
         {
           sequence: 0,
           mode: StretchMode.WALK,
+          otpMode: 'WALK',
           startTime: '2026-11-12T07:31:00Z',
           endTime: '2026-11-12T07:34:00Z',
           durationSeconds: 180,
@@ -307,6 +331,7 @@ export const ROUTES_EXAMPLE: RoutesResponseDto = {
           // Starts a minute after arriving: the time to pick up the bike
           sequence: 1,
           mode: StretchMode.BIKE_SHARE,
+          otpMode: 'BICYCLE',
           startTime: '2026-11-12T07:35:00Z',
           endTime: '2026-11-12T07:52:00Z',
           durationSeconds: 1020,
@@ -323,6 +348,7 @@ export const ROUTES_EXAMPLE: RoutesResponseDto = {
         {
           sequence: 2,
           mode: StretchMode.WALK,
+          otpMode: 'WALK',
           startTime: '2026-11-12T07:52:00Z',
           endTime: '2026-11-12T07:54:30Z',
           durationSeconds: 150,

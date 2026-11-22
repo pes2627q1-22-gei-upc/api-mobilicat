@@ -1,6 +1,8 @@
 import { type RouteResponseDto } from '../dto/route-response.dto';
 import { type TransitStretchResponseDto } from '../dto/stretch-response.dto';
 import { StretchMode } from '../enums/stretch-mode.enum';
+import { OTP_ID } from '../../favourite-routes/dto/otp-itinerary.dto';
+import { OTP_MODES } from '../../favourite-routes/enums/otp-mode.enum';
 import { ROUTES_EXAMPLE } from './routes.example';
 
 // The example is the first thing a reader of the docs sees, so it must obey
@@ -98,6 +100,22 @@ describe('ROUTES_EXAMPLE', () => {
         });
         expect(first.from.name).toBeNull();
         expect(last.to.name).toBeNull();
+      });
+
+      it('gives the planner ids needed to save the route', () => {
+        for (const stretch of stretches) {
+          expect(stretch.otpMode in OTP_MODES).toBe(true);
+          for (const place of [stretch.from, stretch.to]) {
+            expect(place.otpStopId !== null).toBe(place.stopId !== null);
+            expect(place.otpStationId !== null).toBe(place.stationId !== null);
+          }
+        }
+        for (const stretch of transitOf(route)) {
+          expect(stretch.otpMode).toBe('SUBWAY');
+          expect(stretch.otpTripId).toMatch(OTP_ID);
+          expect(stretch.from.otpStopId).not.toBeNull();
+          expect(stretch.to.otpStopId).not.toBeNull();
+        }
       });
 
       it('goes door to door in a single stretch by car or own bike', () => {

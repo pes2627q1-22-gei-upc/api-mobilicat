@@ -36,6 +36,22 @@ abstract class StretchBaseResponseDto {
   @Expose()
   @ApiProperty({
     type: String,
+    example: 'SUBWAY',
+    description:
+      'Mode of the stretch exactly as the route planner names it: `WALK`, ' +
+      '`BICYCLE` (own or shared bike), `CAR`, or a public transport mode ' +
+      'such as `BUS`, `SUBWAY`, `RAIL` or `TRAM`. Always one of the modes ' +
+      '`/me/favourite-routes` accepts, so send it as the leg `mode` when ' +
+      'saving the route. A door to door car or bike route is one stretch ' +
+      'built from several planner legs; its `otpMode` is that of ' +
+      'the first leg that is not a walk, and its `from` and `to` are the ' +
+      'start of the first leg and the end of the last',
+  })
+  otpMode: string;
+
+  @Expose()
+  @ApiProperty({
+    type: String,
     format: 'date-time',
     example: '2026-11-12T07:31:00Z',
     description:
@@ -255,6 +271,18 @@ export class TransitStretchResponseDto extends StretchBaseResponseDto {
       'trip is not in our database (then `journeyId` is null too)',
   })
   tripId: string | null;
+
+  @Expose()
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'tmb:1.2.11795712',
+    description:
+      'Id of the trip in the route planner (`trip.gtfsId`, `feedId:id`), ' +
+      'even if the trip is not in our database (`tripId` null). Send it as ' +
+      '`trip.gtfsId` when saving the route in `/me/favourite-routes`',
+  })
+  otpTripId: string | null;
 
   @Expose()
   @ApiProperty({

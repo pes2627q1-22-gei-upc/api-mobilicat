@@ -8,6 +8,7 @@ import { DatabaseModule } from '../src/database/database.module';
 import { setupApp } from '../src/common/setup-app';
 import type { RoutesResponseDto } from '../src/modules/routes/dto/routes-response.dto';
 import type { TransitStretchResponseDto } from '../src/modules/routes/dto/stretch-response.dto';
+import { OTP_ID } from '../src/modules/favourite-routes/dto/otp-itinerary.dto';
 import { StretchMode } from '../src/modules/routes/enums/stretch-mode.enum';
 import { RoutesModule } from '../src/modules/routes/routes.module';
 
@@ -88,6 +89,12 @@ describe('GET /routes (e2e)', () => {
       expect(stretch.routeId).toMatch(UUID);
       expect(stretch.from.stopId).toMatch(UUID);
       expect(stretch.to.stopId).toMatch(UUID);
+      // The ids the app sends back to save the route as a favourite
+      expect(stretch.otpMode).toMatch(/^[A-Z_]+$/);
+      expect(stretch.otpMode).not.toBe('WALK');
+      expect(stretch.otpTripId).toMatch(OTP_ID);
+      expect(stretch.from.otpStopId).toMatch(OTP_ID);
+      expect(stretch.to.otpStopId).toMatch(OTP_ID);
       // GTFS stop_sequence, so the stops in between lie strictly inside
       expect(stretch.toStopSequence).toBeGreaterThan(stretch.fromStopSequence);
       const sequences = stretch.intermediateStops.map((s) => s.stopSequence);

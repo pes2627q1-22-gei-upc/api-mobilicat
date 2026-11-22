@@ -97,6 +97,9 @@ function toPlace(place: OtpPlace, context: PlaceContext): PlaceResponseDto {
       ? context.lookup.stopId(place.stop.gtfsId, context.agencyId)
       : null,
     stationId: station ? context.lookup.stationId(station) : null,
+    // OTP ids go out even when our own lookup finds nothing
+    otpStopId: place.stop?.gtfsId ?? null,
+    otpStationId: station ?? null,
   };
 }
 
@@ -147,6 +150,7 @@ function toTransitStretch(
   return {
     sequence,
     mode: StretchMode.PUBLIC_TRANSPORT,
+    otpMode: leg.mode,
     startTime,
     endTime,
     durationSeconds: secondsBetween(startTime, endTime),
@@ -164,6 +168,7 @@ function toTransitStretch(
     textColor: toColor(leg.route?.textColor ?? null),
     headsign: orNull(leg.headsign),
     tripId,
+    otpTripId: leg.trip?.gtfsId ?? null,
     journeyId:
       tripId && tripSourceId && leg.serviceDate
         ? encodeJourneyId(tripSourceId, leg.serviceDate)
@@ -179,7 +184,13 @@ function toTransitStretch(
   };
 }
 
-/** One street stretch out of one or more consecutive legs. */
+/**
+ * One street stretch out of one or more consecutive legs. Only a direct
+ * route (CAR, BIKE) merges several legs. Then `otpMode` is the mode of the
+ * first leg that is not a walk (OTP adds short walks at the ends), and the
+ * stretch's `from` and `to` are the `from` of the first leg and the `to`
+ * of the last.
+ */
 function toStreetStretch(
   legs: OtpLeg[],
   mode: Exclude<StretchMode, StretchMode.PUBLIC_TRANSPORT>,
@@ -190,6 +201,7 @@ function toStreetStretch(
   return {
     sequence,
     mode,
+    otpMode: (legs.find((leg) => leg.mode !== 'WALK') ?? legs[0]).mode,
     startTime,
     endTime,
     durationSeconds: secondsBetween(startTime, endTime),

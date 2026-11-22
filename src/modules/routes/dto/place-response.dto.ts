@@ -51,4 +51,31 @@ export class PlaceResponseDto {
       'any other place',
   })
   stationId: string | null;
+
+  @Expose()
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'tmb:1.2.3',
+    description:
+      'Id of the stop in the route planner (`stop.gtfsId`, `feedId:id`) when ' +
+      'the place is a public transport stop, even if the stop is not in ' +
+      'our database (`stopId` null). Null for any other place. Send it as ' +
+      '`stop.gtfsId` when saving the route in `/me/favourite-routes`',
+  })
+  otpStopId: string | null;
+
+  @Expose()
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'bicing:62',
+    description:
+      'Id of the docking station in the route planner ' +
+      '(`vehicleRentalStation.stationId`) when the place is a shared bike ' +
+      'station, even if it is not in our database (`stationId` null). Null ' +
+      'for any other place. Send it as `vehicleRentalStation.stationId` ' +
+      'when saving the route in `/me/favourite-routes`',
+  })
+  otpStationId: string | null;
 }
