@@ -21,7 +21,7 @@ mkdir -p catalonia
 
 # download OSM Catalonia Map
 
-curl -fL https://download.geofabrik.de/europe/spain/cataluna-latest.osm.pbf -o catalonia/osm.pbf
+curl -fL https://download.geofabrik.de/europe/spain/cataluna/cataluna-latest.osm.pbf -o catalonia/osm.pbf
 
 # download GTFS
 
@@ -56,9 +56,9 @@ cp config/*.json catalonia/
 
 docker compose down
 
-# build graph and save it onto the host system via the volume
+# build graph and save it onto the host system via the volume.
 
-docker run --rm -e JAVA_TOOL_OPTIONS='-Xmx8g' -v "$(pwd)/catalonia:/var/opentripplanner" docker.io/opentripplanner/opentripplanner:latest --build --save
+docker compose run --rm --no-deps otp --build --save
 
 # load and serve graph
 

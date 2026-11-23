@@ -14,11 +14,11 @@ import { Route } from '../../../database/entities/gtfs/route.entity';
 import { StopRoute } from '../../../database/entities/gtfs/stop-route.entity';
 import { Stop } from '../../../database/entities/gtfs/stop.entity';
 import { Location } from '../../../database/entities/location/location.entity';
-import { TRoute } from '../../../database/enums';
 import type { OtpRoute } from '../../otp/interfaces/otp-route.interface';
 import type { OtpStop } from '../../otp/interfaces/otp-stop.interface';
 import { fromOtpId } from '../../otp/otp-id.helper';
 import { OtpService } from '../../otp/otp.service';
+import { ROUTE_TYPE_BY_MODE } from '../../otp/otp-transit-mode.helper';
 
 // Rows per INSERT: PostgreSQL takes at most 65 535 parameters per query
 const CHUNK_SIZE = 1000;
@@ -26,21 +26,6 @@ const CHUNK_SIZE = 1000;
 // Defaults of routes.route_color and routes.route_text_color
 const WHITE = 0xffffffff;
 const BLACK = 0x000000ff;
-
-/** OTP TransitMode → our route type. Routes of other modes are skipped. */
-const ROUTE_TYPE_BY_MODE: Readonly<Record<string, TRoute>> = {
-  TRAM: TRoute.TRAM,
-  SUBWAY: TRoute.SUBWAY,
-  RAIL: TRoute.RAIL,
-  BUS: TRoute.BUS,
-  COACH: TRoute.BUS,
-  FERRY: TRoute.FERRY,
-  CABLE_CAR: TRoute.CABLE_TRAM,
-  GONDOLA: TRoute.AERIAL_LIFT,
-  FUNICULAR: TRoute.FUNICULAR,
-  TROLLEYBUS: TRoute.TROLLEYBUS,
-  MONORAIL: TRoute.MONORAIL,
-};
 
 type RouteData = Pick<
   Route,

@@ -7,9 +7,15 @@ import {
 } from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
 import type { OtpAgency } from './interfaces/otp-agency.interface';
+import type {
+  OtpItinerary,
+  OtpPlanRequest,
+  PlanConnectionQueryResult,
+} from './interfaces/otp-plan.interface';
 import type { OtpRoute } from './interfaces/otp-route.interface';
 import { AGENCIES_QUERY } from './queries/agencies.query';
 import { AGENCY_ROUTES_QUERY } from './queries/agency-routes.query';
+import { PLAN_CONNECTION_QUERY } from './queries/plan-connection.query';
 
 export const OTP_GRAPHQL_PATH = '/otp/gtfs/v1';
 /** Needs the ActuatorAPI feature enabled in otp-config.json. */
@@ -101,4 +107,35 @@ export class OtpService {
     }>(AGENCY_ROUTES_QUERY, { id: agencyGtfsId });
     return agency?.routes ?? [];
   }
+
+  /**
+   * Itineraries from `origin` to `destination`, in OTP's order. Empty when
+   * OTP finds none (also outside the map, which OTP reports as a routing
+   * error, not as a GraphQL error).
+   */
+  async planRoutes(request: OtpPlanRequest): Promise<OtpItinerary[]> {
+    const { planConnection } = await this.graphql<PlanConnectionQueryResult>(
+      PLAN_CONNECTION_QUERY,
+      {
+        origin: { location: { coordinate: toCoordinate(request.origin) } },
+        destination: {
+          location: { coordinate: toCoordinate(request.destination) },
+        },
+        dateTime: request.dateTime,
+        modes: request.modes,
+        first: request.first,
+      },
+    );
+    if (!planConnection) {
+      // Only happens with a GraphQL error, already logged as partial
+      throw new ServiceUnavailableException('OpenTripPlanner query failed');
+    }
+    return (planConnection.edges ?? []).flatMap((edge) =>
+      edge ? [edge.node] : [],
+    );
+  }
+}
+
+function toCoordinate({ lat, lon }: { lat: number; lon: number }) {
+  return { latitude: lat, longitude: lon };
 }
