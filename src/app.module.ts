@@ -5,6 +5,7 @@ import { validateEnv } from './config/env.validation';
 import { DatabaseModule } from './database/database.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { DeparturesModule } from './modules/departures/departures.module';
+import { FavouriteLinesModule } from './modules/favourite-lines/favourite-lines.module';
 import { FavouriteRoutesModule } from './modules/favourite-routes/favourite-routes.module';
 import { FavouriteStationsModule } from './modules/favourite-stations/favourite-stations.module';
 import { HandlersModule } from './modules/handlers/handlers.module';
@@ -44,6 +45,7 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
     StationsModule,
     FavouriteStationsModule,
     FavouriteRoutesModule,
+    FavouriteLinesModule,
     VehiclesModule,
     LiveModule,
     DeparturesModule,
