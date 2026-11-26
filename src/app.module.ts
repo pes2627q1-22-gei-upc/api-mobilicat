@@ -8,6 +8,7 @@ import { DeparturesModule } from './modules/departures/departures.module';
 import { FavouriteLinesModule } from './modules/favourite-lines/favourite-lines.module';
 import { FavouriteRoutesModule } from './modules/favourite-routes/favourite-routes.module';
 import { FavouriteStationsModule } from './modules/favourite-stations/favourite-stations.module';
+import { GeocodingModule } from './modules/geocoding/geocoding.module';
 import { HandlersModule } from './modules/handlers/handlers.module';
 import { HealthModule } from './modules/health/health.module';
 import { JourneysModule } from './modules/journeys/journeys.module';
@@ -51,6 +52,7 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
     DeparturesModule,
     JourneysModule,
     RoutesModule,
+    GeocodingModule,
     TmbRealtimeModule,
     SyncModule,
   ],
