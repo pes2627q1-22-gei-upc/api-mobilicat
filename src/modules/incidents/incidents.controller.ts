@@ -1,0 +1,142 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
+  ApiConflictResponse,
+  ApiCreatedResponse,
+  ApiForbiddenResponse,
+  ApiNoContentResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
+import { ParseCanonicalUuidPipe } from '../../common/pipes/parse-canonical-uuid.pipe';
+import { Auth } from '../auth/decorators/auth.decorator';
+import { AuthUser } from '../auth/decorators/auth-user.decorator';
+import { CreateIncidentDto } from './dto/create-incident.dto';
+import { IncidentResponseDto } from './dto/incident-response.dto';
+import { ListIncidentsQueryDto } from './dto/list-incidents-query.dto';
+import { UpdateIncidentDto } from './dto/update-incident.dto';
+import { IncidentsService } from './incidents.service';
+
+const ID = 'incidentId';
+
+@ApiTags('incidents')
+@Controller()
+export class IncidentsController {
+  constructor(private readonly incidentsService: IncidentsService) {}
+
+  @Get('incidents')
+  @Auth({ optional: true })
+  @ApiOperation({
+    summary: 'Incidents',
+    description:
+      'Incidents happening now, or in the state of `status`, the latest ' +
+      'first. Filter by line or stop for their sheets. Public: with a ' +
+      'token, `isMine` marks the ones of the caller.',
+  })
+  @ApiOkResponse({ type: IncidentResponseDto, isArray: true })
+  @ApiBadRequestResponse({ description: 'Invalid filters' })
+  findAll(
+    @Query() query: ListIncidentsQueryDto,
+    @AuthUser('userId') userId: string | null,
+  ): Promise<IncidentResponseDto[]> {
+    return this.incidentsService.findAll(query, userId);
+  }
+
+  @Get('me/incidents')
+  @Auth()
+  @ApiOperation({
+    summary: 'My incidents',
+    description: 'Incidents the user reported, in any state.',
+  })
+  @ApiOkResponse({ type: IncidentResponseDto, isArray: true })
+  findMine(@AuthUser('userId') userId: string): Promise<IncidentResponseDto[]> {
+    return this.incidentsService.findMine(userId);
+  }
+
+  @Get(`incidents/:${ID}`)
+  @Auth({ optional: true })
+  @ApiOperation({ summary: 'An incident' })
+  @ApiOkResponse({ type: IncidentResponseDto })
+  @ApiBadRequestResponse({ description: 'Invalid id' })
+  @ApiNotFoundResponse({ description: 'No incident with that id' })
+  findOne(
+    @Param(ID, ParseCanonicalUuidPipe) incidentId: string,
+    @AuthUser('userId') userId: string | null,
+  ): Promise<IncidentResponseDto> {
+    return this.incidentsService.findOne(incidentId, userId);
+  }
+
+  @Post('incidents')
+  @Auth()
+  @ApiOperation({
+    summary: 'Report an incident',
+    description:
+      'Reports an incident on a line, a stop or both. It lasts 2 h unless ' +
+      '`endsAt` says otherwise, and at most 24 h.',
+  })
+  @ApiCreatedResponse({ type: IncidentResponseDto })
+  @ApiBadRequestResponse({
+    description:
+      'Invalid body, dates out of limits, or a line and a stop of ' +
+      'different operators',
+  })
+  @ApiNotFoundResponse({ description: 'No line or stop with that id' })
+  create(
+    @AuthUser('userId') userId: string,
+    @Body() dto: CreateIncidentDto,
+  ): Promise<IncidentResponseDto> {
+    return this.incidentsService.create(userId, dto);
+  }
+
+  @Patch(`incidents/:${ID}`)
+  @Auth()
+  @ApiOperation({
+    summary: 'Edit my incident',
+    description: 'Changes its type, description and/or end, before it ends.',
+  })
+  @ApiOkResponse({ type: IncidentResponseDto })
+  @ApiBadRequestResponse({ description: 'Invalid id, body or end' })
+  @ApiForbiddenResponse({ description: 'Not reported by the caller' })
+  @ApiNotFoundResponse({ description: 'No incident with that id' })
+  @ApiConflictResponse({ description: 'The incident has already ended' })
+  update(
+    @AuthUser('userId') userId: string,
+    @Param(ID, ParseCanonicalUuidPipe) incidentId: string,
+    @Body() dto: UpdateIncidentDto,
+  ): Promise<IncidentResponseDto> {
+    return this.incidentsService.update(userId, incidentId, dto);
+  }
+
+  @Delete(`incidents/:${ID}`)
+  @Auth()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Close my incident',
+    description:
+      'Ends it now. One that has not started yet is deleted instead.',
+  })
+  @ApiNoContentResponse({ description: 'Closed' })
+  @ApiBadRequestResponse({ description: 'Invalid id' })
+  @ApiForbiddenResponse({ description: 'Not reported by the caller' })
+  @ApiNotFoundResponse({ description: 'No incident with that id' })
+  @ApiConflictResponse({ description: 'The incident has already ended' })
+  close(
+    @AuthUser('userId') userId: string,
+    @Param(ID, ParseCanonicalUuidPipe) incidentId: string,
+  ): Promise<void> {
+    return this.incidentsService.close(userId, incidentId);
+  }
+}
