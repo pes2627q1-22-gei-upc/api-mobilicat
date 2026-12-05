@@ -1,0 +1,222 @@
+import { ApiProperty } from '@nestjs/swagger';
+import {
+  TDataSource,
+  TIdentityProvider,
+  TIncident,
+  TPlatform,
+  TSubscription,
+} from '../../../database/enums';
+import { UserResponseDto } from '../../auth/dto/user-response.dto';
+import { FavouriteLineResponseDto } from '../../favourite-lines/dto/favourite-line-response.dto';
+import { FavouriteRouteResponseDto } from '../../favourite-routes/dto/favourite-route-response.dto';
+import { FavouriteStationResponseDto } from '../../favourite-stations/dto/favourite-station-response.dto';
+
+export class SettingsExportDto {
+  @ApiProperty({ example: 'ca' })
+  language: string;
+
+  @ApiProperty()
+  vibrateOnArrival: boolean;
+
+  @ApiProperty()
+  notifyIncidents: boolean;
+
+  @ApiProperty()
+  notifyDeparture: boolean;
+
+  @ApiProperty({
+    type: 'integer',
+    description: 'Minutes before departure to notify',
+  })
+  departureNotice: number;
+}
+
+export class LinkedAccountExportDto {
+  @ApiProperty({ enum: TIdentityProvider, enumName: 'TIdentityProvider' })
+  provider: TIdentityProvider;
+
+  @ApiProperty({ description: "The provider's id of the account (`sub`)" })
+  subject: string;
+}
+
+export class DeviceExportDto {
+  @ApiProperty({ enum: TPlatform, enumName: 'TPlatform' })
+  platform: TPlatform;
+
+  @ApiProperty({ format: 'date-time' })
+  createdAt: Date;
+
+  @ApiProperty({ format: 'date-time' })
+  lastSeenAt: Date;
+}
+
+export class SubscriptionExportDto {
+  @ApiProperty({ format: 'uuid' })
+  subscriptionId: string;
+
+  @ApiProperty({ format: 'uuid', nullable: true, type: String })
+  agencyId: string | null;
+
+  @ApiProperty({ enum: TSubscription, enumName: 'TSubscription' })
+  type: TSubscription;
+
+  @ApiProperty({ type: 'integer', nullable: true, description: 'Fare zones' })
+  zones: number | null;
+
+  @ApiProperty({ format: 'date', nullable: true, type: String })
+  validUntil: string | null;
+}
+
+export class IncidentExportDto {
+  @ApiProperty({ format: 'uuid' })
+  incidentId: string;
+
+  @ApiProperty({ enum: TIncident, enumName: 'TIncident' })
+  type: TIncident;
+
+  @ApiProperty({ enum: TDataSource, enumName: 'TDataSource' })
+  source: TDataSource;
+
+  @ApiProperty({ format: 'uuid', nullable: true, type: String })
+  agencyId: string | null;
+
+  @ApiProperty({ format: 'uuid', nullable: true, type: String })
+  routeId: string | null;
+
+  @ApiProperty({ format: 'uuid', nullable: true, type: String })
+  locationId: string | null;
+
+  @ApiProperty()
+  description: string;
+
+  @ApiProperty({ format: 'date-time' })
+  startsAt: Date;
+
+  @ApiProperty({ format: 'date-time', nullable: true, type: Date })
+  endsAt: Date | null;
+
+  @ApiProperty({ format: 'date-time' })
+  createdAt: Date;
+}
+
+export class ChatMessageExportDto {
+  @ApiProperty({ format: 'uuid' })
+  messageId: string;
+
+  @ApiProperty({
+    format: 'uuid',
+    nullable: true,
+    type: String,
+    description: "The line's chat, or null",
+  })
+  routeId: string | null;
+
+  @ApiProperty({
+    format: 'uuid',
+    nullable: true,
+    type: String,
+    description: "The stop's chat, or null",
+  })
+  stopId: string | null;
+
+  @ApiProperty()
+  content: string;
+
+  @ApiProperty({ format: 'date-time' })
+  createdAt: Date;
+}
+
+export class ArrivalObservationExportDto {
+  @ApiProperty({ format: 'uuid' })
+  observationId: string;
+
+  @ApiProperty({ format: 'uuid' })
+  tripId: string;
+
+  @ApiProperty({ type: 'integer' })
+  stopSequence: number;
+
+  @ApiProperty({ format: 'date' })
+  serviceDate: string;
+
+  @ApiProperty({
+    type: 'integer',
+    description: 'Seconds since the start of the service day',
+  })
+  scheduledTime: number;
+
+  @ApiProperty({ format: 'date-time' })
+  observedAt: Date;
+
+  @ApiProperty({ enum: TDataSource, enumName: 'TDataSource' })
+  source: TDataSource;
+
+  @ApiProperty()
+  isValidated: boolean;
+}
+
+/**
+ * Every personal datum we keep about a user. Passwords, refresh tokens and
+ * push notification tokens are left out: they are credentials.
+ */
+export class UserDataExportDto {
+  @ApiProperty({ format: 'date-time' })
+  exportedAt: Date;
+
+  @ApiProperty({ type: UserResponseDto })
+  profile: UserResponseDto;
+
+  @ApiProperty({
+    type: SettingsExportDto,
+    nullable: true,
+    description: 'null while the user keeps the default settings',
+  })
+  settings: SettingsExportDto | null;
+
+  @ApiProperty({
+    type: LinkedAccountExportDto,
+    isArray: true,
+    description: 'External accounts the user signs in with (Google)',
+  })
+  linkedAccounts: LinkedAccountExportDto[];
+
+  @ApiProperty({
+    type: DeviceExportDto,
+    isArray: true,
+    description: 'Devices registered for push notifications',
+  })
+  devices: DeviceExportDto[];
+
+  @ApiProperty({ type: SubscriptionExportDto, isArray: true })
+  subscriptions: SubscriptionExportDto[];
+
+  @ApiProperty({ type: FavouriteStationResponseDto, isArray: true })
+  favouriteStations: FavouriteStationResponseDto[];
+
+  @ApiProperty({ type: FavouriteLineResponseDto, isArray: true })
+  favouriteLines: FavouriteLineResponseDto[];
+
+  @ApiProperty({ type: FavouriteRouteResponseDto, isArray: true })
+  favouriteRoutes: FavouriteRouteResponseDto[];
+
+  @ApiProperty({
+    type: IncidentExportDto,
+    isArray: true,
+    description: 'Incidents the user reported',
+  })
+  incidents: IncidentExportDto[];
+
+  @ApiProperty({
+    type: ChatMessageExportDto,
+    isArray: true,
+    description: 'Messages the user wrote',
+  })
+  chatMessages: ChatMessageExportDto[];
+
+  @ApiProperty({
+    type: ArrivalObservationExportDto,
+    isArray: true,
+    description: 'Arrivals the user reported',
+  })
+  arrivalObservations: ArrivalObservationExportDto[];
+}

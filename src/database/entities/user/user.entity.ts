@@ -18,7 +18,8 @@ import { UserSubscription } from './user-subscription.entity';
 
 // Only table with soft delete. Nickname and email are unique among active
 // users only, so a deleted account does not block them. Dependent rows are
-// kept on soft delete; the FKs' onDelete applies when the user is purged.
+// kept on soft delete, except user_identities and device_tokens (see
+// UsersService.remove); the FKs' onDelete applies when the user is purged.
 @Entity('users')
 @Index('uq_users_nickname', ['nickname'], {
   unique: true,

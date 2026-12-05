@@ -139,7 +139,7 @@ Dins de Docker, `compose.yml` apunta `OTP_URL` a `http://host.docker.internal:80
 
 El mòdul `src/modules/auth/` fa servir [`@nestjs/authentication`](https://github.com/nestjs/authentication):
 
-- `POST /auth/register` i `POST /auth/login` (amb el `nickname` o l'`email`) retornen un access token (JWT, `JWT_ACCESS_EXPIRES_IN`), un refresh token i l'usuari. `POST /auth/refresh` canvia el refresh token per tokens nous, `POST /auth/logout` el revoca i `GET /auth/me` retorna l'usuari.
+- `POST /auth/register` i `POST /auth/login` (amb el `nickname` o l'`email`) retornen un access token (JWT, `JWT_ACCESS_EXPIRES_IN`), un refresh token i l'usuari. `POST /auth/refresh` canvia el refresh token per tokens nous, `POST /auth/logout` el revoca.
 - `POST /auth/google` rep l'ID token que l'app obté de Google (`{ "idToken": "..." }`) i retorna el mateix que `/auth/login`. El primer cop crea el compte, sense contrasenya: el `nickname` surt de l'email (amb 4 xifres al final si ja està agafat) i el `preferredName`, del nom de Google. Si l'email ja té un compte, respon 409 i cal entrar amb la contrasenya. No es vinculen sols perquè el registre no verifica l'email: algú podria haver registrat abans l'email d'una altra persona i conservar-hi l'accés.
 - Cada refresh token només serveix un cop. Si se'n presenta un de ja usat, es revoquen tots els tokens d'aquell login. Es guarden hashejats a `refresh_tokens` i `refresh_token_families`.
 - Les contrasenyes es guarden amb scrypt a `password_seed` i `password_hash`, que són nul·les als comptes que només entren amb Google. Els comptes externs es guarden a `user_identities`, identificats pel proveïdor i el `subject` (l'identificador estable del compte de Google, el `sub` del token), mai per l'email, que pot canviar.
@@ -151,6 +151,8 @@ El mòdul `src/modules/auth/` fa servir [`@nestjs/authentication`](https://githu
 @Auth()
 findFavourites(@AuthUser('userId') userId: string) { ... }
 ```
+
+El compte propi és a `/me` (mòdul `src/modules/users/`): `GET /me` el retorna, `PATCH /me` canvia només els camps enviats (`nickname`, `email`, `preferredName`, `walkingSpeed`, `bikingSpeed`), `DELETE /me` el dona de baixa i `GET /me/export-data` retorna en JSON totes les seves dades personals, sense contrasenyes ni tokens. La baixa és un soft delete (`users.deleted_at`): esborra les identitats externes i els device tokens, revoca els refresh tokens i deixa lliures el `nickname` i l'`email`. `GET /users/{userId}` retorna el perfil públic d'un altre usuari (`userId`, `nickname` i `preferredName`, mai l'email).
 
 Tots els mètodes de login acaben a `AuthService.signIn(user, method)`. Per afegir-ne un altre d'extern (p. ex. Apple), cal un valor nou a `AuthMethod` i a `TIdentityProvider`, un servei que verifiqui els seus tokens (com `GoogleIdTokenService`) i una ruta que trobi o creï l'usuari i cridi `signIn()` (com `AuthService.loginWithGoogle()`).
 
