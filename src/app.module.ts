@@ -10,6 +10,7 @@ import { FavouriteRoutesModule } from './modules/favourite-routes/favourite-rout
 import { FavouriteStationsModule } from './modules/favourite-stations/favourite-stations.module';
 import { HandlersModule } from './modules/handlers/handlers.module';
 import { HealthModule } from './modules/health/health.module';
+import { IncidentsModule } from './modules/incidents/incidents.module';
 import { JourneysModule } from './modules/journeys/journeys.module';
 import { LinesModule } from './modules/lines/lines.module';
 import { LiveModule } from './modules/live/live.module';
@@ -46,6 +47,7 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
     FavouriteStationsModule,
     FavouriteRoutesModule,
     FavouriteLinesModule,
+    IncidentsModule,
     VehiclesModule,
     LiveModule,
     DeparturesModule,
