@@ -4,6 +4,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { validateEnv } from './config/env.validation';
 import { DatabaseModule } from './database/database.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { ChatModule } from './modules/chat/chat.module';
 import { DeparturesModule } from './modules/departures/departures.module';
 import { FavouriteLinesModule } from './modules/favourite-lines/favourite-lines.module';
 import { FavouriteRoutesModule } from './modules/favourite-routes/favourite-routes.module';
@@ -49,6 +50,7 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
     FavouriteRoutesModule,
     FavouriteLinesModule,
     IncidentsModule,
+    ChatModule,
     VehiclesModule,
     LiveModule,
     DeparturesModule,

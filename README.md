@@ -195,6 +195,45 @@ Per provar-ho sense l'app:
 2. A l'[OAuth 2.0 Playground](https://developers.google.com/oauthplayground), obre ⚙ → _Use your own OAuth credentials_ i posa-hi el client ID i el secret del client web. El secret només serveix per al Playground: l'API no el fa servir.
 3. Demana els scopes `openid email profile`, intercanvia el codi per tokens i envia l'`id_token` a `POST /auth/google` des de Swagger.
 
+### Xat de les línies
+
+Cada línia té un xat públic (`src/modules/chat/`). L'historial es llegeix per REST i els missatges nous arriben per [socket.io](https://socket.io/), al namespace `/chat` del mateix port que l'API. Qualsevol el pot llegir; per escriure-hi cal haver iniciat sessió. Les parades no tenen xat.
+
+- `GET /chat/messages?routeId=<uuid>` retorna els últims missatges (30, o `limit` fins a 100), del més nou al més antic, i un `nextCursor`. Per carregar els anteriors, s'envia `nextCursor` com a `before`; és `null` quan no n'hi ha més. Els missatges no caduquen.
+- `DELETE /chat/messages/:messageId` (`@Auth()`) esborra un missatge propi i respon 204, o 403 si és d'un altre usuari. És un soft delete: el missatge desapareix del xat, però la fila es queda a la BD amb `deleted_at` per a la moderació i l'exportació de dades.
+- L'autor d'un missatge només mostra `userId` i `preferredName`, mai el `nickname` ni l'email. És `null` si el compte s'ha esborrat.
+
+Cada event del socket s'envia amb ack, que respon `{ ok: true, ... }` o `{ ok: false, error: { statusCode, errorCode, message } }`:
+
+| Event          | Payload                                  | Ack                     |
+| -------------- | ---------------------------------------- | ----------------------- |
+| `room:join`    | `{ routeId }`                            | `{ ok: true, room }`    |
+| `room:leave`   | `{ routeId }`                            | `{ ok: true }`          |
+| `message:send` | `{ routeId, content }` (1–500 caràcters) | `{ ok: true, message }` |
+
+El servidor emet `message:new` amb el missatge a la resta de la sala (qui l'envia el rep a l'ack) i `message:deleted` amb `{ messageId, routeId }` a tota la sala.
+
+| statusCode | errorCode           | Quan                                                                                  |
+| ---------- | ------------------- | ------------------------------------------------------------------------------------- |
+| 400        | `invalid_payload`   | El payload no és vàlid (`message` és la llista d'errors, com per HTTP)                |
+| 401        | (de l'autenticació) | `message:send` sense token o amb un token caducat                                     |
+| 403        | `not_in_room`       | `message:send` a un xat on el socket no ha fet `room:join`                            |
+| 404        | `chat_not_found`    | La línia no existeix                                                                  |
+| 409        | `duplicate_message` | El mateix text que l'últim missatge de l'usuari en aquest xat, fa menys de 60 s       |
+| 429        | `rate_limited`      | Més de 5 missatges en 10 s o de 20 en un minut. `retryAfterMs` diu quan es pot tornar |
+| 429        | `too_many_rooms`    | El socket ja és a 5 xats                                                              |
+
+```dart
+final socket = io('$apiUrl/chat', OptionBuilder()
+    .setTransports(['websocket'])
+    .setAuth({'token': accessToken}) // opcional: sense token, només lectura
+    .build());
+```
+
+- El token es comprova en connectar i a cada `message:send`. Quan caduca (`JWT_ACCESS_EXPIRES_IN`), `message:send` respon 401: l'app ha de fer `POST /auth/refresh`, posar el token nou a `socket.auth`, reconnectar, tornar a fer `room:join` i reenviar el missatge.
+- Els límits es compten en memòria, que n'hi ha prou mentre l'API sigui una sola instància. Amb més d'una, els comptadors haurien d'anar a Redis i socket.io hauria de fer servir `@socket.io/redis-adapter`.
+- El socket accepta els mateixos orígens que la resta de l'API (`CORS_ORIGINS`).
+
 ## Scripts disponibles
 
 | Script                       | Què fa                                                                           |
@@ -282,6 +321,7 @@ src/
 ├── database/                # connexió TypeORM, data-source.ts (CLI) i migrations/
 ├── common/                  # codi compartit (configuració global de l'app: CORS, validació, Swagger...)
 └── modules/
+    ├── chat/                # xat de les línies (GET i DELETE /chat/messages, socket.io a /chat)
     ├── health/              # GET /health (PostgreSQL + PostGIS)
     ├── otp/                 # client HTTP d'OpenTripPlanner (GraphQL)
     ├── providers/           # GET /providers (agències)

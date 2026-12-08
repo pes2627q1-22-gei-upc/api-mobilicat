@@ -6,6 +6,7 @@ import {
   flagNotImplemented,
   NOT_IMPLEMENTED_MARK,
 } from './decorators/api-not-implemented.decorator';
+import { SocketIoAdapter } from './socket-io.adapter';
 
 export const SWAGGER_PATH = 'docs';
 
@@ -17,7 +18,10 @@ export function setupApp(app: INestApplication): void {
   const config =
     app.get<ConfigService<EnvironmentVariables, true>>(ConfigService);
 
-  app.enableCors({ origin: config.get('CORS_ORIGINS', { infer: true }) });
+  const corsOrigins = config.get('CORS_ORIGINS', { infer: true });
+  app.enableCors({ origin: corsOrigins });
+  // The gateways (the chat) accept the same origins
+  app.useWebSocketAdapter(new SocketIoAdapter(app, corsOrigins));
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
   app.enableShutdownHooks();
 
