@@ -115,6 +115,9 @@ Es defineixen a `.env` (que no es puja mai a git). La plantilla és [`.env.examp
 | `OTP_URL`                 | Sí          | —           | URL base d'OpenTripPlanner, sense `/otp` (`http://localhost:8080`)         |
 | `OTP_TIMEOUT_MS`          | No          | `10000`     | Temps màxim de cada petició a OTP, en mil·lisegons                         |
 | `OTP_SYNC_ENABLED`        | No          | `true`      | Sincronitza les dades estàtiques d'OTP a la BD (03:00 i 15:00)             |
+| `GEOCODING_PROVIDER`      | No          | `icgc`      | Geocodificador de `/geocoding`; de moment només `icgc`                     |
+| `GEOCODING_URL`           | No          | ICGC        | URL base del geocodificador (`https://eines.icgc.cat/geocodificador`)      |
+| `GEOCODING_TIMEOUT_MS`    | No          | `3000`      | Temps màxim de cada petició al geocodificador, en mil·lisegons             |
 | `JWT_ACCESS_SECRET`       | Sí          | —           | Clau que signa els access tokens, de 32 caràcters o més (no la pugis mai)  |
 | `JWT_ACCESS_EXPIRES_IN`   | No          | `15m`       | Durada dels access tokens (`30s`, `15m`, `6h`, `30d`...)                   |
 | `JWT_REFRESH_EXPIRES_IN`  | No          | `30d`       | Durada de cada refresh token; cada refresh en dona un de nou               |
@@ -134,6 +137,15 @@ L'API fa servir una instància d'[OpenTripPlanner](https://www.opentripplanner.o
 - Si una agència, línia o parada desapareix d'OTP, no s'esborra (s'esborrarien en cascada dades com els missatges de xat d'una parada): només surt un avís al log. Les parades que ja no són a OTP es queden sense línies.
 
 Dins de Docker, `compose.yml` apunta `OTP_URL` a `http://host.docker.internal:8080`, és a dir, a l'OTP que corre a l'ordinador.
+
+### Geocodificació
+
+`/geocoding` (`src/modules/geocoding/`) cerca adreces i llocs a partir d'un text (`/search`, i `/autocomplete` mentre l'usuari escriu) i fa la cerca inversa, de coordenades a adreça o lloc (`/reverse`). Cal haver iniciat sessió (`@Auth()`), i hi ha un límit de peticions per usuari (10 per segon i 300 per minut, `429` si se supera).
+
+- Les peticions es reenvien al [geocodificador de l'ICGC](https://eines.icgc.cat/geocodificador/api-docs/), que cobreix Catalunya, no necessita clau i respon en català. No es desa res en memòria cau.
+- El proveïdor és darrere de la interfície `GeocodingProvider`: un altre proveïdor (Nominatim, Photon...) seria una classe nova i un valor nou de `GEOCODING_PROVIDER`, sense canviar els endpoints.
+- Si l'ICGC no respon, triga més de `GEOCODING_TIMEOUT_MS` o retorna un error, l'API respon `503`.
+- Cada resposta porta el text `attribution`, que l'app ha de mostrar sota els resultats.
 
 ### Autenticació
 

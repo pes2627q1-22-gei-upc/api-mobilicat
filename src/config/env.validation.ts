@@ -18,6 +18,10 @@ export interface EnvironmentVariables {
   OTP_URL: string;
   OTP_TIMEOUT_MS: number;
   OTP_SYNC_ENABLED: boolean;
+  /** Geocoder behind /geocoding; only `icgc` for now. */
+  GEOCODING_PROVIDER: GeocodingProviderName;
+  GEOCODING_URL: string;
+  GEOCODING_TIMEOUT_MS: number;
   /** TMB API credentials; without them the TMB realtime feed stays off. */
   TMB_APP_ID: string;
   TMB_APP_KEY: string;
@@ -32,6 +36,9 @@ export interface EnvironmentVariables {
    */
   GOOGLE_CLIENT_IDS: string[];
 }
+
+export const GEOCODING_PROVIDERS = ['icgc'] as const;
+export type GeocodingProviderName = (typeof GEOCODING_PROVIDERS)[number];
 
 // Accepts a comma-separated string wherever an array is expected.
 const JoiWithCsv: Joi.Root = Joi.extend({
@@ -85,6 +92,13 @@ export const envValidationSchema = Joi.object<EnvironmentVariables, true>({
     .required(),
   OTP_TIMEOUT_MS: Joi.number().integer().min(1).default(10000),
   OTP_SYNC_ENABLED: Joi.boolean().default(true),
+  GEOCODING_PROVIDER: Joi.string()
+    .valid(...GEOCODING_PROVIDERS)
+    .default('icgc'),
+  GEOCODING_URL: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .default('https://eines.icgc.cat/geocodificador'),
+  GEOCODING_TIMEOUT_MS: Joi.number().integer().min(1).default(3000),
   TMB_APP_ID: Joi.string().allow('').default(''),
   TMB_APP_KEY: Joi.string().allow('').default(''),
   // HS256 needs a key of at least 32 bytes
