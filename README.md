@@ -164,7 +164,14 @@ El mòdul `src/modules/auth/` fa servir [`@nestjs/authentication`](https://githu
 findFavourites(@AuthUser('userId') userId: string) { ... }
 ```
 
-El compte propi és a `/me` (mòdul `src/modules/users/`): `GET /me` el retorna, `PATCH /me` canvia només els camps enviats (`nickname`, `email`, `preferredName`, `walkingSpeed`, `bikingSpeed`), `DELETE /me` el dona de baixa i `GET /me/export-data` retorna en JSON totes les seves dades personals, sense contrasenyes ni tokens. La baixa és un soft delete (`users.deleted_at`): esborra les identitats externes i els device tokens, revoca els refresh tokens i deixa lliures el `nickname` i l'`email`. `GET /users/{userId}` retorna el perfil públic d'un altre usuari (`userId`, `nickname` i `preferredName`, mai l'email).
+El compte propi és a `/me` (mòdul `src/modules/users/`):
+
+- `GET /me` el retorna. `PATCH /me` canvia només els camps enviats: `nickname`, `email`, `preferredName`, `bio` (fins a 160 caràcters) i `birthDate` (`YYYY-MM-DD`, de l'1-1-1900 fins avui). Amb `null`, la `bio` i la `birthDate` s'esborren. Un `nickname` o un `email` que ja té un altre compte respon 409. Les velocitats (`walkingSpeed`, `bikingSpeed`) també es retornen, però es canvien amb `PATCH /me/preferences`.
+- `PUT /me/avatar` desa la foto de perfil. El cos és la imatge mateixa, no un formulari, amb `Content-Type` `image/jpeg`, `image/png` o `image/webp` i fins a 1 MiB. L'API en comprova els primers bytes: si no és una imatge d'aquest tipus respon 400, si és un altre tipus 415 i si és massa gran 413. `DELETE /me/avatar` l'esborra. Qualsevol usuari identificat la veu a `GET /users/{userId}/avatar` (404 si no en té). Es guarda a `user_avatars` i no a `users`, perquè carregar un usuari no llegeixi mai la imatge.
+- `DELETE /me` el dona de baixa. És un soft delete (`users.deleted_at`): esborra les identitats externes, els device tokens i la foto, revoca els refresh tokens i deixa lliures el `nickname` i l'`email`.
+- `GET /me/export-data` retorna en JSON totes les seves dades personals, amb la foto en base64 i sense contrasenyes ni tokens.
+
+`GET /users/{userId}` retorna el perfil públic d'un altre usuari (`userId`, `nickname` i `preferredName`, mai l'email).
 
 Tots els mètodes de login acaben a `AuthService.signIn(user, method)`. Per afegir-ne un altre d'extern (p. ex. Apple), cal un valor nou a `AuthMethod` i a `TIdentityProvider`, un servei que verifiqui els seus tokens (com `GoogleIdTokenService`) i una ruta que trobi o creï l'usuari i cridi `signIn()` (com `AuthService.loginWithGoogle()`).
 

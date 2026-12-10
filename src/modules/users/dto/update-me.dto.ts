@@ -2,22 +2,25 @@ import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   IsEmail,
-  IsNumber,
-  IsPositive,
+  IsOptional,
   IsString,
   Length,
   Matches,
-  Max,
   MaxLength,
+  registerDecorator,
   ValidateIf,
 } from 'class-validator';
+import { toServiceDate } from '../../../common/helpers/service-time.helper';
 import { NICKNAME_PATTERN } from '../../auth/dto/register.dto';
 
-/** Fastest walking speed a user can set, m/s. */
-export const MAX_WALKING_SPEED = 5;
-/** Fastest biking speed a user can set, m/s. */
-export const MAX_BIKING_SPEED = 15;
 export const PREFERRED_NAME_MAX_LENGTH = 50;
+export const BIO_MAX_LENGTH = 160;
+/** Earliest birth date a user can set. */
+export const MIN_BIRTH_DATE = '1900-01-01';
+/** "Today" for a birth date is today in Catalonia. */
+const BIRTH_DATE_TIME_ZONE = 'Europe/Madrid';
+
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 // Unlike @IsOptional, only a missing field skips validation: null is a 400,
 // because the columns are NOT NULL
@@ -26,7 +29,46 @@ const unlessMissing = () => ValidateIf((_, value) => value !== undefined);
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
 
-const speed = { allowNaN: false, allowInfinity: false };
+// A blank bio is no bio
+const trimToNull = ({ value }: { value: unknown }) => {
+  if (typeof value !== 'string') return value;
+  const trimmed = value.trim();
+  return trimmed === '' ? null : trimmed;
+};
+
+/** True for a real calendar date written as YYYY-MM-DD. */
+export function isCalendarDate(value: string): boolean {
+  if (!DATE_PATTERN.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  // Date rolls 2026-02-30 over to 2026-03-02
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+}
+
+/** A YYYY-MM-DD date from MIN_BIRTH_DATE to today. */
+function IsBirthDate(): PropertyDecorator {
+  return (target: object, propertyName: string | symbol) => {
+    registerDecorator({
+      name: 'isBirthDate',
+      target: target.constructor,
+      propertyName: propertyName as string,
+      options: {
+        message: ({ property }) =>
+          `${property} must be a YYYY-MM-DD date from ${MIN_BIRTH_DATE} ` +
+          'to today',
+      },
+      validator: {
+        validate(value: unknown): boolean {
+          if (typeof value !== 'string' || !isCalendarDate(value)) {
+            return false;
+          }
+          const today = toServiceDate(new Date(), BIRTH_DATE_TIME_ZONE);
+          // YYYY-MM-DD strings sort as dates
+          return value >= MIN_BIRTH_DATE && value <= today;
+        },
+      },
+    });
+  };
+}
 
 /** The fields of the account a user can change. Missing ones stay as they are. */
 export class UpdateMeDto {
@@ -71,29 +113,27 @@ export class UpdateMeDto {
 
   @ApiProperty({
     required: false,
-    description: 'm/s',
-    exclusiveMinimum: true,
-    minimum: 0,
-    maximum: MAX_WALKING_SPEED,
-    example: 1.4,
+    nullable: true,
+    type: String,
+    description: 'A few words about the user. Null or blank removes it.',
+    maxLength: BIO_MAX_LENGTH,
+    example: 'Faig servir el bus cada dia per anar a la uni.',
   })
-  @unlessMissing()
-  @IsNumber(speed)
-  @IsPositive()
-  @Max(MAX_WALKING_SPEED)
-  walkingSpeed?: number;
+  @Transform(trimToNull)
+  @IsOptional()
+  @IsString()
+  @MaxLength(BIO_MAX_LENGTH)
+  bio?: string | null;
 
   @ApiProperty({
     required: false,
-    description: 'm/s',
-    exclusiveMinimum: true,
-    minimum: 0,
-    maximum: MAX_BIKING_SPEED,
-    example: 4.5,
+    nullable: true,
+    type: String,
+    format: 'date',
+    description: `From ${MIN_BIRTH_DATE} to today. Null removes it.`,
+    example: '2003-03-12',
   })
-  @unlessMissing()
-  @IsNumber(speed)
-  @IsPositive()
-  @Max(MAX_BIKING_SPEED)
-  bikingSpeed?: number;
+  @IsOptional()
+  @IsBirthDate()
+  birthDate?: string | null;
 }

@@ -5,6 +5,7 @@ import { ArrivalObservation } from '../../database/entities/community/arrival-ob
 import { ChatMessage } from '../../database/entities/community/chat-message.entity';
 import { Incident } from '../../database/entities/community/incident.entity';
 import { DeviceToken } from '../../database/entities/user/device-token.entity';
+import { UserAvatar } from '../../database/entities/user/user-avatar.entity';
 import { UserSettings } from '../../database/entities/user/user-settings.entity';
 import { UserSubscription } from '../../database/entities/user/user-subscription.entity';
 import type { User } from '../../database/entities/user/user.entity';
@@ -32,6 +33,8 @@ const martaFields = {
   nickname: 'marta.vila',
   email: 'marta@example.com',
   preferredName: 'Marta',
+  bio: 'Vaig en bus a la uni',
+  birthDate: '2003-03-12',
   isPremium: false,
   walkingSpeed: 1.4,
   bikingSpeed: 4.5,
@@ -48,6 +51,13 @@ const settings = {
   notifyIncidents: false,
   notifyDeparture: true,
   departureNotice: 5,
+};
+
+const avatar = {
+  userId: USER,
+  contentType: 'image/png',
+  image: Buffer.from([0x89, 0x50, 0x4e, 0x47]),
+  updatedAt: CREATED,
 };
 
 const identity = {
@@ -90,8 +100,7 @@ const incident = {
 const message = {
   messageId: 'f1b2c3d4-0000-4000-8000-000000000001',
   userId: USER,
-  routeId: null,
-  stopId: STOP,
+  routeId: ROUTE,
   content: 'Hola!',
   createdAt: CREATED,
 };
@@ -116,6 +125,7 @@ describe('UserDataExportService', () => {
   let service: UserDataExportService;
   const repo = () => ({ find: jest.fn(), findOneBy: jest.fn() });
   const settingsRepo = repo();
+  const avatarsRepo = repo();
   const identitiesRepo = repo();
   const devicesRepo = repo();
   const subscriptionsRepo = repo();
@@ -129,6 +139,7 @@ describe('UserDataExportService', () => {
   beforeEach(async () => {
     jest.resetAllMocks();
     settingsRepo.findOneBy.mockResolvedValue(settings);
+    avatarsRepo.findOneBy.mockResolvedValue(avatar);
     identitiesRepo.find.mockResolvedValue([identity]);
     devicesRepo.find.mockResolvedValue([device]);
     subscriptionsRepo.find.mockResolvedValue([subscription]);
@@ -143,6 +154,7 @@ describe('UserDataExportService', () => {
       providers: [
         UserDataExportService,
         { provide: getRepositoryToken(UserSettings), useValue: settingsRepo },
+        { provide: getRepositoryToken(UserAvatar), useValue: avatarsRepo },
         { provide: getRepositoryToken(UserIdentity), useValue: identitiesRepo },
         { provide: getRepositoryToken(DeviceToken), useValue: devicesRepo },
         {
@@ -173,9 +185,16 @@ describe('UserDataExportService', () => {
       nickname: 'marta.vila',
       email: 'marta@example.com',
       preferredName: 'Marta',
+      bio: 'Vaig en bus a la uni',
+      birthDate: '2003-03-12',
       isPremium: false,
       walkingSpeed: 1.4,
       bikingSpeed: 4.5,
+    });
+    expect(data.avatar).toEqual({
+      contentType: 'image/png',
+      updatedAt: CREATED,
+      data: 'iVBORw==',
     });
     expect(data.settings).toEqual({
       language: 'es',
@@ -219,8 +238,7 @@ describe('UserDataExportService', () => {
     expect(data.chatMessages).toEqual([
       {
         messageId: message.messageId,
-        routeId: null,
-        stopId: STOP,
+        routeId: ROUTE,
         content: 'Hola!',
         createdAt: CREATED,
       },
@@ -243,6 +261,7 @@ describe('UserDataExportService', () => {
     await service.export(marta);
 
     expect(settingsRepo.findOneBy).toHaveBeenCalledWith({ userId: USER });
+    expect(avatarsRepo.findOneBy).toHaveBeenCalledWith({ userId: USER });
     for (const { find } of [
       identitiesRepo,
       devicesRepo,
@@ -266,6 +285,14 @@ describe('UserDataExportService', () => {
     const data = await service.export(marta);
 
     expect(data.settings).toBeNull();
+  });
+
+  it('gives a null avatar if the user has no picture', async () => {
+    avatarsRepo.findOneBy.mockResolvedValue(null);
+
+    const data = await service.export(marta);
+
+    expect(data.avatar).toBeNull();
   });
 
   it('leaves out passwords and push tokens', async () => {

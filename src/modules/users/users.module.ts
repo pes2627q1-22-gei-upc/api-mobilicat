@@ -5,6 +5,7 @@ import { ArrivalObservation } from '../../database/entities/community/arrival-ob
 import { ChatMessage } from '../../database/entities/community/chat-message.entity';
 import { Incident } from '../../database/entities/community/incident.entity';
 import { DeviceToken } from '../../database/entities/user/device-token.entity';
+import { UserAvatar } from '../../database/entities/user/user-avatar.entity';
 import { UserSettings } from '../../database/entities/user/user-settings.entity';
 import { UserSubscription } from '../../database/entities/user/user-subscription.entity';
 import { User } from '../../database/entities/user/user.entity';
@@ -12,6 +13,7 @@ import { FavouriteLinesModule } from '../favourite-lines/favourite-lines.module'
 import { FavouriteRoutesModule } from '../favourite-routes/favourite-routes.module';
 import { FavouriteStationsModule } from '../favourite-stations/favourite-stations.module';
 import { MeController } from './me.controller';
+import { UserAvatarService } from './user-avatar.service';
 import { UserDataExportService } from './user-data-export.service';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
@@ -20,6 +22,7 @@ import { UsersService } from './users.service';
   imports: [
     TypeOrmModule.forFeature([
       User,
+      UserAvatar,
       UserSettings,
       UserIdentity,
       DeviceToken,
@@ -34,6 +37,6 @@ import { UsersService } from './users.service';
     FavouriteRoutesModule,
   ],
   controllers: [MeController, UsersController],
-  providers: [UsersService, UserDataExportService],
+  providers: [UsersService, UserAvatarService, UserDataExportService],
 })
 export class UsersModule {}

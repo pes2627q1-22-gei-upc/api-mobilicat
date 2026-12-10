@@ -31,6 +31,17 @@ export class SettingsExportDto {
   departureNotice: number;
 }
 
+export class AvatarExportDto {
+  @ApiProperty({ example: 'image/jpeg' })
+  contentType: string;
+
+  @ApiProperty({ format: 'date-time' })
+  updatedAt: Date;
+
+  @ApiProperty({ format: 'byte', description: 'The image, in base64' })
+  data: string;
+}
+
 export class LinkedAccountExportDto {
   @ApiProperty({ enum: TIdentityProvider, enumName: 'TIdentityProvider' })
   provider: TIdentityProvider;
@@ -103,21 +114,8 @@ export class ChatMessageExportDto {
   @ApiProperty({ format: 'uuid' })
   messageId: string;
 
-  @ApiProperty({
-    format: 'uuid',
-    nullable: true,
-    type: String,
-    description: "The line's chat, or null",
-  })
-  routeId: string | null;
-
-  @ApiProperty({
-    format: 'uuid',
-    nullable: true,
-    type: String,
-    description: "The stop's chat, or null",
-  })
-  stopId: string | null;
+  @ApiProperty({ format: 'uuid', description: 'The chat of this line' })
+  routeId: string;
 
   @ApiProperty()
   content: string;
@@ -165,6 +163,13 @@ export class UserDataExportDto {
 
   @ApiProperty({ type: UserResponseDto })
   profile: UserResponseDto;
+
+  @ApiProperty({
+    type: AvatarExportDto,
+    nullable: true,
+    description: 'The profile picture; null if the user has none',
+  })
+  avatar: AvatarExportDto | null;
 
   @ApiProperty({
     type: SettingsExportDto,

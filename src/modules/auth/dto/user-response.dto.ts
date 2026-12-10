@@ -1,5 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { Expose } from 'class-transformer';
+import { Expose, Transform } from 'class-transformer';
+
+// A user just created has no bio yet: null, not a missing field
+const orNull = () =>
+  Transform(({ value }: { value: unknown }) => value ?? null);
 
 /** The account of a user, without its password. */
 export class UserResponseDto {
@@ -20,14 +24,24 @@ export class UserResponseDto {
   preferredName: string;
 
   @Expose()
+  @orNull()
+  @ApiProperty({ type: String, nullable: true })
+  bio: string | null;
+
+  @Expose()
+  @orNull()
+  @ApiProperty({ type: String, format: 'date', nullable: true })
+  birthDate: string | null;
+
+  @Expose()
   @ApiProperty()
   isPremium: boolean;
 
   @Expose()
-  @ApiProperty({ description: 'm/s' })
+  @ApiProperty({ description: 'm/s. Changed with PATCH /me/preferences' })
   walkingSpeed: number;
 
   @Expose()
-  @ApiProperty({ description: 'm/s' })
+  @ApiProperty({ description: 'm/s. Changed with PATCH /me/preferences' })
   bikingSpeed: number;
 }

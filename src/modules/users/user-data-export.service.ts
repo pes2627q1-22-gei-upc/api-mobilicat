@@ -6,6 +6,7 @@ import { ArrivalObservation } from '../../database/entities/community/arrival-ob
 import { ChatMessage } from '../../database/entities/community/chat-message.entity';
 import { Incident } from '../../database/entities/community/incident.entity';
 import { DeviceToken } from '../../database/entities/user/device-token.entity';
+import { UserAvatar } from '../../database/entities/user/user-avatar.entity';
 import { UserSettings } from '../../database/entities/user/user-settings.entity';
 import { UserSubscription } from '../../database/entities/user/user-subscription.entity';
 import { User } from '../../database/entities/user/user.entity';
@@ -15,6 +16,7 @@ import { FavouriteRoutesService } from '../favourite-routes/favourite-routes.ser
 import { FavouriteStationsService } from '../favourite-stations/favourite-stations.service';
 import {
   ArrivalObservationExportDto,
+  AvatarExportDto,
   ChatMessageExportDto,
   DeviceExportDto,
   IncidentExportDto,
@@ -31,6 +33,14 @@ function toSettings(settings: UserSettings): SettingsExportDto {
     notifyIncidents: settings.notifyIncidents,
     notifyDeparture: settings.notifyDeparture,
     departureNotice: settings.departureNotice,
+  };
+}
+
+function toAvatar(avatar: UserAvatar): AvatarExportDto {
+  return {
+    contentType: avatar.contentType,
+    updatedAt: avatar.updatedAt,
+    data: avatar.image.toString('base64'),
   };
 }
 
@@ -76,7 +86,6 @@ function toChatMessage(message: ChatMessage): ChatMessageExportDto {
   return {
     messageId: message.messageId,
     routeId: message.routeId,
-    stopId: message.stopId,
     content: message.content,
     createdAt: message.createdAt,
   };
@@ -103,6 +112,8 @@ export class UserDataExportService {
   constructor(
     @InjectRepository(UserSettings)
     private readonly settingsRepo: Repository<UserSettings>,
+    @InjectRepository(UserAvatar)
+    private readonly avatarsRepo: Repository<UserAvatar>,
     @InjectRepository(UserIdentity)
     private readonly identitiesRepo: Repository<UserIdentity>,
     @InjectRepository(DeviceToken)
@@ -125,6 +136,7 @@ export class UserDataExportService {
     const { userId } = user;
     const [
       settings,
+      avatar,
       identities,
       devices,
       subscriptions,
@@ -136,6 +148,7 @@ export class UserDataExportService {
       observations,
     ] = await Promise.all([
       this.settingsRepo.findOneBy({ userId }),
+      this.avatarsRepo.findOneBy({ userId }),
       this.identitiesRepo.find({
         where: { userId },
         order: { provider: 'ASC' },
@@ -164,6 +177,7 @@ export class UserDataExportService {
     return {
       exportedAt: new Date(),
       profile: toUserResponse(user),
+      avatar: avatar && toAvatar(avatar),
       settings: settings && toSettings(settings),
       linkedAccounts: identities.map(toLinkedAccount),
       devices: devices.map(toDevice),

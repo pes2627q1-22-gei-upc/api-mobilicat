@@ -5,7 +5,9 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { IsNull, QueryFailedError } from 'typeorm';
 import { UserIdentity } from '../../database/entities/auth/user-identity.entity';
 import { DeviceToken } from '../../database/entities/user/device-token.entity';
+import { UserAvatar } from '../../database/entities/user/user-avatar.entity';
 import { User } from '../../database/entities/user/user.entity';
+import type { UpdateMeDto } from './dto/update-me.dto';
 import { UsersService } from './users.service';
 
 const marta = {
@@ -13,6 +15,8 @@ const marta = {
   nickname: 'marta.vila',
   email: 'marta@example.com',
   preferredName: 'Marta',
+  bio: null,
+  birthDate: null,
   isPremium: false,
   walkingSpeed: 1.4,
   bikingSpeed: 4.5,
@@ -24,6 +28,8 @@ const martaResponse = {
   nickname: 'marta.vila',
   email: 'marta@example.com',
   preferredName: 'Marta',
+  bio: null,
+  birthDate: null,
   isPremium: false,
   walkingSpeed: 1.4,
   bikingSpeed: 4.5,
@@ -97,23 +103,53 @@ describe('UsersService', () => {
       usersRepo.findOneBy.mockResolvedValue({
         ...marta,
         preferredName: 'Marta V.',
-        walkingSpeed: 1.2,
+        bio: 'Vaig en bus a la uni',
+        birthDate: '2003-03-12',
       });
 
       const user = await service.update(marta.userId, {
         preferredName: 'Marta V.',
-        walkingSpeed: 1.2,
+        bio: 'Vaig en bus a la uni',
+        birthDate: '2003-03-12',
       });
 
       expect(usersRepo.update).toHaveBeenCalledWith(
         { userId: marta.userId, deletedAt: IsNull() },
-        { preferredName: 'Marta V.', walkingSpeed: 1.2 },
+        {
+          preferredName: 'Marta V.',
+          bio: 'Vaig en bus a la uni',
+          birthDate: '2003-03-12',
+        },
       );
       expect(user).toEqual({
         ...martaResponse,
         preferredName: 'Marta V.',
-        walkingSpeed: 1.2,
+        bio: 'Vaig en bus a la uni',
+        birthDate: '2003-03-12',
       });
+    });
+
+    it('removes the bio and the birth date sent as null', async () => {
+      usersRepo.update.mockResolvedValue({ affected: 1 });
+      usersRepo.findOneBy.mockResolvedValue(marta);
+
+      await service.update(marta.userId, { bio: null, birthDate: null });
+
+      expect(usersRepo.update).toHaveBeenCalledWith(
+        { userId: marta.userId, deletedAt: IsNull() },
+        { bio: null, birthDate: null },
+      );
+    });
+
+    it('never changes the travel speeds', async () => {
+      usersRepo.findOneBy.mockResolvedValue(marta);
+
+      // Only a body that skipped the ValidationPipe could carry them
+      await service.update(marta.userId, {
+        walkingSpeed: 2,
+      } as unknown as UpdateMeDto);
+
+      expect(usersRepo.update).not.toHaveBeenCalled();
     });
 
     it('reads the user on an empty body', async () => {
@@ -173,7 +209,7 @@ describe('UsersService', () => {
   });
 
   describe('remove', () => {
-    it('soft deletes the user and drops its identities and devices', async () => {
+    it('soft deletes the user and drops its identities, devices and picture', async () => {
       await service.remove(marta.userId);
 
       expect(usersRepo.manager.transaction).toHaveBeenCalledTimes(1);
@@ -184,6 +220,9 @@ describe('UsersService', () => {
         userId: marta.userId,
       });
       expect(txManager.delete).toHaveBeenCalledWith(DeviceToken, {
+        userId: marta.userId,
+      });
+      expect(txManager.delete).toHaveBeenCalledWith(UserAvatar, {
         userId: marta.userId,
       });
     });

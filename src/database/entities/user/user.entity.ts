@@ -13,6 +13,7 @@ import { DeviceToken } from './device-token.entity';
 import { FavouriteLine } from './favourite-line.entity';
 import { FavouriteLocation } from './favourite-location.entity';
 import { FavouriteRoute } from './favourite-route.entity';
+import { UserAvatar } from './user-avatar.entity';
 import { UserSettings } from './user-settings.entity';
 import { UserSubscription } from './user-subscription.entity';
 
@@ -46,6 +47,14 @@ export class User {
   @Column('text')
   preferredName: string;
 
+  /** A few words about the user, shown in their profile. */
+  @Column('text', { nullable: true })
+  bio: string | null;
+
+  /** Read by TypeORM as 'YYYY-MM-DD'. */
+  @Column('date', { nullable: true })
+  birthDate: string | null;
+
   /** Null for an account without a password (Google sign-in only). */
   @Column('bytea', { select: false, nullable: true })
   passwordSeed: Buffer | null;
@@ -69,6 +78,9 @@ export class User {
 
   @OneToOne(() => UserSettings, (settings) => settings.user)
   settings: UserSettings | null;
+
+  @OneToOne(() => UserAvatar, (avatar) => avatar.user)
+  avatar: UserAvatar | null;
 
   @OneToMany(() => UserIdentity, (identity) => identity.user)
   identities: UserIdentity[];

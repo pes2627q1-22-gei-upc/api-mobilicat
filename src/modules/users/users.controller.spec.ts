@@ -15,6 +15,8 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import type { User } from '../../database/entities/user/user.entity';
+import { PNG } from './helpers/image.fixture';
+import { UserAvatarService } from './user-avatar.service';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
 
@@ -41,6 +43,7 @@ describe('UsersController', () => {
   let app: INestApplication<App>;
   let token: string;
   const service = { findPublic: jest.fn() };
+  const avatarService = { find: jest.fn() };
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -52,7 +55,11 @@ describe('UsersController', () => {
         }),
       ],
       controllers: [UsersController],
-      providers: [TestJwtAuth, { provide: UsersService, useValue: service }],
+      providers: [
+        TestJwtAuth,
+        { provide: UsersService, useValue: service },
+        { provide: UserAvatarService, useValue: avatarService },
+      ],
     }).compile();
 
     app = moduleRef.createNestApplication({ logger: false });
@@ -104,5 +111,46 @@ describe('UsersController', () => {
     service.findPublic.mockRejectedValue(new NotFoundException());
 
     await http().get(`/users/${PAU}`).set(auth()).expect(404);
+  });
+
+  describe('GET /users/:userId/avatar', () => {
+    it('answers 401 without a token', async () => {
+      await http().get(`/users/${PAU}/avatar`).expect(401);
+      expect(avatarService.find).not.toHaveBeenCalled();
+    });
+
+    it('returns the picture with its type', async () => {
+      avatarService.find.mockResolvedValue({
+        userId: PAU,
+        contentType: 'image/png',
+        image: PNG,
+      });
+
+      const response = await http()
+        .get(`/users/${PAU.toUpperCase()}/avatar`)
+        .set(auth())
+        .buffer(true)
+        .parse((res, done) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (chunk: Buffer) => chunks.push(chunk));
+          res.on('end', () => done(null, Buffer.concat(chunks)));
+        })
+        .expect(200)
+        .expect('Content-Type', 'image/png')
+        .expect('Cache-Control', 'private, no-cache');
+      expect(response.body).toEqual(PNG);
+      expect(avatarService.find).toHaveBeenCalledWith(PAU);
+    });
+
+    it('answers 404 to a user without a picture', async () => {
+      avatarService.find.mockResolvedValue(null);
+
+      await http().get(`/users/${PAU}/avatar`).set(auth()).expect(404);
+    });
+
+    it('answers 400 to an id that is not a UUID', async () => {
+      await http().get('/users/me/avatar').set(auth()).expect(400);
+      expect(avatarService.find).not.toHaveBeenCalled();
+    });
   });
 });

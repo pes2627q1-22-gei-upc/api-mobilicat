@@ -5,18 +5,20 @@ import { plainToInstance } from 'class-transformer';
 import { IsNull, Repository } from 'typeorm';
 import { UserIdentity } from '../../database/entities/auth/user-identity.entity';
 import { DeviceToken } from '../../database/entities/user/device-token.entity';
+import { UserAvatar } from '../../database/entities/user/user-avatar.entity';
 import { User } from '../../database/entities/user/user.entity';
 import { conflictOf, toUserResponse } from '../auth/auth.service';
 import { UserResponseDto } from '../auth/dto/user-response.dto';
 import { PublicUserResponseDto } from './dto/public-user-response.dto';
 import { UpdateMeDto } from './dto/update-me.dto';
 
+// The travel speeds are changed with PATCH /me/preferences
 const EDITABLE_FIELDS = [
   'nickname',
   'email',
   'preferredName',
-  'walkingSpeed',
-  'bikingSpeed',
+  'bio',
+  'birthDate',
 ] as const satisfies readonly (keyof UpdateMeDto & keyof User)[];
 
 type Changes = Partial<Pick<User, (typeof EDITABLE_FIELDS)[number]>>;
@@ -41,8 +43,8 @@ export class UsersService {
   }
 
   /**
-   * Changes only the fields sent: 409 for a nickname or email in use. An
-   * empty body is a read.
+   * Changes only the fields sent: 409 for a nickname or email in use. A null
+   * bio or birth date removes it. An empty body is a read.
    */
   async update(userId: string, dto: UpdateMeDto): Promise<UserResponseDto> {
     const changes = Object.fromEntries(
@@ -70,7 +72,7 @@ export class UsersService {
 
   /**
    * Deletes the account (soft delete) and signs it out everywhere. Its
-   * nickname and email become free.
+   * nickname and email become free, and its picture is removed.
    */
   async remove(userId: string): Promise<void> {
     await this.usersRepo.manager.transaction(async (manager) => {
@@ -80,6 +82,8 @@ export class UsersService {
       await manager.delete(UserIdentity, { userId });
       // No more push notifications to the devices of a deleted account
       await manager.delete(DeviceToken, { userId });
+      // Nobody can see it any more, so nothing to keep it for
+      await manager.delete(UserAvatar, { userId });
     });
     // Access tokens stop working already (JwtAuthProvider does not find the
     // user); this stops refreshing them
