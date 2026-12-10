@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Cron } from '@nestjs/schedule';
 import type { EnvironmentVariables } from '../../config/env.validation';
 import { AgenciesSyncService } from './agencies/agencies-sync.service';
+import { BikeSharingSyncService } from './bike-sharing/bike-sharing-sync.service';
 import { NetworkSyncService } from './network/network-sync.service';
 
 /**
@@ -16,17 +17,23 @@ export class SyncService implements OnApplicationBootstrap {
     private readonly config: ConfigService<EnvironmentVariables, true>,
     private readonly agenciesSync: AgenciesSyncService,
     private readonly networkSync: NetworkSyncService,
+    private readonly bikeSharingSync: BikeSharingSyncService,
   ) {}
 
-  /** Fills the tables on the first boot, in the background. */
+  /** Fills the empty tables on boot, in the background. */
   async onApplicationBootstrap(): Promise<void> {
     if (!this.config.get('OTP_SYNC_ENABLED', { infer: true })) return;
 
+    // Each part only when its tables are empty: an empty bike sharing table
+    // (OTP without GBFS feeds) must not rerun the whole transit sync
     if (
       (await this.agenciesSync.isEmpty()) ||
       (await this.networkSync.isEmpty())
     ) {
-      void this.syncAll();
+      void this.syncTransit();
+    }
+    if (await this.bikeSharingSync.isEmpty()) {
+      void this.bikeSharingSync.sync();
     }
   }
 
@@ -34,7 +41,13 @@ export class SyncService implements OnApplicationBootstrap {
   async syncAll(): Promise<void> {
     if (!this.config.get('OTP_SYNC_ENABLED', { infer: true })) return;
 
-    // Lines and stops belong to agencies, so these go first
+    await this.syncTransit();
+    // Independent of the GTFS agencies: its own agencies and stations
+    await this.bikeSharingSync.sync();
+  }
+
+  /** Lines and stops belong to agencies, so the agencies go first. */
+  private async syncTransit(): Promise<void> {
     await this.agenciesSync.sync();
     await this.networkSync.sync();
   }

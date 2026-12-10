@@ -2,12 +2,14 @@ import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Agency } from '../../database/entities/gtfs/agency.entity';
+import { TAgencyType } from '../../database/enums';
 import { ProviderResponseDto } from './dto/provider-response.dto';
 import { ProvidersService } from './providers.service';
 
 const fgc = {
   agencyId: '7d1f8a52-3c4e-4b8e-9a51-0f6f2c1d9e01',
   sourceId: '2:2',
+  agencyType: TAgencyType.TRANSIT,
   agencyName: 'FGC',
   agencyUrl: 'https://www.fgc.cat',
   agencyTimezone: 'Europe/Madrid',
@@ -46,6 +48,7 @@ describe('ProvidersService', () => {
       expect(providers[fgc.agencyId]).toEqual({
         agencyId: fgc.agencyId,
         sourceId: '2:2',
+        agencyType: TAgencyType.TRANSIT,
         agencyName: 'FGC',
         agencyUrl: 'https://www.fgc.cat',
         agencyTimezone: 'Europe/Madrid',
