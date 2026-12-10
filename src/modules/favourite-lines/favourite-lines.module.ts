@@ -9,5 +9,6 @@ import { FavouriteLinesService } from './favourite-lines.service';
   imports: [TypeOrmModule.forFeature([FavouriteLine, Route])],
   controllers: [FavouriteLinesController],
   providers: [FavouriteLinesService],
+  exports: [FavouriteLinesService],
 })
 export class FavouriteLinesModule {}

@@ -1,0 +1,193 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { UserIdentity } from '../../database/entities/auth/user-identity.entity';
+import { ArrivalObservation } from '../../database/entities/community/arrival-observation.entity';
+import { ChatMessage } from '../../database/entities/community/chat-message.entity';
+import { Incident } from '../../database/entities/community/incident.entity';
+import { DeviceToken } from '../../database/entities/user/device-token.entity';
+import { UserAvatar } from '../../database/entities/user/user-avatar.entity';
+import { UserSettings } from '../../database/entities/user/user-settings.entity';
+import { UserSubscription } from '../../database/entities/user/user-subscription.entity';
+import { User } from '../../database/entities/user/user.entity';
+import { toUserResponse } from '../auth/auth.service';
+import { FavouriteLinesService } from '../favourite-lines/favourite-lines.service';
+import { FavouriteRoutesService } from '../favourite-routes/favourite-routes.service';
+import { FavouriteStationsService } from '../favourite-stations/favourite-stations.service';
+import {
+  ArrivalObservationExportDto,
+  AvatarExportDto,
+  ChatMessageExportDto,
+  DeviceExportDto,
+  IncidentExportDto,
+  LinkedAccountExportDto,
+  SettingsExportDto,
+  SubscriptionExportDto,
+  UserDataExportDto,
+} from './dto/user-data-export.dto';
+
+function toSettings(settings: UserSettings): SettingsExportDto {
+  return {
+    language: settings.language,
+    vibrateOnArrival: settings.vibrateOnArrival,
+    notifyIncidents: settings.notifyIncidents,
+    notifyDeparture: settings.notifyDeparture,
+    departureNotice: settings.departureNotice,
+  };
+}
+
+function toAvatar(avatar: UserAvatar): AvatarExportDto {
+  return {
+    contentType: avatar.contentType,
+    updatedAt: avatar.updatedAt,
+    data: avatar.image.toString('base64'),
+  };
+}
+
+function toLinkedAccount(identity: UserIdentity): LinkedAccountExportDto {
+  return { provider: identity.provider, subject: identity.subject };
+}
+
+// Without the FCM token: it is a credential to push to the device
+function toDevice(device: DeviceToken): DeviceExportDto {
+  return {
+    platform: device.platform,
+    createdAt: device.createdAt,
+    lastSeenAt: device.lastSeenAt,
+  };
+}
+
+function toSubscription(subscription: UserSubscription): SubscriptionExportDto {
+  return {
+    subscriptionId: subscription.subscriptionId,
+    agencyId: subscription.agencyId,
+    type: subscription.type,
+    zones: subscription.zones,
+    validUntil: subscription.validUntil,
+  };
+}
+
+function toIncident(incident: Incident): IncidentExportDto {
+  return {
+    incidentId: incident.incidentId,
+    type: incident.type,
+    source: incident.source,
+    agencyId: incident.agencyId,
+    routeId: incident.routeId,
+    locationId: incident.locationId,
+    description: incident.description,
+    startsAt: incident.startsAt,
+    endsAt: incident.endsAt,
+    createdAt: incident.createdAt,
+  };
+}
+
+function toChatMessage(message: ChatMessage): ChatMessageExportDto {
+  return {
+    messageId: message.messageId,
+    routeId: message.routeId,
+    content: message.content,
+    createdAt: message.createdAt,
+  };
+}
+
+function toArrivalObservation(
+  observation: ArrivalObservation,
+): ArrivalObservationExportDto {
+  return {
+    observationId: observation.observationId,
+    tripId: observation.tripId,
+    stopSequence: observation.stopSequence,
+    serviceDate: observation.serviceDate,
+    scheduledTime: observation.scheduledTime,
+    observedAt: observation.observedAt,
+    source: observation.source,
+    isValidated: observation.isValidated,
+  };
+}
+
+/** Gathers every personal datum of a user, for GET /me/export-data. */
+@Injectable()
+export class UserDataExportService {
+  constructor(
+    @InjectRepository(UserSettings)
+    private readonly settingsRepo: Repository<UserSettings>,
+    @InjectRepository(UserAvatar)
+    private readonly avatarsRepo: Repository<UserAvatar>,
+    @InjectRepository(UserIdentity)
+    private readonly identitiesRepo: Repository<UserIdentity>,
+    @InjectRepository(DeviceToken)
+    private readonly devicesRepo: Repository<DeviceToken>,
+    @InjectRepository(UserSubscription)
+    private readonly subscriptionsRepo: Repository<UserSubscription>,
+    @InjectRepository(Incident)
+    private readonly incidentsRepo: Repository<Incident>,
+    @InjectRepository(ChatMessage)
+    private readonly messagesRepo: Repository<ChatMessage>,
+    @InjectRepository(ArrivalObservation)
+    private readonly observationsRepo: Repository<ArrivalObservation>,
+    private readonly favouriteStations: FavouriteStationsService,
+    private readonly favouriteLines: FavouriteLinesService,
+    private readonly favouriteRoutes: FavouriteRoutesService,
+  ) {}
+
+  /** `user` as @AuthUser() gives it: without its password. */
+  async export(user: User): Promise<UserDataExportDto> {
+    const { userId } = user;
+    const [
+      settings,
+      avatar,
+      identities,
+      devices,
+      subscriptions,
+      favouriteStations,
+      favouriteLines,
+      favouriteRoutes,
+      incidents,
+      messages,
+      observations,
+    ] = await Promise.all([
+      this.settingsRepo.findOneBy({ userId }),
+      this.avatarsRepo.findOneBy({ userId }),
+      this.identitiesRepo.find({
+        where: { userId },
+        order: { provider: 'ASC' },
+      }),
+      this.devicesRepo.find({ where: { userId }, order: { createdAt: 'ASC' } }),
+      this.subscriptionsRepo.find({
+        where: { userId },
+        order: { subscriptionId: 'ASC' },
+      }),
+      this.favouriteStations.findAll(userId),
+      this.favouriteLines.findAll(userId),
+      this.favouriteRoutes.findAll(userId),
+      this.incidentsRepo.find({
+        where: { userId },
+        order: { createdAt: 'ASC' },
+      }),
+      this.messagesRepo.find({
+        where: { userId },
+        order: { createdAt: 'ASC' },
+      }),
+      this.observationsRepo.find({
+        where: { userId },
+        order: { observedAt: 'ASC' },
+      }),
+    ]);
+    return {
+      exportedAt: new Date(),
+      profile: toUserResponse(user),
+      avatar: avatar && toAvatar(avatar),
+      settings: settings && toSettings(settings),
+      linkedAccounts: identities.map(toLinkedAccount),
+      devices: devices.map(toDevice),
+      subscriptions: subscriptions.map(toSubscription),
+      favouriteStations,
+      favouriteLines,
+      favouriteRoutes,
+      incidents: incidents.map(toIncident),
+      chatMessages: messages.map(toChatMessage),
+      arrivalObservations: observations.map(toArrivalObservation),
+    };
+  }
+}

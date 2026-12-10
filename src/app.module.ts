@@ -26,6 +26,7 @@ import { SyncModule } from './modules/sync/sync.module';
 import { SystemModule } from './modules/system/system.module';
 import { TmbRealtimeModule } from './modules/tmb-realtime/tmb-realtime.module';
 import { TripsModule } from './modules/trips/trips.module';
+import { UsersModule } from './modules/users/users.module';
 import { VehiclesModule } from './modules/vehicles/vehicles.module';
 
 @Module({
@@ -38,6 +39,7 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
     ScheduleModule.forRoot(),
     DatabaseModule,
     AuthModule,
+    UsersModule,
     HealthModule,
     SystemModule,
     ProvidersModule,
