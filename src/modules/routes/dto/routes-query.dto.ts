@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform, type TransformFnParams, Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayNotEmpty,
   ArrayUnique,
@@ -18,6 +18,7 @@ import {
   TIME_PREFERENCE_DOC,
 } from '../docs/enum-descriptions';
 import { describeEnum } from '../../../common/helpers/enum-description.helper';
+import { toList } from '../../../common/validation/to-list';
 import {
   IsLatLon,
   type LatLon,
@@ -33,21 +34,6 @@ export const ROUTES_DEFAULT_MODES: readonly StretchMode[] = [
 ];
 
 const UTC_OFFSET_PATTERN = /(Z|[+-]\d{2}:?\d{2})$/;
-
-// Accepts `modes=WALK,BIKE` and the repeated form `modes=WALK&modes=BIKE`.
-// Empty items are dropped, so `modes=` is an empty list for @ArrayNotEmpty
-const toList = ({ value }: TransformFnParams): unknown => {
-  if (value === undefined) return value;
-  const items: unknown[] = Array.isArray(value) ? value : [value];
-  return items.flatMap((item) =>
-    typeof item === 'string'
-      ? item
-          .split(',')
-          .map((s) => s.trim())
-          .filter((s) => s !== '')
-      : [item],
-  );
-};
 
 export class RoutesQueryDto {
   @ApiProperty({
