@@ -35,6 +35,18 @@ export interface EnvironmentVariables {
    * Without them, Google sign-in stays off.
    */
   GOOGLE_CLIENT_IDS: string[];
+  /** AProp! congestion API. Without APROP_API_KEY the integration is off. */
+  APROP_BASE_URL: string;
+  APROP_API_KEY: string;
+  APROP_TIMEOUT_MS: number;
+  /** Seconds an AProp! answer is reused; 0 turns the cache off. */
+  APROP_CACHE_TTL_S: number;
+  /** Minutes added, only to sort the routes, at a fully crowded stop. */
+  CONGESTION_PENALTY_TRANSFER_MIN: number;
+  CONGESTION_PENALTY_BOARD_MIN: number;
+  CONGESTION_PENALTY_ALIGHT_MIN: number;
+  /** Most minutes a route can be penalized in total. */
+  CONGESTION_PENALTY_MAX_MIN: number;
 }
 
 export const GEOCODING_PROVIDERS = ['icgc'] as const;
@@ -106,6 +118,16 @@ export const envValidationSchema = Joi.object<EnvironmentVariables, true>({
   JWT_ACCESS_EXPIRES_IN: duration.default('15m'),
   JWT_REFRESH_EXPIRES_IN: duration.default('30d'),
   GOOGLE_CLIENT_IDS: JoiWithCsv.array().items(Joi.string()).default([]),
+  APROP_BASE_URL: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .default('https://api-aprop-prod.onrender.com'),
+  APROP_API_KEY: Joi.string().allow('').default(''),
+  APROP_TIMEOUT_MS: Joi.number().integer().min(1).default(2000),
+  APROP_CACHE_TTL_S: Joi.number().integer().min(0).default(600),
+  CONGESTION_PENALTY_TRANSFER_MIN: Joi.number().min(0).default(6),
+  CONGESTION_PENALTY_BOARD_MIN: Joi.number().min(0).default(4),
+  CONGESTION_PENALTY_ALIGHT_MIN: Joi.number().min(0).default(2),
+  CONGESTION_PENALTY_MAX_MIN: Joi.number().min(0).default(10),
 });
 
 /**

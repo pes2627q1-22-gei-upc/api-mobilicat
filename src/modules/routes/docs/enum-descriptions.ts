@@ -1,5 +1,6 @@
 import { describeEnum } from '../../../common/helpers/enum-description.helper';
 import { TRoute, TimePreference } from '../../../database/enums';
+import { CongestionLevel } from '../../aprop/enums/congestion-level.enum';
 import { AlertCause } from '../enums/alert-cause.enum';
 import { AlertEffect } from '../enums/alert-effect.enum';
 import { AlertSeverity } from '../enums/alert-severity.enum';
@@ -117,3 +118,10 @@ export const ALERT_SEVERITY_DOC = describeEnum(
   'How much the alert matters for this trip.',
   ALERT_SEVERITY_DESCRIPTIONS,
 );
+
+export const CONGESTION_LEVEL_DESCRIPTIONS: Record<CongestionLevel, string> = {
+  [CongestionLevel.LOW]: '`factor` below 0.4: little or no crowd expected',
+  [CongestionLevel.MEDIUM]:
+    '`factor` from 0.4 to below 0.7: some crowd expected',
+  [CongestionLevel.HIGH]: '`factor` of 0.7 or more: a big crowd expected',
+};

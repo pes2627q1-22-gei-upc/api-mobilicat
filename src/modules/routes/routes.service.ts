@@ -15,6 +15,7 @@ import {
   type PlanSearch,
 } from './helpers/plan-requests.helper';
 import { compareRoutes, usesOnly } from './helpers/route-order.helper';
+import { RouteCongestionService } from './route-congestion.service';
 import { RouteIdsService } from './route-ids.service';
 
 /** The 503 message: the docs never name the planner behind it. */
@@ -27,6 +28,7 @@ export class RoutesService {
   constructor(
     private readonly otpService: OtpService,
     private readonly routeIds: RouteIdsService,
+    private readonly congestion: RouteCongestionService,
   ) {}
 
   /**
@@ -45,6 +47,10 @@ export class RoutesService {
    * breaks ties by generalized cost, but the docs promise earliest arrival
    * (DEPART_AT) or latest departure (ARRIVE_BY), then fewer transfers, then
    * less walking.
+   *
+   * Crowds expected at the key stops (AProp!) penalize a route by up to 10
+   * minutes, only to sort it: no time changes and no route is dropped.
+   * Without congestion data the order is the one above.
    */
   async plan(query: RoutesQueryDto): Promise<RoutesResponseDto> {
     const searches = buildPlanSearches(query, new Date());
@@ -73,10 +79,17 @@ export class RoutesService {
       );
     }
 
+    const candidates = routes.filter((route) => usesOnly(route, query.modes));
+    const penalties = await this.congestion.annotate(candidates);
+
     return {
-      routes: routes
-        .filter((route) => usesOnly(route, query.modes))
-        .sort(compareRoutes(query.timePreference))
+      routes: candidates
+        .sort(
+          compareRoutes(
+            query.timePreference,
+            (route) => penalties.get(route) ?? 0,
+          ),
+        )
         .slice(0, query.limit),
     };
   }

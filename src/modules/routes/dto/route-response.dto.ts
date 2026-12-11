@@ -1,5 +1,8 @@
 import { ApiExtraModels, ApiProperty, getSchemaPath } from '@nestjs/swagger';
 import { Expose } from 'class-transformer';
+import { describeEnum } from '../../../common/helpers/enum-description.helper';
+import { CongestionLevel } from '../../aprop/enums/congestion-level.enum';
+import { CONGESTION_LEVEL_DESCRIPTIONS } from '../docs/enum-descriptions';
 import { StretchMode } from '../enums/stretch-mode.enum';
 import {
   NON_TRANSIT_MODES,
@@ -113,4 +116,37 @@ export class RouteResponseDto {
     },
   })
   stretches: StretchResponseDto[];
+
+  @Expose()
+  @ApiProperty({
+    enum: CongestionLevel,
+    enumName: 'CongestionLevel',
+    required: false,
+    description: describeEnum(
+      'The most crowded of the key stops of the route (where the user ' +
+        'boards, changes and alights public transport), from ' +
+        '`boardingCongestion` and `alightingCongestion` of its stretches. ' +
+        'Missing when the route has no public transport or there is no ' +
+        'congestion data.',
+      CONGESTION_LEVEL_DESCRIPTIONS,
+    ),
+  })
+  congestionLevel?: CongestionLevel;
+
+  @Expose()
+  @ApiProperty({
+    type: Number,
+    required: false,
+    minimum: 0,
+    maximum: 10,
+    example: 4.5,
+    description:
+      'Minutes, with 1 decimal, added to the route only to sort it, for the ' +
+      'crowds expected at its key stops. A crowded stop weighs up to 6 ' +
+      'minutes at a transfer, 4 where the user boards and 2 where they ' +
+      'alight; the total is at most 10. 0 when no key stop is crowded ' +
+      '(`factor` below 0.4). It never changes `durationSeconds` or the times. ' +
+      'Missing like `congestionLevel`',
+  })
+  congestionPenaltyMin?: number;
 }
