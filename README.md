@@ -264,6 +264,26 @@ El mòdul `src/modules/moderation/` (US #276):
 
 Un compte bloquejat no pot publicar res: ni missatges al xat, ni incidències, ni denúncies. La resta de l'API li funciona igual, i pot esborrar el que havia escrit. Aquestes rutes porten `@AuthParticipant()` en lloc de `@Auth()` i responen 403 amb `errorCode: "account_blocked"` i la `restriction`; `message:send` respon el mateix a l'ack. El bloqueig es comprova a cada petició i a cada missatge, també als sockets que ja eren oberts.
 
+### Panell d'administració
+
+El mòdul `src/modules/admin/` (US #283) és l'API del panell web de l'app (`/admin`). Totes les rutes porten `@AuthRoles(TRole.ADMIN)`: vegeu [Autenticació](#autenticació) per donar el rol a un compte. Les llistes es paginen amb `page` i `limit` (20 per defecte, fins a 100) i retornen `{ items, total }`.
+
+| Ruta                                   | Què fa                                                                                                    |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `GET /admin/summary`                   | Quantes denúncies i sol·licituds hi ha pendents, comptes bloquejats i incidències actives                 |
+| `GET /admin/reports?status=`           | Continguts denunciats (`PENDING` per defecte). Cada contingut surt un cop, amb totes les seves denúncies  |
+| `POST /admin/reports/resolve`          | Decideix totes les denúncies pendents d'un contingut: `REMOVE` l'esborra i `KEEP` el deixa                |
+| `GET /admin/users?search=&blocked=`    | Comptes, amb el bloqueig vigent i quants continguts se'ls han esborrat                                    |
+| `POST /admin/users/:userId/block`      | Bloqueja un compte, amb `reason` i `blockedUntil` opcionals. 403 si és administrador, 409 si ja ho estava |
+| `DELETE /admin/users/:userId/block`    | El desbloqueja i accepta la sol·licitud pendent, si en té                                                 |
+| `GET /admin/appeals?status=`           | Sol·licituds per treure un bloqueig (`PENDING` per defecte, les més antigues primer)                      |
+| `POST /admin/appeals/:id/resolve`      | Les respon (`{ accept, resolution? }`). Acceptar-la desbloqueja el compte                                 |
+| `GET /admin/incidents?status=&search=` | Incidències (`ACTIVE` per defecte) amb qui les ha informat                                                |
+| `POST /admin/incidents/:id/close`      | Acaba ara una incidència activa; queda a l'historial                                                      |
+| `DELETE /admin/incidents/:id`          | L'esborra del tot i tanca les seves denúncies                                                             |
+
+Quan s'esborra un missatge del xat, desapareix també de les pantalles que el tenen obert (`message:deleted`).
+
 ## Scripts disponibles
 
 | Script                       | Què fa                                                                           |
@@ -352,6 +372,7 @@ src/
 ├── database/                # connexió TypeORM, data-source.ts (CLI) i migrations/
 ├── common/                  # codi compartit (configuració global de l'app: CORS, validació, Swagger...)
 └── modules/
+    ├── admin/               # API del panell d'administració (/admin)
     ├── chat/                # xat de les línies (GET i DELETE /chat/messages, socket.io a /chat)
     ├── health/              # GET /health (PostgreSQL + PostGIS)
     ├── moderation/          # denúncies i comptes bloquejats

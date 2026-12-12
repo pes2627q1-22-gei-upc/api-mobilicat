@@ -12,5 +12,6 @@ import { ChatService } from './chat.service';
   imports: [TypeOrmModule.forFeature([ChatMessage, Route]), ModerationModule],
   controllers: [ChatController],
   providers: [ChatService, ChatRateLimiter, ChatGateway],
+  exports: [ChatGateway],
 })
 export class ChatModule {}

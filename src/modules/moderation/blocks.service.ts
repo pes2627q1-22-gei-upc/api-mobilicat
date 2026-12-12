@@ -1,6 +1,13 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { type FindOptionsWhere, IsNull, MoreThan, Repository } from 'typeorm';
+import {
+  type EntityManager,
+  type FindOptionsWhere,
+  In,
+  IsNull,
+  MoreThan,
+  Repository,
+} from 'typeorm';
 import { isUniqueViolation } from '../../common/helpers/unique-violation.helper';
 import { BlockAppeal } from '../../database/entities/community/block-appeal.entity';
 import { UserBlock } from '../../database/entities/community/user-block.entity';
@@ -58,6 +65,93 @@ export class BlocksService {
     });
   }
 
+  /** The blocks in force now of these users. */
+  findActiveOf(userIds: string[]): Promise<UserBlock[]> {
+    return this.blocksRepo.find({
+      where: activeBlockWhere(new Date()).map((where) => ({
+        ...where,
+        userId: In(userIds),
+      })),
+    });
+  }
+
+  /** Which of these users are blocked now. Nulls are ignored. */
+  async findBlockedIds(userIds: (string | null)[]): Promise<Set<string>> {
+    const ids = [...new Set(userIds.filter((id) => id !== null))];
+    if (ids.length === 0) {
+      return new Set();
+    }
+    const blocks = await this.findActiveOf(ids);
+    return new Set(blocks.map((block) => block.userId));
+  }
+
+  /** Blocks a user: 409 if they already are. */
+  async block(
+    userId: string,
+    adminId: string,
+    { reason, blockedUntil }: Pick<UserBlock, 'reason' | 'blockedUntil'>,
+  ): Promise<void> {
+    if (await this.findActive(userId)) {
+      throw alreadyBlocked();
+    }
+    try {
+      await this.blocksRepo.manager.transaction(async (manager) => {
+        // One that ended by itself is still not lifted
+        await this.liftIn(manager, userId, adminId);
+        await manager.insert(UserBlock, {
+          userId,
+          reason,
+          blockedUntil,
+          blockedById: adminId,
+        });
+      });
+    } catch (error) {
+      // Two administrators at the same time
+      if (isUniqueViolation(error, 'uq_user_blocks_user_id_not_lifted')) {
+        throw alreadyBlocked();
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Unblocks a user, accepting their pending appeal. False if they were not
+   * blocked.
+   */
+  lift(userId: string, adminId: string): Promise<boolean> {
+    return this.blocksRepo.manager.transaction((manager) =>
+      this.liftIn(manager, userId, adminId),
+    );
+  }
+
+  /** Like lift(), inside the transaction of `manager`. */
+  async liftIn(
+    manager: EntityManager,
+    userId: string,
+    adminId: string,
+  ): Promise<boolean> {
+    const block = await manager.findOneBy(UserBlock, {
+      userId,
+      liftedAt: IsNull(),
+    });
+    if (!block) {
+      return false;
+    }
+    const now = new Date();
+    const { blockId } = block;
+    await manager.update(UserBlock, { blockId }, { liftedAt: now });
+    await manager.update(
+      BlockAppeal,
+      { blockId, status: TAppealStatus.PENDING },
+      {
+        status: TAppealStatus.ACCEPTED,
+        resolvedAt: now,
+        resolvedById: adminId,
+      },
+    );
+    return true;
+  }
+
   /** Throws the 403 `account_blocked` if the user is blocked. */
   async assertNotBlocked(userId: string): Promise<void> {
     const block = await this.findActive(userId);
@@ -113,4 +207,8 @@ export class BlocksService {
       throw error;
     }
   }
+}
+
+function alreadyBlocked(): ConflictException {
+  return new ConflictException('The account is already blocked');
 }
