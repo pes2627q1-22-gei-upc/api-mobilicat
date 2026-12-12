@@ -3,6 +3,7 @@ export * from './t-exception.enum';
 export * from './t-identity-provider.enum';
 export * from './t-incident.enum';
 export * from './t-platform.enum';
+export * from './t-role.enum';
 export * from './t-route.enum';
 export * from './t-status.enum';
 export * from './t-stretch-mode.enum';

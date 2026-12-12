@@ -164,6 +164,16 @@ El mòdul `src/modules/auth/` fa servir [`@nestjs/authentication`](https://githu
 findFavourites(@AuthUser('userId') userId: string) { ... }
 ```
 
+Cada compte té un rol (`users.role`): `USER` (per defecte) o `ADMIN`. `@AuthRoles(TRole.ADMIN)` és com `@Auth()` però només deixa passar aquest rol: sense token respon 401 i amb el token d'un altre rol, 403. El rol es llegeix de la BD a cada petició, així que treure'l té efecte a l'instant.
+
+El rol no es pot canviar per l'API, ni s'assigna per l'email en registrar-se (el registre no el verifica). Es dona a un compte que ja existeix, des del servidor:
+
+```bash
+npm run user:role -- <nickname o email> ADMIN                                # o USER, per treure'l
+docker compose exec api npm run user:role -- <nickname o email> ADMIN        # amb Docker
+node dist/scripts/set-role.js <nickname o email> ADMIN                       # a producció
+```
+
 El compte propi és a `/me` (mòdul `src/modules/users/`):
 
 - `GET /me` el retorna. `PATCH /me` canvia només els camps enviats: `nickname`, `email`, `preferredName`, `bio` (fins a 160 caràcters) i `birthDate` (`YYYY-MM-DD`, de l'1-1-1900 fins avui). Amb `null`, la `bio` i la `birthDate` s'esborren. Un `nickname` o un `email` que ja té un altre compte respon 409. Les velocitats (`walkingSpeed`, `bikingSpeed`) també es retornen, però es canvien amb `PATCH /me/preferences`.
@@ -262,6 +272,7 @@ final socket = io('$apiUrl/chat', OptionBuilder()
 | `npm run test:cov`           | Tests unitaris amb informe de cobertura (`coverage/`)                            |
 | `npm run test:debug`         | Tests unitaris amb el depurador activat                                          |
 | `npm run test:e2e`           | Tests end-to-end contra la BD real                                               |
+| `npm run user:role`          | Canvia el rol d'un compte (`-- <nickname o email> ADMIN`); cal haver compilat    |
 | `npm run typeorm`            | CLI de TypeORM amb el `data-source` del projecte                                 |
 | `npm run migration:generate` | Genera una migració a partir dels canvis a les entitats                          |
 | `npm run migration:create`   | Crea una migració buida                                                          |
