@@ -4,16 +4,16 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, type EntityManager, In, Repository } from 'typeorm';
+import type { Point } from 'geojson';
+import { DataSource, In, Repository } from 'typeorm';
 import { DockingStation } from '../../database/entities/gbfs/docking-station.entity';
 import { Stop } from '../../database/entities/gtfs/stop.entity';
 import { StopTime } from '../../database/entities/gtfs/stop-time.entity';
 import { Trip } from '../../database/entities/gtfs/trip.entity';
-import { Location } from '../../database/entities/location/location.entity';
 import { PersonalizedRoute } from '../../database/entities/route/personalized-route.entity';
 import { Stretch } from '../../database/entities/route/stretch.entity';
 import { FavouriteRoute } from '../../database/entities/user/favourite-route.entity';
-import { TStretchMode } from '../../database/enums';
+import { TPlace, TStretchMode } from '../../database/enums';
 import { fromOtpId } from '../otp/otp-id.helper';
 import { CreateFavouriteRouteDto } from './dto/create-favourite-route.dto';
 import { FavouriteRouteResponseDto } from './dto/favourite-route-response.dto';
@@ -35,10 +35,12 @@ import {
 const WITH_ROUTE = {
   personalizedRoute: {
     stretches: {
-      fromLocation: true,
-      toLocation: true,
-      fromStopTime: { stop: { location: true } },
-      toStopTime: { stop: { location: true } },
+      fromStop: true,
+      toStop: true,
+      fromStation: true,
+      toStation: true,
+      fromStopTime: { stop: true },
+      toStopTime: { stop: true },
     },
   },
 } as const;
@@ -49,20 +51,13 @@ const STRETCHES_IN_ORDER = {
 
 const INITIAL_FIABILITY = 1;
 
-const DELETE_UNUSED_POINTS = `
-  DELETE FROM locations l
-  WHERE l.location_id = ANY($1::uuid[])
-    AND NOT EXISTS (SELECT 1 FROM stops s WHERE s.location_id = l.location_id)
-    AND NOT EXISTS (SELECT 1 FROM docking_stations d WHERE d.location_id = l.location_id)
-    AND NOT EXISTS (SELECT 1 FROM parkings p WHERE p.location_id = l.location_id)
-    AND NOT EXISTS (SELECT 1 FROM favourite_locations f WHERE f.location_id = l.location_id)
-    AND NOT EXISTS (SELECT 1 FROM incidents i WHERE i.location_id = l.location_id)
-    AND NOT EXISTS (
-      SELECT 1 FROM stretches t
-      WHERE t.from_location_id = l.location_id OR t.to_location_id = l.location_id
-    )`;
-
-type ResolvedPlace = { locationId: string } | { coordinates: [number, number] };
+/** One end of a non public transport stretch, as it is stored. */
+interface ResolvedPlace {
+  type: TPlace;
+  geom: Point;
+  stopId: string | null;
+  stationId: string | null;
+}
 
 interface ResolvedTimes {
   startTime: string;
@@ -133,7 +128,7 @@ export class FavouriteRoutesService {
             manager.create(Stretch, {
               personalizedRouteId: route.personalizedRouteId,
               sequence,
-              ...(await stretchFields(manager, leg)),
+              ...stretchFields(leg),
             }),
           );
         }
@@ -182,21 +177,16 @@ export class FavouriteRoutesService {
   }
 
   async remove(userId: string, favouriteRouteId: string): Promise<void> {
-    const favourite = await this.findOneOrFail(userId, favouriteRouteId);
-    const pointIds = new Set(
-      favourite.personalizedRoute.stretches.flatMap((stretch) =>
-        [stretch.fromLocationId, stretch.toLocationId].filter(
-          (id): id is string => id !== null,
-        ),
-      ),
-    );
-    await this.dataSource.transaction(async (manager) => {
-      await manager.delete(PersonalizedRoute, {
-        personalizedRouteId: favourite.personalizedRouteId,
-      });
-      if (pointIds.size > 0) {
-        await manager.query(DELETE_UNUSED_POINTS, [[...pointIds]]);
-      }
+    const favourite = await this.favouritesRepo.findOneBy({
+      userId,
+      favouriteRouteId,
+    });
+    if (!favourite) {
+      throw notFrequent(favouriteRouteId);
+    }
+    // Its stretches and this favourite go with it (ON DELETE CASCADE)
+    await this.dataSource.manager.delete(PersonalizedRoute, {
+      personalizedRouteId: favourite.personalizedRouteId,
     });
   }
 
@@ -254,17 +244,16 @@ export class FavouriteRoutesService {
     const stopTimes = await this.stopTimesRepo.find({
       where: {
         tripId: trip.tripId,
-        stopId: In([fromStop.locationId, toStop.locationId]),
+        stopId: In([fromStop.stopId, toStop.stopId]),
       },
       order: { stopSequence: 'ASC' },
     });
-    const board = stopTimes.find((st) => st.stopId === fromStop.locationId);
+    const board = stopTimes.find((st) => st.stopId === fromStop.stopId);
     const alight =
       board &&
       stopTimes.find(
         (st) =>
-          st.stopId === toStop.locationId &&
-          st.stopSequence > board.stopSequence,
+          st.stopId === toStop.stopId && st.stopSequence > board.stopSequence,
       );
     if (!board || !alight) {
       throw new NotFoundException(
@@ -280,18 +269,38 @@ export class FavouriteRoutesService {
     };
   }
 
+  /** A stop or docking station we know, or else a bare point. */
   private async resolvePlace(place: OtpPlaceDto): Promise<ResolvedPlace> {
-    const known =
-      (place.stop &&
-        (await this.findByOtpId(this.stopsRepo, place.stop.gtfsId))) ||
-      (place.vehicleRentalStation &&
-        (await this.findByOtpId(
-          this.dockingStationsRepo,
-          place.vehicleRentalStation.stationId,
-        )));
-    return known
-      ? { locationId: known.locationId }
-      : { coordinates: [place.lon, place.lat] };
+    const stop =
+      place.stop && (await this.findByOtpId(this.stopsRepo, place.stop.gtfsId));
+    if (stop) {
+      return {
+        type: TPlace.STOP,
+        geom: stop.geom,
+        stopId: stop.stopId,
+        stationId: null,
+      };
+    }
+    const station =
+      place.vehicleRentalStation &&
+      (await this.findByOtpId(
+        this.dockingStationsRepo,
+        place.vehicleRentalStation.stationId,
+      ));
+    if (station) {
+      return {
+        type: TPlace.STATION,
+        geom: station.geom,
+        stopId: null,
+        stationId: station.stationId,
+      };
+    }
+    return {
+      type: TPlace.LOCATION,
+      geom: { type: 'Point', coordinates: [place.lon, place.lat] },
+      stopId: null,
+      stationId: null,
+    };
   }
 
   private findByOtpId<T extends Trip | Stop | DockingStation>(
@@ -328,10 +337,7 @@ function checkLegOrder(legs: OtpLegDto[]): void {
   });
 }
 
-async function stretchFields(
-  manager: EntityManager,
-  leg: ResolvedLeg,
-): Promise<Partial<Stretch>> {
+function stretchFields(leg: ResolvedLeg): Partial<Stretch> {
   const { startTime, endTime, medianTime } = leg;
   const common = {
     mode: leg.mode,
@@ -346,8 +352,6 @@ async function stretchFields(
       tripId: leg.tripId,
       fromStopSequence: leg.fromStopSequence,
       toStopSequence: leg.toStopSequence,
-      fromLocationId: null,
-      toLocationId: null,
     };
   }
   return {
@@ -355,24 +359,15 @@ async function stretchFields(
     tripId: null,
     fromStopSequence: null,
     toStopSequence: null,
-    fromLocationId: await locationIdOf(manager, leg.from),
-    toLocationId: await locationIdOf(manager, leg.to),
+    fromType: leg.from.type,
+    fromGeom: leg.from.geom,
+    fromStopId: leg.from.stopId,
+    fromStationId: leg.from.stationId,
+    toType: leg.to.type,
+    toGeom: leg.to.geom,
+    toStopId: leg.to.stopId,
+    toStationId: leg.to.stationId,
   };
-}
-
-async function locationIdOf(
-  manager: EntityManager,
-  place: ResolvedPlace,
-): Promise<string> {
-  if ('locationId' in place) {
-    return place.locationId;
-  }
-  const location = await manager.save(
-    manager.create(Location, {
-      geom: { type: 'Point', coordinates: place.coordinates },
-    }),
-  );
-  return location.locationId;
 }
 
 function toResponse(favourite: FavouriteRoute): FavouriteRouteResponseDto {
@@ -404,10 +399,20 @@ function toStretchResponse(stretch: Stretch): StretchResponseDto {
     fiability: stretch.fiability,
     from: publicTransport
       ? stopPlace(stretch.fromStopTime)
-      : pointPlace(stretch.fromLocation),
+      : place(
+          stretch.fromType,
+          stretch.fromGeom,
+          stretch.fromStop,
+          stretch.fromStation,
+        ),
     to: publicTransport
       ? stopPlace(stretch.toStopTime)
-      : pointPlace(stretch.toLocation),
+      : place(
+          stretch.toType,
+          stretch.toGeom,
+          stretch.toStop,
+          stretch.toStation,
+        ),
     tripId: stretch.tripId,
   };
 }
@@ -417,24 +422,32 @@ function stopPlace(stopTime: StopTime | null): StretchPlaceDto {
     throw new Error('Public transport stretch without its stop time');
   }
   return {
-    locationId: stopTime.stop.locationId,
+    type: TPlace.STOP,
+    id: stopTime.stop.stopId,
     name: stopTime.stop.stopName,
-    geom: pointOf(stopTime.stop.location),
+    geom: pointOf(stopTime.stop.geom),
   };
 }
 
-function pointPlace(location: Location | null): StretchPlaceDto {
-  if (!location) {
-    throw new Error('Stretch without its location');
+/** One end of another stretch. `stop` and `station` must be loaded. */
+function place(
+  type: TPlace | null,
+  geom: Point | null,
+  stop: Stop | null,
+  station: DockingStation | null,
+): StretchPlaceDto {
+  if (!type || !geom) {
+    throw new Error('Stretch without its place');
   }
   return {
-    locationId: location.locationId,
-    name: null,
-    geom: pointOf(location),
+    type,
+    id: stop?.stopId ?? station?.stationId ?? null,
+    name: stop?.stopName ?? station?.name ?? null,
+    geom: pointOf(geom),
   };
 }
 
-function pointOf(location: Location): StretchPlaceDto['geom'] {
-  const [longitude, latitude] = location.geom.coordinates;
+function pointOf(geom: Point): StretchPlaceDto['geom'] {
+  const [longitude, latitude] = geom.coordinates;
   return { type: 'Point', coordinates: [longitude, latitude] };
 }

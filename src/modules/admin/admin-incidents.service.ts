@@ -80,16 +80,16 @@ export class AdminIncidentsService {
       ...pageWindow(query),
     });
 
-    const stopIds = incidents.flatMap(({ locationId }) => locationId ?? []);
+    const stopIds = incidents.flatMap(({ stopId }) => stopId ?? []);
     const [stops, blocked] = await Promise.all([
       this.stopsRepo.find({
-        select: { locationId: true, stopName: true },
-        where: { locationId: In(stopIds) },
+        select: { stopId: true, stopName: true },
+        where: { stopId: In(stopIds) },
       }),
       this.blocks.findBlockedIds(incidents.map(({ userId }) => userId)),
     ]);
     const stopNames = new Map(
-      stops.map((stop) => [stop.locationId, stop.stopName]),
+      stops.map((stop) => [stop.stopId, stop.stopName]),
     );
     return {
       items: incidents.map((incident) => ({
@@ -100,7 +100,7 @@ export class AdminIncidentsService {
         validation: incident.validation,
         description: incident.description,
         line: lineName(incident.route),
-        stop: stopNames.get(incident.locationId ?? '') ?? null,
+        stop: stopNames.get(incident.stopId ?? '') ?? null,
         author: toUserRef(incident.user, blocked),
         startsAt: incident.startsAt,
         endsAt: incident.endsAt,

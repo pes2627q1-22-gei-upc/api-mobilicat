@@ -11,9 +11,11 @@ import {
 import { TRole } from '../../enums';
 import { UserIdentity } from '../auth/user-identity.entity';
 import { DeviceToken } from './device-token.entity';
+import { FavouriteDockingStation } from './favourite-docking-station.entity';
 import { FavouriteLine } from './favourite-line.entity';
 import { FavouriteLocation } from './favourite-location.entity';
 import { FavouriteRoute } from './favourite-route.entity';
+import { FavouriteStop } from './favourite-stop.entity';
 import { UserAvatar } from './user-avatar.entity';
 import { UserSettings } from './user-settings.entity';
 import { UserSubscription } from './user-subscription.entity';
@@ -100,6 +102,12 @@ export class User {
 
   @OneToMany(() => UserSubscription, (subscription) => subscription.user)
   subscriptions: UserSubscription[];
+
+  @OneToMany(() => FavouriteStop, (favourite) => favourite.user)
+  favouriteStops: FavouriteStop[];
+
+  @OneToMany(() => FavouriteDockingStation, (favourite) => favourite.user)
+  favouriteDockingStations: FavouriteDockingStation[];
 
   @OneToMany(() => FavouriteLocation, (favourite) => favourite.user)
   favouriteLocations: FavouriteLocation[];

@@ -13,7 +13,6 @@ import { Agency } from '../../../database/entities/gtfs/agency.entity';
 import { Route } from '../../../database/entities/gtfs/route.entity';
 import { StopRoute } from '../../../database/entities/gtfs/stop-route.entity';
 import { Stop } from '../../../database/entities/gtfs/stop.entity';
-import { Location } from '../../../database/entities/location/location.entity';
 import type { OtpRoute } from '../../otp/interfaces/otp-route.interface';
 import type { OtpStop } from '../../otp/interfaces/otp-stop.interface';
 import { fromOtpId } from '../../otp/otp-id.helper';
@@ -149,8 +148,8 @@ function chunks<T>(items: T[]): T[][] {
 }
 
 /**
- * Copies the lines and stops of every OTP agency to `routes`, `stops` (with
- * their `locations`) and `stop_routes`, so /stops and /lines read them from
+ * Copies the lines and stops of every OTP agency to `routes`, `stops` and
+ * `stop_routes`, so /stops and /lines read them from
  * the database. SyncService runs it after the agencies sync.
  */
 @Injectable()
@@ -255,28 +254,23 @@ export class NetworkSyncService {
     agencyId: string,
     network: Network,
   ): Promise<NetworkCounts> {
-    // A stop keeps its location_id across runs; new ones get a fresh one
+    // A stop keeps its stop_id across runs; new ones get a fresh one
     const existingStops = await manager.find(Stop, {
-      select: { locationId: true, sourceId: true },
+      select: { stopId: true, sourceId: true },
       where: { agencyId },
     });
-    const locationIdOf = new Map(
-      existingStops.map((stop) => [stop.sourceId, stop.locationId]),
+    const stopIdOf = new Map(
+      existingStops.map((stop) => [stop.sourceId, stop.stopId]),
     );
     const stops = [...network.stops.values()].map((stop) => ({
       ...stop,
-      locationId: locationIdOf.get(stop.sourceId) ?? randomUUID(),
+      stopId: stopIdOf.get(stop.sourceId) ?? randomUUID(),
     }));
 
     for (const chunk of chunks(stops)) {
       await manager.upsert(
-        Location,
-        chunk.map(({ locationId, geom }) => ({ locationId, geom })),
-        { conflictPaths: ['locationId'], skipUpdateIfNoValuesChanged: true },
-      );
-      await manager.upsert(
         Stop,
-        chunk.map(({ geom: _geom, ...stop }) => ({ ...stop, agencyId })),
+        chunk.map((stop) => ({ ...stop, agencyId })),
         {
           conflictPaths: ['agencyId', 'sourceId'],
           skipUpdateIfNoValuesChanged: true,
@@ -304,7 +298,7 @@ export class NetworkSyncService {
 
     await manager.query(
       'DELETE FROM "stop_routes" WHERE "stop_id" IN ' +
-        '(SELECT "location_id" FROM "stops" WHERE "agency_id" = $1)',
+        '(SELECT "stop_id" FROM "stops" WHERE "agency_id" = $1)',
       [agencyId],
     );
     const links: Pick<StopRoute, 'stopId' | 'routeId'>[] = [];
@@ -312,7 +306,7 @@ export class NetworkSyncService {
       for (const routeSourceId of network.routesOfStop.get(stop.sourceId) ??
         []) {
         const routeId = routeIdOf.get(routeSourceId);
-        if (routeId) links.push({ stopId: stop.locationId, routeId });
+        if (routeId) links.push({ stopId: stop.stopId, routeId });
       }
     }
     for (const chunk of chunks(links)) {

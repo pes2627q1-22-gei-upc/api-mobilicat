@@ -108,7 +108,6 @@ export class StationsService {
       where: { otpFeedId: Not(IsNull()) },
     });
     const stations = await this.stationsRepo.find({
-      relations: { location: true },
       where: { agencyId: In(agencies.map((agency) => agency.agencyId)) },
     });
     return groupByAgency(await this.withStatus(agencies, stations));
@@ -117,10 +116,7 @@ export class StationsService {
   /** Stations of one agency (404 if it does not exist). */
   async findByAgency(agencyId: string): Promise<StationResponseDto[]> {
     const agency = await this.providersService.findOneOrFail(agencyId);
-    const stations = await this.stationsRepo.find({
-      relations: { location: true },
-      where: { agencyId },
-    });
+    const stations = await this.stationsRepo.find({ where: { agencyId } });
     return this.withStatus([agency], stations);
   }
 
@@ -131,8 +127,7 @@ export class StationsService {
   ): Promise<StationResponseDto> {
     const agency = await this.providersService.findOneOrFail(agencyId);
     const station = await this.stationsRepo.findOne({
-      relations: { location: true },
-      where: { agencyId, locationId: stationId },
+      where: { agencyId, stationId },
     });
     if (!station) {
       throw new NotFoundException(`Station ${stationId} not found`);
@@ -169,7 +164,7 @@ export class StationsService {
         ? otpStationById.get(toOtpId(feedId, station.sourceId))
         : undefined;
       return {
-        stationId: station.locationId,
+        stationId: station.stationId,
         agencyId: station.agencyId,
         sourceId: station.sourceId,
         name: station.name,
@@ -179,8 +174,8 @@ export class StationsService {
         geom: {
           type: 'Point',
           coordinates: [
-            station.location.geom.coordinates[0],
-            station.location.geom.coordinates[1],
+            station.geom.coordinates[0],
+            station.geom.coordinates[1],
           ],
         },
         status: otpStation ? toStatus(otpStation) : null,

@@ -1,25 +1,24 @@
+import type { Point } from 'geojson';
 import {
   Column,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
-  OneToOne,
-  PrimaryColumn,
+  PrimaryGeneratedColumn,
   Unique,
 } from 'typeorm';
-import { Location } from '../location/location.entity';
 import { Agency } from './agency.entity';
 
 @Entity('stops')
 @Unique('uq_stops_agency_id_source_id', ['agencyId', 'sourceId'])
 export class Stop {
-  @PrimaryColumn('uuid')
-  locationId: string;
+  @PrimaryGeneratedColumn('uuid')
+  stopId: string;
 
-  /** Saving a new Stop with a new `location` inserts both rows. */
-  @OneToOne(() => Location, { onDelete: 'CASCADE', cascade: ['insert'] })
-  @JoinColumn({ name: 'location_id' })
-  location: Location;
+  @Index('idx_stops_geom', { spatial: true })
+  @Column({ type: 'geography', spatialFeatureType: 'Point', srid: 4326 })
+  geom: Point;
 
   @Column('uuid')
   agencyId: string;

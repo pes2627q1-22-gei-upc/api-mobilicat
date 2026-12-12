@@ -11,7 +11,7 @@ export class StopRoute {
   stopId: string;
 
   @ManyToOne(() => Stop, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'stop_id', referencedColumnName: 'locationId' })
+  @JoinColumn({ name: 'stop_id', referencedColumnName: 'stopId' })
   stop: Stop;
 
   @PrimaryColumn('uuid')

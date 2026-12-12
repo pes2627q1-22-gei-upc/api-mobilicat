@@ -8,6 +8,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { ChatModule } from './modules/chat/chat.module';
 import { DeparturesModule } from './modules/departures/departures.module';
 import { FavouriteLinesModule } from './modules/favourite-lines/favourite-lines.module';
+import { FavouriteLocationsModule } from './modules/favourite-locations/favourite-locations.module';
 import { FavouriteRoutesModule } from './modules/favourite-routes/favourite-routes.module';
 import { FavouriteStationsModule } from './modules/favourite-stations/favourite-stations.module';
 import { GeocodingModule } from './modules/geocoding/geocoding.module';
@@ -55,6 +56,7 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
     FavouriteRoutesModule,
     PreferencesModule,
     FavouriteLinesModule,
+    FavouriteLocationsModule,
     ModerationModule,
     IncidentsModule,
     ChatModule,

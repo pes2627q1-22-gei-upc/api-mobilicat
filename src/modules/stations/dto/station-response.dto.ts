@@ -3,13 +3,10 @@ import { Expose, Type } from 'class-transformer';
 import { GeoPointDto } from '../../../common/dto/geo-point.dto';
 import { StationStatusResponseDto } from './station-status-response.dto';
 
-/**
- * A bike sharing docking station with its latest status. Its id is the
- * location_id it shares with locations.
- */
+/** A bike sharing docking station with its latest status. */
 export class StationResponseDto {
   @Expose()
-  @ApiProperty({ format: 'uuid', description: 'location_id of the station' })
+  @ApiProperty({ format: 'uuid' })
   stationId: string;
 
   @Expose()

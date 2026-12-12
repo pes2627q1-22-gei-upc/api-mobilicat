@@ -50,19 +50,15 @@ const l6Response = {
 };
 
 function stopRow(agencyId: string, sourceId: string, n: number): Stop {
-  const locationId = `a1b2c3d4-0000-4000-8000-00000000000${n}`;
   return {
-    locationId,
+    stopId: `a1b2c3d4-0000-4000-8000-00000000000${n}`,
     agencyId,
     sourceId,
     stopCode: null,
     stopName: sourceId,
     stopDesc: null,
     isWheelchairBoarding: null,
-    location: {
-      locationId,
-      geom: { type: 'Point', coordinates: [2.1 + n / 100, 41.4] },
-    },
+    geom: { type: 'Point', coordinates: [2.1 + n / 100, 41.4] },
   } as unknown as Stop;
 }
 
@@ -189,7 +185,6 @@ describe('LinesService', () => {
         id: 'tmb:2.215.3079',
       });
       expect(stopsRepo.find).toHaveBeenCalledWith({
-        relations: { location: true },
         where: { agencyId: TMB, sourceId: In(['A', 'B', 'C']) },
       });
       expect(line.directions).toHaveLength(2);
@@ -205,9 +200,9 @@ describe('LinesService', () => {
       ]);
       expect(line.directions[1].directionId).toBe(true);
       expect(line.directions[1].stops.map((s) => s.stopId)).toEqual([
-        c.locationId,
-        b.locationId,
-        a.locationId,
+        c.stopId,
+        b.stopId,
+        a.stopId,
       ]);
     });
 

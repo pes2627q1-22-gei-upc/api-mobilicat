@@ -9,7 +9,7 @@ import { SanitizeText } from '../../../common/validation/sanitize-text';
 export class CreateFavouriteStationDto {
   @ApiProperty({
     format: 'uuid',
-    description: 'location_id of a stop or of a bike sharing station',
+    description: 'Id of a stop or of a bike sharing station',
   })
   @IsUUID()
   stationId: string;
