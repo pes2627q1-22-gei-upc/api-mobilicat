@@ -7,6 +7,7 @@ import { MIN_SAMPLE_SIZE } from './delays.constants';
 import type { DelayResponseDto } from './dto/delay-response.dto';
 import { ExpectedDelayResponseDto } from './dto/expected-delay-response.dto';
 import { DelayBasis } from './enums/delay-basis.enum';
+import { median } from './helpers/median.helper';
 import { toTimeSlot } from './helpers/time-slot.helper';
 
 /** A departure in the timetable. */
@@ -14,6 +15,13 @@ export interface ScheduledCall {
   routeId: string;
   stopId: string;
   scheduledAt: Date;
+}
+
+/** Past departures like one of the timetable, enough to tell what is usual. */
+export interface DelaySample {
+  basis: DelayBasis;
+  /** Seconds late, negative when early. Never empty. */
+  delays: number[];
 }
 
 type Slot = Pick<DelayHistory, 'weekday' | 'timeBand' | 'delays'>;
@@ -30,13 +38,14 @@ const keyOf = (call: { routeId: string; stopId: string }): string =>
   `${call.routeId}|${call.stopId}`;
 
 /** The median: one very late bus does not change what is usual. */
-function median(values: number[]): number {
-  const sorted = [...values].sort((a, b) => a - b);
-  const middle = sorted.length / 2;
-  return Math.round(
-    (sorted[Math.ceil(middle) - 1] + sorted[Math.floor(middle)]) / 2,
-  );
-}
+export const toExpectedDelay = ({
+  basis,
+  delays,
+}: DelaySample): ExpectedDelayResponseDto => ({
+  seconds: median(delays),
+  sampleSize: delays.length,
+  basis,
+});
 
 /** Predicts delays from the history that DelayCollectorService saves. */
 @Injectable()
@@ -76,6 +85,12 @@ export class DelayPredictionService {
   async predict(
     calls: ScheduledCall[],
   ): Promise<(ExpectedDelayResponseDto | null)[]> {
+    const samples = await this.findSamples(calls);
+    return samples.map((sample) => sample && toExpectedDelay(sample));
+  }
+
+  /** The past departures behind each prediction, in the same order. */
+  async findSamples(calls: ScheduledCall[]): Promise<(DelaySample | null)[]> {
     if (calls.length === 0) return [];
 
     const pairs = [...new Map(calls.map((c) => [keyOf(c), c])).values()];
@@ -92,25 +107,25 @@ export class DelayPredictionService {
     }
 
     // Departures of a board share line and slot: work each one out once
-    const known = new Map<string, ExpectedDelayResponseDto | null>();
+    const known = new Map<string, DelaySample | null>();
     return calls.map((call) => {
       const { weekday, timeBand } = toTimeSlot(call.scheduledAt);
       const key = `${keyOf(call)}|${weekday}|${timeBand}`;
-      let expected = known.get(key);
-      if (expected === undefined) {
-        expected = this.expect(slots.get(keyOf(call)) ?? [], weekday, timeBand);
-        known.set(key, expected);
+      let sample = known.get(key);
+      if (sample === undefined) {
+        sample = this.sampleOf(slots.get(keyOf(call)) ?? [], weekday, timeBand);
+        known.set(key, sample);
       }
-      return expected;
+      return sample;
     });
   }
 
   /** Uses the most specific group with enough departures. */
-  private expect(
+  private sampleOf(
     slots: Slot[],
     weekday: number,
     timeBand: number,
-  ): ExpectedDelayResponseDto | null {
+  ): DelaySample | null {
     const sameTime = slots.filter((slot) => slot.timeBand === timeBand);
     const groups: [DelayBasis, Slot[]][] = [
       [
@@ -122,9 +137,7 @@ export class DelayPredictionService {
     ];
     for (const [basis, group] of groups) {
       const delays = group.flatMap((slot) => slot.delays);
-      if (delays.length >= MIN_SAMPLE_SIZE) {
-        return { seconds: median(delays), sampleSize: delays.length, basis };
-      }
+      if (delays.length >= MIN_SAMPLE_SIZE) return { basis, delays };
     }
     return null;
   }

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { Incident } from '../../database/entities/community/incident.entity';
 import { DockingStation } from '../../database/entities/gbfs/docking-station.entity';
 import { Agency } from '../../database/entities/gtfs/agency.entity';
 import { Route } from '../../database/entities/gtfs/route.entity';
@@ -13,7 +14,14 @@ import { RoutesService } from './routes.service';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Agency, Route, Stop, Trip, DockingStation]),
+    TypeOrmModule.forFeature([
+      Agency,
+      Route,
+      Stop,
+      Trip,
+      DockingStation,
+      Incident,
+    ]),
     OtpModule,
     DelaysModule,
   ],

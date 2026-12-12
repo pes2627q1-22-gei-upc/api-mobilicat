@@ -82,6 +82,15 @@ describe('GET /routes (e2e)', () => {
       );
     }
 
+    for (const { stretches, reliability } of routes) {
+      if (stretches.some((s) => s.mode === StretchMode.PUBLIC_TRANSPORT)) {
+        expect(reliability?.factors).toHaveLength(4);
+        expect(reliability?.score).toBeLessThanOrEqual(100);
+      } else {
+        expect(reliability).toBeNull();
+      }
+    }
+
     for (const stretch of transit) {
       // The lines and stops are synced, so they resolve to our ids
       expect(stretch.agencyId).toMatch(UUID);
@@ -111,6 +120,7 @@ describe('GET /routes (e2e)', () => {
     expect(routes[0].stretches).toHaveLength(1);
     expect(routes[0].stretches[0].mode).toBe(StretchMode.CAR);
     expect(routes[0].walkDistanceMeters).toBe(0);
+    expect(routes[0].reliability).toBeNull();
   });
 
   it('answers an empty list outside the map', async () => {
