@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { validateEnv } from './config/env.validation';
 import { DatabaseModule } from './database/database.module';
+import { AdminModule } from './modules/admin/admin.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { ChatModule } from './modules/chat/chat.module';
 import { DeparturesModule } from './modules/departures/departures.module';
@@ -16,6 +17,7 @@ import { IncidentsModule } from './modules/incidents/incidents.module';
 import { JourneysModule } from './modules/journeys/journeys.module';
 import { LinesModule } from './modules/lines/lines.module';
 import { LiveModule } from './modules/live/live.module';
+import { ModerationModule } from './modules/moderation/moderation.module';
 import { PathsModule } from './modules/paths/paths.module';
 import { PreferencesModule } from './modules/preferences/preferences.module';
 import { ProvidersModule } from './modules/providers/providers.module';
@@ -53,8 +55,10 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
     FavouriteRoutesModule,
     PreferencesModule,
     FavouriteLinesModule,
+    ModerationModule,
     IncidentsModule,
     ChatModule,
+    AdminModule,
     VehiclesModule,
     LiveModule,
     DeparturesModule,

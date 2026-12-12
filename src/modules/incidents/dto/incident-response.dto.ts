@@ -1,7 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Expose, Type } from 'class-transformer';
 import { GeoPointDto } from '../../../common/dto/geo-point.dto';
-import { TDataSource, TIncident } from '../../../database/enums';
+import {
+  TDataSource,
+  TIncident,
+  TIncidentValidation,
+} from '../../../database/enums';
 import { IncidentStatus } from '../enums/incident-status.enum';
 
 export class IncidentResponseDto {
@@ -28,6 +32,16 @@ export class IncidentResponseDto {
     description: 'Computed from startsAt and endsAt at the time of the request',
   })
   status: IncidentStatus;
+
+  @Expose()
+  @ApiProperty({
+    enum: TIncidentValidation,
+    enumName: 'TIncidentValidation',
+    description:
+      'Whether an administrator confirmed it. DISMISSED ones are only ' +
+      'returned to their author. Official incidents are not reviewed',
+  })
+  validation: TIncidentValidation;
 
   @Expose()
   @ApiProperty({ type: String, format: 'uuid', nullable: true })

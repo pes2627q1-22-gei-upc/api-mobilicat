@@ -6,11 +6,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { type FindOptionsWhere, Repository } from 'typeorm';
+import { type FindOptionsWhere, Not, Repository } from 'typeorm';
 import { Incident } from '../../database/entities/community/incident.entity';
 import { Route } from '../../database/entities/gtfs/route.entity';
 import { Stop } from '../../database/entities/gtfs/stop.entity';
-import { TDataSource } from '../../database/enums';
+import { TDataSource, TIncidentValidation } from '../../database/enums';
 import { CreateIncidentDto } from './dto/create-incident.dto';
 import { IncidentResponseDto } from './dto/incident-response.dto';
 import { ListIncidentsQueryDto } from './dto/list-incidents-query.dto';
@@ -24,9 +24,9 @@ import {
 } from './helpers/incident-validity.helper';
 import { MAX_INCIDENTS_PER_LIST } from './incidents.constants';
 
-/** The fields of an incident that its author can change. */
+/** What changes in an incident when its author edits it. */
 type IncidentChanges = Partial<
-  Pick<Incident, 'type' | 'description' | 'endsAt'>
+  Pick<Incident, 'type' | 'description' | 'endsAt' | 'validation'>
 >;
 
 /**
@@ -43,6 +43,7 @@ function toResponse(
     type: incident.type,
     source: incident.source,
     status: incidentStatus(incident, now),
+    validation: incident.validation,
     agencyId: incident.agencyId,
     routeId: incident.routeId,
     // In the API a stop is identified by the location_id it shares
@@ -73,13 +74,18 @@ export class IncidentsService {
     @InjectRepository(Stop) private readonly stopsRepo: Repository<Stop>,
   ) {}
 
-  /** Incidents in a state (ACTIVE by default), the latest first. */
+  /**
+   * Incidents in a state (ACTIVE by default), the latest first. Without the
+   * ones an administrator dismissed.
+   */
   async findAll(
     query: ListIncidentsQueryDto,
     userId: string | null,
   ): Promise<IncidentResponseDto[]> {
     const now = new Date();
-    const filters: FindOptionsWhere<Incident> = {};
+    const filters: FindOptionsWhere<Incident> = {
+      validation: Not(TIncidentValidation.DISMISSED),
+    };
     if (query.routeId) filters.routeId = query.routeId;
     if (query.stopId) filters.locationId = query.stopId;
     if (query.type) filters.type = query.type;
@@ -108,6 +114,7 @@ export class IncidentsService {
     return incidents.map((incident) => toResponse(incident, userId, now));
   }
 
+  /** An incident. A dismissed one is only found by its author. */
   async findOne(
     incidentId: string,
     userId: string | null,
@@ -116,7 +123,11 @@ export class IncidentsService {
       where: { incidentId },
       relations: { location: true },
     });
-    if (!incident) {
+    if (
+      !incident ||
+      (incident.validation === TIncidentValidation.DISMISSED &&
+        incident.userId !== userId)
+    ) {
       throw notFound(incidentId);
     }
     return toResponse(incident, userId, new Date());
@@ -161,6 +172,14 @@ export class IncidentsService {
     const changes: IncidentChanges = {};
     if (dto.type !== undefined) changes.type = dto.type;
     if (dto.description !== undefined) changes.description = dto.description;
+    if (
+      incident.validation === TIncidentValidation.CONFIRMED &&
+      ((dto.type ?? incident.type) !== incident.type ||
+        (dto.description ?? incident.description) !== incident.description)
+    ) {
+      // What the administrator confirmed is not what it says now
+      changes.validation = TIncidentValidation.UNCONFIRMED;
+    }
     if (dto.endsAt !== undefined) {
       changes.endsAt = new Date(dto.endsAt);
       // The start does not change, so the same limits as when it was created
