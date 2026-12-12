@@ -1,9 +1,15 @@
 import { Logger, ServiceUnavailableException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { plainToInstance } from 'class-transformer';
-import type { OtpPlanRequest } from '../otp/interfaces/otp-plan.interface';
+import type {
+  OtpLeg,
+  OtpPlanRequest,
+} from '../otp/interfaces/otp-plan.interface';
+import { DelayPredictionService } from '../delays/delay-prediction.service';
+import { DelayBasis } from '../delays/enums/delay-basis.enum';
 import { OtpService } from '../otp/otp.service';
 import { RoutesQueryDto } from './dto/routes-query.dto';
+import type { TransitStretchResponseDto } from './dto/stretch-response.dto';
 import { StretchMode } from './enums/stretch-mode.enum';
 import { leg, lookup, METRO_ITINERARY } from './helpers/otp-plan.fixture';
 import { RouteIdsService } from './route-ids.service';
@@ -30,9 +36,15 @@ describe('RoutesService', () => {
   let service: RoutesService;
   const planRoutes = jest.fn();
   const resolve = jest.fn();
+  const predict = jest.fn();
 
   beforeEach(async () => {
     planRoutes.mockReset();
+    predict
+      .mockReset()
+      .mockImplementation((calls: unknown[]) =>
+        Promise.resolve(calls.map(() => null)),
+      );
     resolve.mockReset().mockImplementation(() => Promise.resolve(lookup()));
 
     const moduleRef = await Test.createTestingModule({
@@ -40,6 +52,7 @@ describe('RoutesService', () => {
         RoutesService,
         { provide: OtpService, useValue: { planRoutes } },
         { provide: RouteIdsService, useValue: { resolve } },
+        { provide: DelayPredictionService, useValue: { predict } },
       ],
     }).compile();
     service = moduleRef.get(RoutesService);
@@ -106,6 +119,30 @@ describe('RoutesService', () => {
     expect(routes).toHaveLength(1);
     expect(routes[0].transfers).toBe(0);
     expect(routes[0].stretches).toHaveLength(3);
+  });
+
+  it('adds the usual delay of the lines without realtime', async () => {
+    const usual = { seconds: 90, sampleSize: 30, basis: DelayBasis.TIME };
+    predict.mockResolvedValue([usual]);
+    const [walk, metro] = METRO_ITINERARY.legs as OtpLeg[];
+    const scheduled: OtpLeg = {
+      ...metro,
+      start: { ...metro.start, estimated: null },
+      end: { ...metro.end, estimated: null },
+    };
+    planRoutes.mockResolvedValue([{ legs: [walk, scheduled] }]);
+
+    const { routes } = await service.plan(queryOf());
+
+    const stretch = routes[0].stretches[1] as TransitStretchResponseDto;
+    expect(stretch.expectedDelay).toEqual(usual);
+    expect(predict).toHaveBeenCalledWith([
+      expect.objectContaining({
+        routeId: stretch.routeId,
+        stopId: stretch.from.stopId,
+        scheduledAt: new Date(stretch.scheduledStartTime),
+      }),
+    ]);
   });
 
   it('answers an empty list when there is no route', async () => {

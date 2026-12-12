@@ -1,8 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { DelayHistory } from '../../database/entities/gtfs/delay-history.entity';
+import { StopRoute } from '../../database/entities/gtfs/stop-route.entity';
 import { MIN_SAMPLE_SIZE } from './delays.constants';
+import type { DelayResponseDto } from './dto/delay-response.dto';
 import { ExpectedDelayResponseDto } from './dto/expected-delay-response.dto';
 import { DelayBasis } from './enums/delay-basis.enum';
 import { toTimeSlot } from './helpers/time-slot.helper';
@@ -42,7 +44,30 @@ export class DelayPredictionService {
   constructor(
     @InjectRepository(DelayHistory)
     private readonly historyRepo: Repository<DelayHistory>,
+    @InjectRepository(StopRoute)
+    private readonly stopRoutesRepo: Repository<StopRoute>,
   ) {}
+
+  //used by /delays/:agencyId/:routeId/:stopId
+  async findOne(
+    agencyId: string,
+    routeId: string,
+    stopId: string,
+    at: Date,
+  ): Promise<DelayResponseDto> {
+    const calls = await this.stopRoutesRepo.existsBy({
+      routeId,
+      stopId,
+      route: { agencyId },
+    });
+    if (!calls) {
+      throw new NotFoundException(`Line ${routeId} not found at ${stopId}`);
+    }
+    const [expectedDelay] = await this.predict([
+      { routeId, stopId, scheduledAt: at },
+    ]);
+    return { agencyId, routeId, stopId, at, expectedDelay };
+  }
 
   /**
    * The usual delay of each call, in the same order and with one query. Null

@@ -174,6 +174,8 @@ function toTransitStretch(
     realtime: leg.start.estimated !== null || leg.end.estimated !== null,
     scheduledStartTime: toUtcIso(leg.start.scheduledTime),
     scheduledEndTime: toUtcIso(leg.end.scheduledTime),
+    // Filled in by RoutesService, all the routes at once
+    expectedDelay: null,
     intermediateStops: toIntermediateStops(leg, lookup, agencyId),
     alerts: toAlerts(leg.alerts, lookup, Date.parse(startTime)),
   };

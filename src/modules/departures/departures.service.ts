@@ -9,6 +9,8 @@ import { encodeJourneyId } from '../../common/helpers/journey-id.helper';
 import { toServiceDate } from '../../common/helpers/service-time.helper';
 import { Route } from '../../database/entities/gtfs/route.entity';
 import { Stop } from '../../database/entities/gtfs/stop.entity';
+import { DelayPredictionService } from '../delays/delay-prediction.service';
+import { REALTIME_FEEDS } from '../delays/delays.constants';
 import { fromOtpId, toOtpId } from '../otp/otp-id.helper';
 import { OtpService } from '../otp/otp.service';
 import { ProvidersService } from '../providers/providers.service';
@@ -19,9 +21,6 @@ import { CoverageStatus } from './enums/coverage-status.enum';
 import { DepartureStatus } from './enums/departure-status.enum';
 import { RealtimeStatus } from './enums/realtime-status.enum';
 import { TimeSource } from './enums/time-source.enum';
-
-// Feeds with a stop-time-updater in otp/config/router-config.json
-const REALTIME_FEEDS = new Set(['renfe', 'fgc', 'amb', 'tmb']);
 
 const MAX_AHEAD_MS = 24 * 60 * 60 * 1000;
 
@@ -119,6 +118,7 @@ export class DeparturesService {
     @InjectRepository(Route) private readonly routesRepo: Repository<Route>,
     private readonly providersService: ProvidersService,
     private readonly otpService: OtpService,
+    private readonly predictions: DelayPredictionService,
   ) {}
 
   //used by /departures/:agencyId/:stopId
@@ -176,7 +176,7 @@ export class DeparturesService {
       from,
       until,
       scheduleUpdatedAt: null,
-      realtimeStatus: REALTIME_FEEDS.has(agency.otpFeedId)
+      realtimeStatus: REALTIME_FEEDS.includes(agency.otpFeedId)
         ? RealtimeStatus.LIVE
         : RealtimeStatus.UNAVAILABLE,
       realtimeUpdatedAt: null,
@@ -285,8 +285,26 @@ export class DeparturesService {
         // OTP does not link a departure to its vehicle
         vehicleIds: [],
         predictionUpdatedAt: null,
+        expectedDelay: null,
       });
     }
+
+    // Where there is no realtime, the usual delay
+    const scheduled = departures.filter(
+      ({ timeSource, status }) =>
+        timeSource === TimeSource.SCHEDULED &&
+        status === DepartureStatus.SCHEDULED,
+    );
+    const delays = await this.predictions.predict(
+      scheduled.map(({ routeId, effectiveTime }) => ({
+        routeId,
+        stopId,
+        scheduledAt: effectiveTime!,
+      })),
+    );
+    scheduled.forEach((departure, index) => {
+      departure.expectedDelay = delays[index];
+    });
 
     board.truncated = calls.length > query.limit;
     board.departures = departures;

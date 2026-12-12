@@ -1,3 +1,4 @@
+import { NotFoundException } from '@nestjs/common';
 import { DelayPredictionService } from './delay-prediction.service';
 import { DelayBasis } from './enums/delay-basis.enum';
 
@@ -13,7 +14,11 @@ const times = (count: number, delay: number) =>
 
 describe('DelayPredictionService', () => {
   const query = jest.fn();
-  const service = new DelayPredictionService({ query } as never);
+  const existsBy = jest.fn();
+  const service = new DelayPredictionService(
+    { query } as never,
+    { existsBy } as never,
+  );
   // Monday, 08:30 in Barcelona
   const monday = { ...L3, scheduledAt: new Date('2026-12-14T07:30:00Z') };
 
@@ -76,6 +81,23 @@ describe('DelayPredictionService', () => {
       ['l3', 'l3'],
       ['s2', 's1'],
     ]);
+  });
+
+  it('answers for one line and stop', async () => {
+    query.mockResolvedValue([row(1, 4, times(10, 120))]);
+    existsBy.mockResolvedValueOnce(true);
+    const at = monday.scheduledAt;
+    await expect(service.findOne('tmb', 'l3', 's1', at)).resolves.toEqual({
+      agencyId: 'tmb',
+      ...L3,
+      at,
+      expectedDelay: expect.objectContaining({ seconds: 120 }) as unknown,
+    });
+
+    existsBy.mockResolvedValueOnce(false);
+    await expect(service.findOne('tmb', 'l3', 's9', at)).rejects.toThrow(
+      NotFoundException,
+    );
   });
 
   it('does not query without calls', async () => {

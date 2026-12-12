@@ -5,6 +5,7 @@ import { Agency } from '../../database/entities/gtfs/agency.entity';
 import { Route } from '../../database/entities/gtfs/route.entity';
 import { Stop } from '../../database/entities/gtfs/stop.entity';
 import { Trip } from '../../database/entities/gtfs/trip.entity';
+import { DelaysModule } from '../delays/delays.module';
 import { OtpModule } from '../otp/otp.module';
 import { RouteIdsService } from './route-ids.service';
 import { RoutesController } from './routes.controller';
@@ -14,6 +15,7 @@ import { RoutesService } from './routes.service';
   imports: [
     TypeOrmModule.forFeature([Agency, Route, Stop, Trip, DockingStation]),
     OtpModule,
+    DelaysModule,
   ],
   controllers: [RoutesController],
   providers: [RoutesService, RouteIdsService],
