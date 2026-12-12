@@ -4,7 +4,9 @@ import { Repository } from 'typeorm';
 import { UserIdentity } from '../../database/entities/auth/user-identity.entity';
 import { ArrivalObservation } from '../../database/entities/community/arrival-observation.entity';
 import { ChatMessage } from '../../database/entities/community/chat-message.entity';
+import { ContentReport } from '../../database/entities/community/content-report.entity';
 import { Incident } from '../../database/entities/community/incident.entity';
+import { UserBlock } from '../../database/entities/community/user-block.entity';
 import { DeviceToken } from '../../database/entities/user/device-token.entity';
 import { UserAvatar } from '../../database/entities/user/user-avatar.entity';
 import { UserSettings } from '../../database/entities/user/user-settings.entity';
@@ -14,10 +16,13 @@ import { toUserResponse } from '../auth/auth.service';
 import { FavouriteLinesService } from '../favourite-lines/favourite-lines.service';
 import { FavouriteRoutesService } from '../favourite-routes/favourite-routes.service';
 import { FavouriteStationsService } from '../favourite-stations/favourite-stations.service';
+import { toAppealResponse } from '../moderation/blocks.service';
 import {
   ArrivalObservationExportDto,
   AvatarExportDto,
+  BlockExportDto,
   ChatMessageExportDto,
+  ContentReportExportDto,
   DeviceExportDto,
   IncidentExportDto,
   LinkedAccountExportDto,
@@ -106,6 +111,29 @@ function toArrivalObservation(
   };
 }
 
+// Without who wrote the content: that is someone else's data
+function toContentReport(report: ContentReport): ContentReportExportDto {
+  return {
+    reportId: report.reportId,
+    targetType: report.targetType,
+    targetId: report.targetId,
+    reason: report.reason,
+    comment: report.comment,
+    status: report.status,
+    createdAt: report.createdAt,
+  };
+}
+
+function toBlock(block: UserBlock): BlockExportDto {
+  return {
+    reason: block.reason,
+    blockedAt: block.blockedAt,
+    blockedUntil: block.blockedUntil,
+    liftedAt: block.liftedAt,
+    appeals: block.appeals.map(toAppealResponse),
+  };
+}
+
 /** Gathers every personal datum of a user, for GET /me/export-data. */
 @Injectable()
 export class UserDataExportService {
@@ -126,6 +154,10 @@ export class UserDataExportService {
     private readonly messagesRepo: Repository<ChatMessage>,
     @InjectRepository(ArrivalObservation)
     private readonly observationsRepo: Repository<ArrivalObservation>,
+    @InjectRepository(ContentReport)
+    private readonly reportsRepo: Repository<ContentReport>,
+    @InjectRepository(UserBlock)
+    private readonly blocksRepo: Repository<UserBlock>,
     private readonly favouriteStations: FavouriteStationsService,
     private readonly favouriteLines: FavouriteLinesService,
     private readonly favouriteRoutes: FavouriteRoutesService,
@@ -146,6 +178,8 @@ export class UserDataExportService {
       incidents,
       messages,
       observations,
+      reports,
+      blocks,
     ] = await Promise.all([
       this.settingsRepo.findOneBy({ userId }),
       this.avatarsRepo.findOneBy({ userId }),
@@ -173,6 +207,15 @@ export class UserDataExportService {
         where: { userId },
         order: { observedAt: 'ASC' },
       }),
+      this.reportsRepo.find({
+        where: { reporterId: userId },
+        order: { createdAt: 'ASC' },
+      }),
+      this.blocksRepo.find({
+        where: { userId },
+        relations: { appeals: true },
+        order: { blockedAt: 'ASC' },
+      }),
     ]);
     return {
       exportedAt: new Date(),
@@ -188,6 +231,8 @@ export class UserDataExportService {
       incidents: incidents.map(toIncident),
       chatMessages: messages.map(toChatMessage),
       arrivalObservations: observations.map(toArrivalObservation),
+      contentReports: reports.map(toContentReport),
+      blocks: blocks.map(toBlock),
     };
   }
 }

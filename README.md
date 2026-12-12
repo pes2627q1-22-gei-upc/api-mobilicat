@@ -237,6 +237,7 @@ El servidor emet `message:new` amb el missatge a la resta de la sala (qui l'envi
 | 400        | `invalid_payload`   | El payload no és vàlid (`message` és la llista d'errors, com per HTTP)                |
 | 401        | (de l'autenticació) | `message:send` sense token o amb un token caducat                                     |
 | 403        | `not_in_room`       | `message:send` a un xat on el socket no ha fet `room:join`                            |
+| 403        | `account_blocked`   | El compte està bloquejat. L'error porta la `restriction` (motiu i dates)              |
 | 404        | `chat_not_found`    | La línia no existeix                                                                  |
 | 409        | `duplicate_message` | El mateix text que l'últim missatge de l'usuari en aquest xat, fa menys de 60 s       |
 | 429        | `rate_limited`      | Més de 5 missatges en 10 s o de 20 en un minut. `retryAfterMs` diu quan es pot tornar |
@@ -252,6 +253,16 @@ final socket = io('$apiUrl/chat', OptionBuilder()
 - El token es comprova en connectar i a cada `message:send`. Quan caduca (`JWT_ACCESS_EXPIRES_IN`), `message:send` respon 401: l'app ha de fer `POST /auth/refresh`, posar el token nou a `socket.auth`, reconnectar, tornar a fer `room:join` i reenviar el missatge.
 - Els límits es compten en memòria, que n'hi ha prou mentre l'API sigui una sola instància. Amb més d'una, els comptadors haurien d'anar a Redis i socket.io hauria de fer servir `@socket.io/redis-adapter`.
 - El socket accepta els mateixos orígens que la resta de l'API (`CORS_ORIGINS`).
+
+### Denúncies i comptes bloquejats
+
+El mòdul `src/modules/moderation/` (US #276):
+
+- `POST /reports` (`{ targetType, targetId, reason, comment? }`) denuncia un missatge del xat (`CHAT_MESSAGE`) o una incidència (`INCIDENT`). Respon 404 si el contingut no existeix, 403 si és propi i 409 si ja l'havia denunciat. La denúncia guarda una còpia del text, per si l'autor l'esborra abans que algú la revisi.
+- `GET /me/moderation` diu si el compte està bloquejat (`restriction`: motiu, des de quan i fins quan) i la darrera sol·licitud per treure el bloqueig (`blockAppeal`).
+- `POST /me/block-appeal` (`{ message }`) demana que el treguin. Només n'hi pot haver una de pendent.
+
+Un compte bloquejat no pot publicar res: ni missatges al xat, ni incidències, ni denúncies. La resta de l'API li funciona igual, i pot esborrar el que havia escrit. Aquestes rutes porten `@AuthParticipant()` en lloc de `@Auth()` i responen 403 amb `errorCode: "account_blocked"` i la `restriction`; `message:send` respon el mateix a l'ack. El bloqueig es comprova a cada petició i a cada missatge, també als sockets que ja eren oberts.
 
 ## Scripts disponibles
 
@@ -343,6 +354,7 @@ src/
 └── modules/
     ├── chat/                # xat de les línies (GET i DELETE /chat/messages, socket.io a /chat)
     ├── health/              # GET /health (PostgreSQL + PostGIS)
+    ├── moderation/          # denúncies i comptes bloquejats
     ├── otp/                 # client HTTP d'OpenTripPlanner (GraphQL)
     ├── providers/           # GET /providers (agències)
     ├── stops/               # GET /stops (parades, amb filtre per proximitat)

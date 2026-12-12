@@ -18,6 +18,8 @@ import { Test } from '@nestjs/testing';
 import { io, type Socket } from 'socket.io-client';
 import type { User } from '../../database/entities/user/user.entity';
 import { ChatRateLimiter, rateLimitedException } from './chat-rate-limiter';
+import { AccountBlockedException } from '../moderation/account-blocked.exception';
+import { BlocksService } from '../moderation/blocks.service';
 import { ChatGateway } from './chat.gateway';
 import { ChatService } from './chat.service';
 import { ChatErrorCode } from './enums/chat-error-code.enum';
@@ -62,6 +64,7 @@ describe('ChatGateway', () => {
   const service = { assertLine: jest.fn(), create: jest.fn() };
   // Its limits have their own tests: here it lets everything through
   const rateLimiter = { consume: jest.fn(), remember: jest.fn() };
+  const blocks = { assertNotBlocked: jest.fn() };
   const sockets: Socket[] = [];
 
   /** The gateway on a listening app whose access tokens last `ttl`. */
@@ -81,6 +84,7 @@ describe('ChatGateway', () => {
         TestJwtAuth,
         { provide: ChatService, useValue: service },
         { provide: ChatRateLimiter, useValue: rateLimiter },
+        { provide: BlocksService, useValue: blocks },
       ],
     }).compile();
 
@@ -436,5 +440,36 @@ describe('ChatGateway', () => {
       await settle();
       expect(toElsewhere).toEqual([]);
     });
+  });
+
+  it('refuses the messages of a blocked account, and says why', async () => {
+    const socket = await signedIn();
+    await emit(socket, 'room:join', { routeId: V15 });
+    // Blocked with the socket already open
+    blocks.assertNotBlocked.mockRejectedValue(
+      new AccountBlockedException({
+        reason: 'Spam',
+        blockedAt: new Date('2026-12-12T08:00:00Z'),
+        blockedUntil: null,
+      }),
+    );
+
+    await expect(
+      emit(socket, 'message:send', { routeId: V15, content: 'Hola' }),
+    ).resolves.toEqual({
+      ok: false,
+      error: {
+        statusCode: 403,
+        errorCode: 'account_blocked',
+        message: 'Your account is blocked from taking part in the community',
+        restriction: {
+          reason: 'Spam',
+          blockedAt: '2026-12-12T08:00:00.000Z',
+          blockedUntil: null,
+        },
+      },
+    });
+    expect(blocks.assertNotBlocked).toHaveBeenCalledWith(marta.userId);
+    expect(service.create).not.toHaveBeenCalled();
   });
 });
