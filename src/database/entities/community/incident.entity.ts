@@ -18,6 +18,7 @@ import { User } from '../user/user.entity';
 @Index('idx_incidents_route_id', ['routeId'])
 @Index('idx_incidents_location_id', ['locationId'])
 @Index('idx_incidents_starts_at', ['startsAt'])
+@Index('idx_incidents_user_id', ['userId'])
 @Check(
   'chk_incidents_time_order',
   '"ends_at" IS NULL OR "ends_at" >= "starts_at"',

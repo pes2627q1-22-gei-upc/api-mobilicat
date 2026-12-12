@@ -4,6 +4,7 @@ import {
   TIdentityProvider,
   TIncident,
   TIncidentValidation,
+  TIncidentVote,
   TPlatform,
   TReportReason,
   TReportStatus,
@@ -113,6 +114,17 @@ export class IncidentExportDto {
 
   @ApiProperty({ format: 'date-time', nullable: true, type: Date })
   endsAt: Date | null;
+
+  @ApiProperty({ format: 'date-time' })
+  createdAt: Date;
+}
+
+export class IncidentVoteExportDto {
+  @ApiProperty({ format: 'uuid' })
+  incidentId: string;
+
+  @ApiProperty({ enum: TIncidentVote, enumName: 'TIncidentVote' })
+  vote: TIncidentVote;
 
   @ApiProperty({ format: 'date-time' })
   createdAt: Date;
@@ -258,6 +270,13 @@ export class UserDataExportDto {
     description: 'Incidents the user reported',
   })
   incidents: IncidentExportDto[];
+
+  @ApiProperty({
+    type: IncidentVoteExportDto,
+    isArray: true,
+    description: 'Votes the user gave to incidents of others',
+  })
+  incidentVotes: IncidentVoteExportDto[];
 
   @ApiProperty({
     type: ChatMessageExportDto,

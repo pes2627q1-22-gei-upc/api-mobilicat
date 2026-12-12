@@ -17,6 +17,7 @@ import { useImageBodyParser } from '../../common/setup-app';
 import type { User } from '../../database/entities/user/user.entity';
 import { JPEG } from './helpers/image.fixture';
 import { MeController } from './me.controller';
+import { ReputationService } from './reputation.service';
 import { UserAvatarService } from './user-avatar.service';
 import { UserDataExportService } from './user-data-export.service';
 import { AVATAR_MAX_BYTES } from './users.constants';
@@ -48,12 +49,20 @@ class TestJwtAuth extends JwtBearerProvider<User> {
   }
 }
 
+const reputation = {
+  points: 10,
+  incidentsPublished: 4,
+  usefulVotesReceived: 6,
+  notUsefulVotesReceived: 2,
+};
+
 describe('MeController', () => {
   let app: INestApplication<App>;
   let token: string;
   const usersService = { update: jest.fn(), remove: jest.fn() };
   const exportService = { export: jest.fn() };
   const avatarService = { set: jest.fn(), remove: jest.fn() };
+  const reputationService = { find: jest.fn() };
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -70,6 +79,7 @@ describe('MeController', () => {
         { provide: UsersService, useValue: usersService },
         { provide: UserDataExportService, useValue: exportService },
         { provide: UserAvatarService, useValue: avatarService },
+        { provide: ReputationService, useValue: reputationService },
       ],
     }).compile();
 
@@ -85,6 +95,7 @@ describe('MeController', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
+    reputationService.find.mockResolvedValue(reputation);
   });
 
   afterAll(async () => {
@@ -110,7 +121,7 @@ describe('MeController', () => {
     expect(avatarService.remove).not.toHaveBeenCalled();
   });
 
-  it('returns the account of the caller', async () => {
+  it('returns the account of the caller, with its reputation', async () => {
     await http().get('/me').set(auth()).expect(200, {
       userId: marta.userId,
       nickname: 'marta.vila',
@@ -121,7 +132,9 @@ describe('MeController', () => {
       isPremium: false,
       walkingSpeed: 1.4,
       bikingSpeed: 4.5,
+      reputation,
     });
+    expect(reputationService.find).toHaveBeenCalledWith(marta.userId);
   });
 
   it('updates the account of the caller', async () => {
@@ -132,7 +145,10 @@ describe('MeController', () => {
     };
     usersService.update.mockResolvedValue({ userId: marta.userId });
 
-    await http().patch('/me').set(auth()).send(body).expect(200);
+    await http().patch('/me').set(auth()).send(body).expect(200, {
+      userId: marta.userId,
+      reputation,
+    });
     expect(usersService.update).toHaveBeenCalledWith(marta.userId, body);
   });
 

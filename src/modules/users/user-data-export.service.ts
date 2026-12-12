@@ -5,6 +5,7 @@ import { UserIdentity } from '../../database/entities/auth/user-identity.entity'
 import { ArrivalObservation } from '../../database/entities/community/arrival-observation.entity';
 import { ChatMessage } from '../../database/entities/community/chat-message.entity';
 import { ContentReport } from '../../database/entities/community/content-report.entity';
+import { IncidentVote } from '../../database/entities/community/incident-vote.entity';
 import { Incident } from '../../database/entities/community/incident.entity';
 import { UserBlock } from '../../database/entities/community/user-block.entity';
 import { DeviceToken } from '../../database/entities/user/device-token.entity';
@@ -25,6 +26,7 @@ import {
   ContentReportExportDto,
   DeviceExportDto,
   IncidentExportDto,
+  IncidentVoteExportDto,
   LinkedAccountExportDto,
   SettingsExportDto,
   SubscriptionExportDto,
@@ -85,6 +87,14 @@ function toIncident(incident: Incident): IncidentExportDto {
     startsAt: incident.startsAt,
     endsAt: incident.endsAt,
     createdAt: incident.createdAt,
+  };
+}
+
+function toIncidentVote(vote: IncidentVote): IncidentVoteExportDto {
+  return {
+    incidentId: vote.incidentId,
+    vote: vote.vote,
+    createdAt: vote.createdAt,
   };
 }
 
@@ -151,6 +161,8 @@ export class UserDataExportService {
     private readonly subscriptionsRepo: Repository<UserSubscription>,
     @InjectRepository(Incident)
     private readonly incidentsRepo: Repository<Incident>,
+    @InjectRepository(IncidentVote)
+    private readonly votesRepo: Repository<IncidentVote>,
     @InjectRepository(ChatMessage)
     private readonly messagesRepo: Repository<ChatMessage>,
     @InjectRepository(ArrivalObservation)
@@ -177,6 +189,7 @@ export class UserDataExportService {
       favouriteLines,
       favouriteRoutes,
       incidents,
+      votes,
       messages,
       observations,
       reports,
@@ -200,6 +213,7 @@ export class UserDataExportService {
         where: { userId },
         order: { createdAt: 'ASC' },
       }),
+      this.votesRepo.find({ where: { userId }, order: { createdAt: 'ASC' } }),
       this.messagesRepo.find({
         where: { userId },
         order: { createdAt: 'ASC' },
@@ -230,6 +244,7 @@ export class UserDataExportService {
       favouriteLines,
       favouriteRoutes,
       incidents: incidents.map(toIncident),
+      incidentVotes: votes.map(toIncidentVote),
       chatMessages: messages.map(toChatMessage),
       arrivalObservations: observations.map(toArrivalObservation),
       contentReports: reports.map(toContentReport),

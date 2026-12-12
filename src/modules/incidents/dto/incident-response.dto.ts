@@ -7,6 +7,7 @@ import {
   TIncidentValidation,
 } from '../../../database/enums';
 import { IncidentStatus } from '../enums/incident-status.enum';
+import { IncidentVotesResponseDto } from './incident-votes-response.dto';
 
 export class IncidentResponseDto {
   @Expose()
@@ -91,4 +92,9 @@ export class IncidentResponseDto {
       'The caller reported it, so it can edit or close it. False without token',
   })
   isMine: boolean;
+
+  @Expose()
+  @Type(() => IncidentVotesResponseDto)
+  @ApiProperty({ type: IncidentVotesResponseDto })
+  votes: IncidentVotesResponseDto;
 }
