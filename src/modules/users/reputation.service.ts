@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { IncidentVote } from '../../database/entities/community/incident-vote.entity';
 import { Incident } from '../../database/entities/community/incident.entity';
-import { TIncidentVote } from '../../database/enums';
+import { TIncidentValidation, TIncidentVote } from '../../database/enums';
 import { ReputationResponseDto } from './dto/reputation-response.dto';
 import {
   POINTS_PER_NOT_USEFUL_VOTE,
@@ -12,7 +12,8 @@ import {
 
 /**
  * Reputation of a user. It is not stored: it follows from the votes on the
- * incidents they reported, so it can never disagree with them.
+ * incidents they reported, so it can never disagree with them. The votes of
+ * the incidents an administrator dismissed do not count.
  */
 @Injectable()
 export class ReputationService {
@@ -38,11 +39,18 @@ export class ReputationService {
         'CAST(COUNT(*) FILTER (WHERE v.vote = :notUseful) AS integer)',
         'notUsefulVotesReceived',
       )
-      .leftJoin(IncidentVote, 'v', 'v.incidentId = i.incidentId')
+      // In the join, not in the WHERE: a dismissed incident loses its votes,
+      // but it still counts as published
+      .leftJoin(
+        IncidentVote,
+        'v',
+        'v.incidentId = i.incidentId AND i.validation != :dismissed',
+      )
       .where('i.userId = :userId', { userId })
       .setParameters({
         useful: TIncidentVote.USEFUL,
         notUseful: TIncidentVote.NOT_USEFUL,
+        dismissed: TIncidentValidation.DISMISSED,
       })
       .getRawOne<Omit<ReputationResponseDto, 'points'>>())!;
 
