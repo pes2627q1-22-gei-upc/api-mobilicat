@@ -21,10 +21,13 @@ import { CoverageStatus } from './enums/coverage-status.enum';
 import { DepartureStatus } from './enums/departure-status.enum';
 import { RealtimeStatus } from './enums/realtime-status.enum';
 import { TimeSource } from './enums/time-source.enum';
+import { departureOf, NOON, otpTime } from './helpers/otp-time.helper';
+import type {
+  OtpPatternStoptimes,
+  OtpStoptime,
+} from './interfaces/otp-stoptime.interface';
 
 const MAX_AHEAD_MS = 24 * 60 * 60 * 1000;
-
-const NOON = 12 * 60 * 60;
 
 // By pattern, so that the lines of other agencies at a shared stop and the
 // lines left out by the filters do not use up numberOfDepartures
@@ -60,30 +63,6 @@ const DEPARTURES_QUERY = `
   }
 `;
 
-interface OtpStoptime {
-  serviceDay: number;
-  scheduledArrival: number;
-  scheduledDeparture: number;
-  realtimeArrival: number;
-  realtimeDeparture: number;
-  realtime: boolean;
-  realtimeState: 'SCHEDULED' | 'UPDATED' | 'CANCELED' | 'ADDED' | 'MODIFIED';
-  stopPosition: number;
-  headsign: string | null;
-  trip: {
-    gtfsId: string;
-    /** "0", "1", or null when the feed gives no direction_id. */
-    directionId: string | null;
-    tripHeadsign: string | null;
-  };
-}
-
-/** The next departures of one pattern (a variant of a line) at the stop. */
-interface OtpPatternStoptimes {
-  pattern: { route: { gtfsId: string } };
-  stoptimes: OtpStoptime[];
-}
-
 interface DeparturesQueryResult {
   stop: { stoptimesForPatterns: OtpPatternStoptimes[] } | null;
 }
@@ -94,21 +73,6 @@ interface Call {
   tripSourceId: string;
   directionId: boolean | null;
   stoptime: OtpStoptime;
-}
-
-/** An OTP time (service day + seconds) as a Date. */
-function otpTime(serviceDay: number, seconds: number): Date {
-  return new Date((serviceDay + seconds) * 1000);
-}
-
-/** Best known departure in seconds since the epoch, as OTP sorts them. */
-function departureOf(stoptime: OtpStoptime): number {
-  return (
-    stoptime.serviceDay +
-    (stoptime.realtime
-      ? stoptime.realtimeDeparture
-      : stoptime.scheduledDeparture)
-  );
 }
 
 @Injectable()

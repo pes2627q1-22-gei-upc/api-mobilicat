@@ -5,6 +5,7 @@ import { Stop } from '../../database/entities/gtfs/stop.entity';
 import { DelaysModule } from '../delays/delays.module';
 import { OtpModule } from '../otp/otp.module';
 import { ProvidersModule } from '../providers/providers.module';
+import { DeparturesSummaryService } from './departures-summary.service';
 import { DeparturesController } from './departures.controller';
 import { DeparturesService } from './departures.service';
 
@@ -16,6 +17,6 @@ import { DeparturesService } from './departures.service';
     DelaysModule,
   ],
   controllers: [DeparturesController],
-  providers: [DeparturesService],
+  providers: [DeparturesService, DeparturesSummaryService],
 })
 export class DeparturesModule {}
