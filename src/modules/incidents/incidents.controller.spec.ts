@@ -16,6 +16,7 @@ import { App } from 'supertest/types';
 import type { User } from '../../database/entities/user/user.entity';
 import { AccountBlockedException } from '../moderation/account-blocked.exception';
 import { BlocksService } from '../moderation/blocks.service';
+import { IncidentVotesService } from './incident-votes.service';
 import { IncidentsController } from './incidents.controller';
 import { IncidentsService } from './incidents.service';
 
@@ -50,6 +51,7 @@ describe('IncidentsController', () => {
     update: jest.fn(),
     close: jest.fn(),
   };
+  const votesService = { vote: jest.fn(), remove: jest.fn() };
 
   const blocks = { assertNotBlocked: jest.fn() };
 
@@ -66,6 +68,7 @@ describe('IncidentsController', () => {
       providers: [
         TestJwtAuth,
         { provide: IncidentsService, useValue: service },
+        { provide: IncidentVotesService, useValue: votesService },
         { provide: BlocksService, useValue: blocks },
       ],
     }).compile();
@@ -191,6 +194,51 @@ describe('IncidentsController', () => {
     expect(service.close).toHaveBeenCalledWith(marta.userId, INCIDENT);
   });
 
+  describe('votes', () => {
+    const path = `/incidents/${INCIDENT}/vote`;
+
+    it.each(['put', 'delete'] as const)(
+      'answers 401 to %s without a token',
+      async (method) => {
+        await http()[method](path).expect(401);
+        expect(votesService.vote).not.toHaveBeenCalled();
+        expect(votesService.remove).not.toHaveBeenCalled();
+      },
+    );
+
+    it('votes as the caller', async () => {
+      const votes = { useful: 1, notUseful: 0, myVote: 'USEFUL' };
+      votesService.vote.mockResolvedValue(votes);
+
+      await http()
+        .put(path)
+        .set(auth())
+        .send({ vote: 'USEFUL' })
+        .expect(200, votes);
+      expect(votesService.vote).toHaveBeenCalledWith(
+        marta.userId,
+        INCIDENT,
+        'USEFUL',
+      );
+    });
+
+    it.each([{}, { vote: null }, { vote: 'MAYBE' }])(
+      'answers 400 to %j',
+      async (body) => {
+        await http().put(path).set(auth()).send(body).expect(400);
+        expect(votesService.vote).not.toHaveBeenCalled();
+      },
+    );
+
+    it('removes the vote of the caller', async () => {
+      const votes = { useful: 0, notUseful: 0, myVote: null };
+      votesService.remove.mockResolvedValue(votes);
+
+      await http().delete(path).set(auth()).expect(200, votes);
+      expect(votesService.remove).toHaveBeenCalledWith(marta.userId, INCIDENT);
+    });
+  });
+
   describe('with a blocked account', () => {
     const restriction = {
       reason: 'Spam',
@@ -228,6 +276,19 @@ describe('IncidentsController', () => {
         expect(service[handler]).not.toHaveBeenCalled();
       },
     );
+
+    it('cannot vote, but can remove its vote', async () => {
+      const path = `/incidents/${INCIDENT}/vote`;
+
+      const { body } = await http()
+        .put(path)
+        .set(auth())
+        .send({ vote: 'USEFUL' })
+        .expect(403);
+      expect(body).toMatchObject({ errorCode: 'account_blocked' });
+      expect(votesService.vote).not.toHaveBeenCalled();
+      await http().delete(path).set(auth()).expect(200);
+    });
 
     it('can still read, and close what it reported', async () => {
       service.findMine.mockResolvedValue([]);
