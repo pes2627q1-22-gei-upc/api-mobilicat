@@ -305,7 +305,7 @@ El mòdul `src/modules/notifications/` les envia amb Firebase Cloud Messaging (F
 
 Els tokens de les apps desinstal·lades s'esborren sols quan Firebase ho diu. Per enviar-ne des d'un altre mòdul, importa `NotificationsModule` i crida `PushService.send()`, que tradueix el text a l'idioma de cada usuari.
 
-Quan es denuncia un contingut, s'avisa l'autor i tots els administradors, en segon pla: si falla, la denúncia es desa igual. Només avisa la primera denúncia pendent de cada contingut, i l'avís no diu ni qui l'ha denunciat ni què hi deia. El camp `data` porta `targetType`, `targetId` i `type`: `CONTENT_REPORTED` per a l'autor i `REPORT_TO_REVIEW` per als administradors.
+Quan es denuncia un contingut, s'avisa l'autor i tots els administradors, en segon pla: si falla, la denúncia es desa igual. Només avisa la primera denúncia pendent de cada contingut, i l'avís no diu ni qui l'ha denunciat ni què hi deia. El camp `data` porta `type` (`CONTENT_REPORTED` per a l'autor i `REPORT_TO_REVIEW` per als administradors), `targetType`, `targetId` i `routeId`, la línia del xat o de la incidència. Si el contingut no té línia, `routeId` no hi és.
 
 Per activar-les, a la [consola de Firebase](https://console.firebase.google.com/), al mateix projecte que l'app: **Configuració del projecte → Comptes de servei → Genera una clau privada nova**. Passa el fitxer a base64 i posa'l a `FIREBASE_SERVICE_ACCOUNT_BASE64`:
 

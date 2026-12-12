@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import type { Repository } from 'typeorm';
+import { LessThan, type Repository } from 'typeorm';
 import type { ContentReport } from '../../database/entities/community/content-report.entity';
 import type { User } from '../../database/entities/user/user.entity';
 import { TReportReason, TReportTarget } from '../../database/enums';
@@ -11,6 +11,8 @@ const MARTA = '6f1c2e3d-0000-4000-8000-000000000001';
 const JORDI = '6f1c2e3d-0000-4000-8000-000000000002';
 const ADMIN = '6f1c2e3d-0000-4000-8000-000000000009';
 const TARGET = 'd4e5f6a7-0000-4000-8000-000000000004';
+const ROUTE = 'a1b2c3d4-0000-4000-8000-000000000005';
+const CREATED_AT = new Date('2026-12-01T10:00:00Z');
 
 const report = {
   reportId: 'r1',
@@ -18,8 +20,10 @@ const report = {
   authorId: JORDI,
   targetType: TReportTarget.CHAT_MESSAGE,
   targetId: TARGET,
+  routeId: ROUTE,
   reason: TReportReason.SPAM,
   content: 'Compra seguidors',
+  createdAt: CREATED_AT,
 } as ContentReport;
 
 type Send = [string[], (language: Language) => PushMessage, object];
@@ -52,13 +56,28 @@ describe('ReportNotifier', () => {
       type: 'CONTENT_REPORTED',
       targetType: TReportTarget.CHAT_MESSAGE,
       targetId: TARGET,
+      routeId: ROUTE,
     });
     expect(toAdmins[0]).toEqual([ADMIN]);
     expect(toAdmins[1](Language.CA)).toEqual({
       title: 'Missatge denunciat',
       body: 'Motiu: spam',
     });
-    expect(toAdmins[2]).toMatchObject({ type: 'REPORT_TO_REVIEW' });
+    expect(toAdmins[2]).toEqual({
+      type: 'REPORT_TO_REVIEW',
+      targetType: TReportTarget.CHAT_MESSAGE,
+      targetId: TARGET,
+      routeId: ROUTE,
+    });
+  });
+
+  it('leaves the line out when the report has none', async () => {
+    await notifier.notify(Object.assign({}, report, { routeId: null }));
+
+    expect(push.send).toHaveBeenCalledTimes(2);
+    for (const [, , data] of push.send.mock.calls) {
+      expect(data).not.toHaveProperty('routeId');
+    }
   });
 
   it('says neither who reported it nor what it said', async () => {
@@ -86,6 +105,14 @@ describe('ReportNotifier', () => {
     await notifier.notify(report);
 
     expect(push.send).not.toHaveBeenCalled();
+  });
+
+  it('counts only older reports, so that two at once are not both silent', async () => {
+    await notifier.notify(report);
+
+    expect(reportsRepo.existsBy).toHaveBeenCalledWith(
+      expect.objectContaining({ createdAt: LessThan(CREATED_AT) }),
+    );
   });
 
   it('tells the administrators even if telling the author fails', async () => {
