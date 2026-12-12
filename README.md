@@ -151,6 +151,19 @@ El mòdul `src/modules/delays/` (US #33) desa els retards reals a `delay_history
 - L'històric comença quan es desplega: no hi ha dades anteriors. Els valors són a `delays.constants.ts`.
 - Com els límits del xat, compta que l'API és una sola instància. Amb més d'una, només una hauria de tenir `DELAY_HISTORY_ENABLED=true`.
 
+### Índex de fiabilitat
+
+Cada ruta de `GET /routes` amb transport públic porta un índex de fiabilitat (US #34). Comença a 100 i perd punts per cada factor:
+
+| Factor            | Què es mira                                                                                                                                                                                         | Màxim |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| `PUNCTUALITY`     | % de sortides a l'hora (de 2 min abans a 5 min tard) de la línia amb pitjor històric                                                                                                                | 40    |
+| `TRANSFERS`       | 5 punts per transbord                                                                                                                                                                               | 15    |
+| `TRANSFER_MARGIN` | Temps de sobres a cada transbord, descomptant el retard habitual: 10 punts si és de menys de 5 min i 20 si és de menys de 2. La meitat si es puja al metro                                          | 30    |
+| `INCIDENTS`       | Alertes de l'operador (20 les greus, 10 la resta i 5 si no diuen quin efecte tenen; les d'altres parades de la línia no compten) i incidències de l'app (15 les oficials o confirmades, 5 la resta) | 40    |
+
+El nivell és `HIGH` a partir de 80, `MEDIUM` a partir de 50 i `LOW` per sota. Sense prou històric, la puntualitat no resta punts i el seu `value` és null. Els valors són a `src/modules/routes/reliability.constants.ts`.
+
 ### Geocodificació
 
 `/geocoding` (`src/modules/geocoding/`) cerca adreces i llocs a partir d'un text (`/search`, i `/autocomplete` mentre l'usuari escriu) i fa la cerca inversa, de coordenades a adreça o lloc (`/reverse`). Cal haver iniciat sessió (`@Auth()`), i hi ha un límit de peticions per usuari (10 per segon i 300 per minut, `429` si se supera).
