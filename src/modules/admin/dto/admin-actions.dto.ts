@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsBoolean,
   IsEnum,
+  IsIn,
   IsISO8601,
   IsOptional,
   IsString,
@@ -10,7 +11,7 @@ import {
 } from 'class-validator';
 import { CanonicalUuid } from '../../../common/validation/canonical-uuid';
 import { SanitizeText } from '../../../common/validation/sanitize-text';
-import { TReportTarget } from '../../../database/enums';
+import { TIncidentValidation, TReportTarget } from '../../../database/enums';
 import { ADMIN_TEXT_MAX_LENGTH } from '../admin.constants';
 import { ReportDecision } from '../enums/report-decision.enum';
 
@@ -27,6 +28,20 @@ export class ResolveReportsDto {
   @ApiProperty({ enum: ReportDecision, enumName: 'ReportDecision' })
   @IsEnum(ReportDecision)
   decision: ReportDecision;
+}
+
+const VALIDATION_DECISIONS = [
+  TIncidentValidation.CONFIRMED,
+  TIncidentValidation.DISMISSED,
+] as const;
+
+export class ValidateIncidentDto {
+  @ApiProperty({
+    enum: VALIDATION_DECISIONS,
+    description: 'DISMISSED: it is not true, and the app stops showing it',
+  })
+  @IsIn(VALIDATION_DECISIONS)
+  validation: (typeof VALIDATION_DECISIONS)[number];
 }
 
 export class BlockUserDto {

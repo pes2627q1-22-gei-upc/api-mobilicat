@@ -17,7 +17,7 @@ import { UserBlock } from '../src/database/entities/community/user-block.entity'
 import { Agency } from '../src/database/entities/gtfs/agency.entity';
 import { Route } from '../src/database/entities/gtfs/route.entity';
 import { User } from '../src/database/entities/user/user.entity';
-import { TRoute, TRole } from '../src/database/enums';
+import { TDataSource, TIncident, TRole, TRoute } from '../src/database/enums';
 import { AdminModule } from '../src/modules/admin/admin.module';
 import type {
   AdminAppealsPageDto,
@@ -469,6 +469,91 @@ describe('admin (e2e)', () => {
       await close().expect(409);
       expect(await find(incidentId)).toBeUndefined();
       expect(await find(incidentId, 'EXPIRED')).toBeDefined();
+    });
+
+    const validate = (incidentId: string, validation: string) =>
+      http()
+        .post(`/admin/incidents/${incidentId}/validation`)
+        .set(as(admin))
+        .send({ validation });
+    const listed = async (account?: AuthResponseDto, path = '/incidents') => {
+      const req = http().get(`${path}?routeId=${routeId}`);
+      const { body } = await (account ? req.set(as(account)) : req).expect(200);
+      return (body as { incidentId: string; validation: string }[]).map(
+        (item) => [item.incidentId, item.validation],
+      );
+    };
+
+    it('dismisses one: only its author still sees it', async () => {
+      const incidentId = await writeIncident(marta);
+      expect(await listed()).toContainEqual([incidentId, 'UNCONFIRMED']);
+      await report(jordi, 'INCIDENT', incidentId).expect(201);
+
+      await validate(incidentId, 'DISMISSED').expect(204);
+
+      expect(await listed()).not.toContainEqual([
+        incidentId,
+        expect.anything(),
+      ]);
+      await http().get(`/incidents/${incidentId}`).expect(404);
+      await http().get(`/incidents/${incidentId}`).set(as(marta)).expect(200);
+      expect(await listed(marta, '/me/incidents')).toContainEqual([
+        incidentId,
+        'DISMISSED',
+      ]);
+      await report(anna, 'INCIDENT', incidentId).expect(404);
+      expect(await findReport(incidentId)).toBeUndefined();
+      expect(await findReport(incidentId, 'RESOLVED')).toBeDefined();
+
+      // It was a mistake
+      await validate(incidentId, 'CONFIRMED').expect(204);
+      expect(await listed()).toContainEqual([incidentId, 'CONFIRMED']);
+    });
+
+    it('confirms one, until its author changes what it says', async () => {
+      const incidentId = await writeIncident(marta);
+      await report(jordi, 'INCIDENT', incidentId, 'MISINFORMATION').expect(201);
+      await report(anna, 'INCIDENT', incidentId, 'OFFENSIVE').expect(201);
+
+      await validate(incidentId, 'CONFIRMED').expect(204);
+
+      expect(await find(incidentId)).toMatchObject({ validation: 'CONFIRMED' });
+      const pending = await findReport(incidentId);
+      expect(pending!.reports.map((r) => r.reason)).toEqual(['OFFENSIVE']);
+
+      const edit = async (body: object) =>
+        (
+          await http()
+            .patch(`/incidents/${incidentId}`)
+            .set(as(marta))
+            .send(body)
+            .expect(200)
+        ).body as { validation: string };
+      const endsAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+      expect(await edit({ endsAt })).toMatchObject({ validation: 'CONFIRMED' });
+      expect(await edit({ description: `Tallada ${tag}` })).toMatchObject({
+        validation: 'UNCONFIRMED',
+      });
+    });
+
+    it('does not review an official one', async () => {
+      const { incidentId } = await db!.getRepository(Incident).save({
+        type: TIncident.DELAY,
+        source: TDataSource.OFFICIAL,
+        agencyId,
+        routeId,
+        description: `Oficial ${tag}`,
+        startsAt: new Date(),
+      });
+      await validate(incidentId, 'DISMISSED').expect(409);
+      await validate(randomUUID(), 'DISMISSED').expect(404);
+
+      const waiting = await get<AdminIncidentsPageDto>(
+        `/admin/incidents?validation=UNCONFIRMED&search=${tag}&limit=100`,
+      );
+      expect(waiting.items.map((item) => item.source)).not.toContain(
+        'OFFICIAL',
+      );
     });
 
     it('deletes one, with its pending reports', async () => {

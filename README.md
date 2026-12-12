@@ -268,19 +268,20 @@ Un compte bloquejat no pot publicar res: ni missatges al xat, ni incidències, n
 
 El mòdul `src/modules/admin/` (US #283) és l'API del panell web de l'app (`/admin`). Totes les rutes porten `@AuthRoles(TRole.ADMIN)`: vegeu [Autenticació](#autenticació) per donar el rol a un compte. Les llistes es paginen amb `page` i `limit` (20 per defecte, fins a 100) i retornen `{ items, total }`.
 
-| Ruta                                   | Què fa                                                                                                    |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `GET /admin/summary`                   | Quantes denúncies i sol·licituds hi ha pendents, comptes bloquejats i incidències actives                 |
-| `GET /admin/reports?status=`           | Continguts denunciats (`PENDING` per defecte). Cada contingut surt un cop, amb totes les seves denúncies  |
-| `POST /admin/reports/resolve`          | Decideix totes les denúncies pendents d'un contingut: `REMOVE` l'esborra i `KEEP` el deixa                |
-| `GET /admin/users?search=&blocked=`    | Comptes, amb el bloqueig vigent i quants continguts se'ls han esborrat                                    |
-| `POST /admin/users/:userId/block`      | Bloqueja un compte, amb `reason` i `blockedUntil` opcionals. 403 si és administrador, 409 si ja ho estava |
-| `DELETE /admin/users/:userId/block`    | El desbloqueja i accepta la sol·licitud pendent, si en té                                                 |
-| `GET /admin/appeals?status=`           | Sol·licituds per treure un bloqueig (`PENDING` per defecte, les més antigues primer)                      |
-| `POST /admin/appeals/:id/resolve`      | Les respon (`{ accept, resolution? }`). Acceptar-la desbloqueja el compte                                 |
-| `GET /admin/incidents?status=&search=` | Incidències (`ACTIVE` per defecte) amb qui les ha informat                                                |
-| `POST /admin/incidents/:id/close`      | Acaba ara una incidència activa; queda a l'historial                                                      |
-| `DELETE /admin/incidents/:id`          | L'esborra del tot i tanca les seves denúncies                                                             |
+| Ruta                                               | Què fa                                                                                                    |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `GET /admin/summary`                               | Quantes denúncies i sol·licituds hi ha pendents, comptes bloquejats i incidències actives                 |
+| `GET /admin/reports?status=`                       | Continguts denunciats (`PENDING` per defecte). Cada contingut surt un cop, amb totes les seves denúncies  |
+| `POST /admin/reports/resolve`                      | Decideix totes les denúncies pendents d'un contingut: `REMOVE` l'esborra i `KEEP` el deixa                |
+| `GET /admin/users?search=&blocked=`                | Comptes, amb el bloqueig vigent i quants continguts se'ls han esborrat                                    |
+| `POST /admin/users/:userId/block`                  | Bloqueja un compte, amb `reason` i `blockedUntil` opcionals. 403 si és administrador, 409 si ja ho estava |
+| `DELETE /admin/users/:userId/block`                | El desbloqueja i accepta la sol·licitud pendent, si en té                                                 |
+| `GET /admin/appeals?status=`                       | Sol·licituds per treure un bloqueig (`PENDING` per defecte, les més antigues primer)                      |
+| `POST /admin/appeals/:id/resolve`                  | Les respon (`{ accept, resolution? }`). Acceptar-la desbloqueja el compte                                 |
+| `GET /admin/incidents?status=&validation=&search=` | Incidències (`ACTIVE` per defecte) amb qui les ha informat                                                |
+| `POST /admin/incidents/:id/close`                  | Acaba ara una incidència activa; queda a l'historial                                                      |
+| `POST /admin/incidents/:id/validation`             | Confirma (`CONFIRMED`) o descarta (`DISMISSED`) la d'un usuari i decideix les seves denúncies             |
+| `DELETE /admin/incidents/:id`                      | L'esborra del tot i tanca les seves denúncies                                                             |
 
 Quan s'esborra un missatge del xat, desapareix també de les pantalles que el tenen obert (`message:deleted`).
 

@@ -5,12 +5,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Not, Repository } from 'typeorm';
 import { isUniqueViolation } from '../../common/helpers/unique-violation.helper';
 import { ChatMessage } from '../../database/entities/community/chat-message.entity';
 import { ContentReport } from '../../database/entities/community/content-report.entity';
 import { Incident } from '../../database/entities/community/incident.entity';
-import { TReportTarget } from '../../database/enums';
+import { TIncidentValidation, TReportTarget } from '../../database/enums';
 import type { CreateReportDto } from './dto/create-report.dto';
 import type { ReportCreatedResponseDto } from './dto/report-created-response.dto';
 
@@ -30,7 +30,7 @@ export class ReportsService {
 
   /**
    * Reports a message or an incident: 404 if it does not exist (or was
-   * deleted), 403 if the user wrote it, 409 if they already reported it.
+   * deleted or dismissed), 403 if the user wrote it, 409 if they already reported it.
    */
   async create(
     reporterId: string,
@@ -80,6 +80,7 @@ export class ReportsService {
     }
     const incident = await this.incidentsRepo.findOneBy({
       incidentId: targetId,
+      validation: Not(TIncidentValidation.DISMISSED),
     });
     if (!incident) {
       throw new NotFoundException(`Incident ${targetId} not found`);

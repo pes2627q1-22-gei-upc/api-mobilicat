@@ -3,6 +3,7 @@ import {
   TDataSource,
   TIdentityProvider,
   TIncident,
+  TIncidentValidation,
   TPlatform,
   TReportReason,
   TReportStatus,
@@ -103,6 +104,9 @@ export class IncidentExportDto {
 
   @ApiProperty()
   description: string;
+
+  @ApiProperty({ enum: TIncidentValidation, enumName: 'TIncidentValidation' })
+  validation: TIncidentValidation;
 
   @ApiProperty({ format: 'date-time' })
   startsAt: Date;

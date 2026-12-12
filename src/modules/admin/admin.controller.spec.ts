@@ -63,6 +63,7 @@ describe('AdminController', () => {
     countActive: jest.fn(),
     findPage: jest.fn(),
     close: jest.fn(),
+    validate: jest.fn(),
     remove: jest.fn(),
   };
   const tokens = new Map<User, string>();
@@ -118,6 +119,7 @@ describe('AdminController', () => {
     ['post', `/admin/appeals/${ID}/resolve`],
     ['get', '/admin/incidents'],
     ['post', `/admin/incidents/${ID}/close`],
+    ['post', `/admin/incidents/${ID}/validation`],
     ['delete', `/admin/incidents/${ID}`],
   ] as const;
 
@@ -171,6 +173,7 @@ describe('AdminController', () => {
     '/admin/users?blocked=maybe',
     '/admin/appeals?status=LOST',
     '/admin/incidents?status=DONE',
+    '/admin/incidents?validation=MAYBE',
   ])('answers 400 to %s', async (path) => {
     await http().get(path).set(as(admin)).expect(400);
   });
@@ -203,6 +206,15 @@ describe('AdminController', () => {
       resolution: 'No',
     });
 
+    await http()
+      .post(`/admin/incidents/${ID}/validation`)
+      .set(as(admin))
+      .send({ validation: 'DISMISSED' })
+      .expect(204);
+    expect(incidents.validate).toHaveBeenCalledWith(admin.userId, ID, {
+      validation: 'DISMISSED',
+    });
+
     await http().delete(`/admin/incidents/${ID}`).set(as(admin)).expect(204);
     expect(incidents.remove).toHaveBeenCalledWith(admin.userId, ID);
   });
@@ -211,6 +223,7 @@ describe('AdminController', () => {
     ['/admin/reports/resolve', { targetType: 'INCIDENT', targetId: ID }],
     [`/admin/users/${ID}/block`, { blockedUntil: 'tomorrow' }],
     [`/admin/appeals/${ID}/resolve`, { accept: 'yes' }],
+    [`/admin/incidents/${ID}/validation`, { validation: 'UNCONFIRMED' }],
     ['/admin/users/42/block', {}],
   ])('answers 400 to an invalid body or id: %s', async (path, body) => {
     await http().post(path).set(as(admin)).send(body).expect(400);

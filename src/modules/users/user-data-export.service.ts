@@ -81,6 +81,7 @@ function toIncident(incident: Incident): IncidentExportDto {
     routeId: incident.routeId,
     locationId: incident.locationId,
     description: incident.description,
+    validation: incident.validation,
     startsAt: incident.startsAt,
     endsAt: incident.endsAt,
     createdAt: incident.createdAt,

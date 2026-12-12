@@ -8,7 +8,11 @@ import {
   MaxLength,
 } from 'class-validator';
 import { SanitizeText } from '../../../common/validation/sanitize-text';
-import { TAppealStatus, TReportStatus } from '../../../database/enums';
+import {
+  TAppealStatus,
+  TIncidentValidation,
+  TReportStatus,
+} from '../../../database/enums';
 import { IncidentStatus } from '../../incidents/enums/incident-status.enum';
 import { AdminPageQueryDto } from './admin-page-query.dto';
 
@@ -70,6 +74,17 @@ export class AdminIncidentsQueryDto extends AdminPageQueryDto {
   @IsOptional()
   @IsEnum(IncidentStatus)
   status: IncidentStatus = IncidentStatus.ACTIVE;
+
+  @ApiPropertyOptional({
+    enum: TIncidentValidation,
+    enumName: 'TIncidentValidation',
+    description:
+      'Without it, all. With UNCONFIRMED, only the ones waiting for a ' +
+      'review: official ones are not reviewed',
+  })
+  @IsOptional()
+  @IsEnum(TIncidentValidation)
+  validation?: TIncidentValidation;
 
   @ApiPropertyOptional({
     maxLength: SEARCH_MAX_LENGTH,

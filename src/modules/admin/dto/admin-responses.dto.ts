@@ -3,6 +3,7 @@ import {
   TAppealStatus,
   TDataSource,
   TIncident,
+  TIncidentValidation,
   TReportReason,
   TReportStatus,
   TReportTarget,
@@ -208,6 +209,9 @@ export class AdminIncidentDto {
 
   @ApiProperty({ enum: IncidentStatus, enumName: 'IncidentStatus' })
   status: IncidentStatus;
+
+  @ApiProperty({ enum: TIncidentValidation, enumName: 'TIncidentValidation' })
+  validation: TIncidentValidation;
 
   @ApiProperty()
   description: string;

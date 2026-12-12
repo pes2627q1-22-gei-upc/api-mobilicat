@@ -29,6 +29,7 @@ import {
   BlockUserDto,
   ResolveAppealDto,
   ResolveReportsDto,
+  ValidateIncidentDto,
 } from './dto/admin-actions.dto';
 import {
   AdminAppealsQueryDto,
@@ -193,6 +194,27 @@ export class AdminController {
     @Param('incidentId', ParseCanonicalUuidPipe) incidentId: string,
   ): Promise<void> {
     return this.incidents.close(incidentId);
+  }
+
+  @Post('incidents/:incidentId/validation')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Confirm or dismiss an incident reported by a user',
+    description:
+      'A dismissed one is no longer shown in the app, and its pending ' +
+      'reports are accepted. Confirming it dismisses its pending reports for ' +
+      'false information. The decision can be changed later.',
+  })
+  @ApiNoContentResponse({ description: 'Decided' })
+  @ApiBadRequestResponse({ description: 'Invalid id or body' })
+  @ApiNotFoundResponse({ description: 'No incident with that id' })
+  @ApiConflictResponse({ description: 'It is official' })
+  validateIncident(
+    @AuthUser('userId') adminId: string,
+    @Param('incidentId', ParseCanonicalUuidPipe) incidentId: string,
+    @Body() dto: ValidateIncidentDto,
+  ): Promise<void> {
+    return this.incidents.validate(adminId, incidentId, dto);
   }
 
   @Delete('incidents/:incidentId')
