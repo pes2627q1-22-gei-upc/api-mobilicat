@@ -16,6 +16,7 @@ const route = (
   distanceMeters: 1000,
   walkDistanceMeters: 100,
   transfers: 0,
+  reliability: null,
   stretches: modes.map((mode) => ({ mode }) as StretchResponseDto),
   ...overrides,
 });

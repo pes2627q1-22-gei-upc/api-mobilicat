@@ -115,6 +115,7 @@ Es defineixen a `.env` (que no es puja mai a git). La plantilla és [`.env.examp
 | `OTP_URL`                         | Sí          | —           | URL base d'OpenTripPlanner, sense `/otp` (`http://localhost:8080`)                                             |
 | `OTP_TIMEOUT_MS`                  | No          | `10000`     | Temps màxim de cada petició a OTP, en mil·lisegons                                                             |
 | `OTP_SYNC_ENABLED`                | No          | `true`      | Sincronitza les dades estàtiques d'OTP a la BD (03:00 i 15:00)                                                 |
+| `DELAY_HISTORY_ENABLED`           | No          | `true`      | Desa cada 2 minuts el retard real de les sortides amb temps real                                               |
 | `GEOCODING_PROVIDER`              | No          | `icgc`      | Geocodificador de `/geocoding`; de moment només `icgc`                                                         |
 | `GEOCODING_URL`                   | No          | ICGC        | URL base del geocodificador (`https://eines.icgc.cat/geocodificador`)                                          |
 | `GEOCODING_TIMEOUT_MS`            | No          | `3000`      | Temps màxim de cada petició al geocodificador, en mil·lisegons                                                 |
@@ -138,6 +139,32 @@ L'API fa servir una instància d'[OpenTripPlanner](https://www.opentripplanner.o
 - Si una agència, línia o parada desapareix d'OTP, no s'esborra (s'esborrarien en cascada dades com els missatges de xat d'una parada): només surt un avís al log. Les parades que ja no són a OTP es queden sense línies.
 
 Dins de Docker, `compose.yml` apunta `OTP_URL` a `http://host.docker.internal:8080`, és a dir, a l'OTP que corre a l'ordinador.
+
+### Històric de retards
+
+El mòdul `src/modules/delays/` (US #33) desa els retards reals a `delay_history` per preveure els de les sortides sense temps real:
+
+- Cada 2 minuts, `DelayCollectorService` demana a OTP les sortides dels 5 minuts següents dels operadors amb temps real (Renfe, FGC, AMB i TMB). Els operadors només publiquen previsions: com a retard real es pren l'última d'abans que marxi, de 2 minuts abans com a molt.
+- Hi ha una fila per línia, parada, dia de la setmana i franja de 2 hores, amb els últims 30 retards en segons. Així la taula no creix sense límit i la previsió segueix com va la línia ara.
+- No es desen els retards de més d'una hora (són errors del feed) ni les sortides cancel·lades.
+- El retard previst (`DelayPredictionService`) és la mediana dels retards del grup més concret amb 10 sortides o més: mateixa línia, parada, dia i franja; si no, qualsevol dia a la mateixa franja; si no, qualsevol hora. Si no n'hi ha prou, no hi ha previsió.
+- `GET /delays/:agencyId/:routeId` retorna el percentatge de sortides puntuals d'una línia per dia de la setmana.
+- `GET /delays/:agencyId/:routeId/:stopId?at=` retorna el retard previst d'una línia en una parada. `GET /departures` i `GET /routes` ja el porten a `expectedDelay` (`seconds`, `sampleSize` i `basis`) quan no hi ha temps real, i les hores no l'inclouen.
+- L'històric comença quan es desplega: no hi ha dades anteriors. Els valors són a `delays.constants.ts`.
+- Com els límits del xat, compta que l'API és una sola instància. Amb més d'una, només una hauria de tenir `DELAY_HISTORY_ENABLED=true`.
+
+### Índex de fiabilitat
+
+Cada ruta de `GET /routes` amb transport públic porta un índex de fiabilitat (US #34). Comença a 100 i perd punts per cada factor:
+
+| Factor            | Què es mira                                                                                                                                                                                         | Màxim |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| `PUNCTUALITY`     | % de sortides a l'hora (de 2 min abans a 5 min tard) de la línia amb pitjor històric                                                                                                                | 40    |
+| `TRANSFERS`       | 5 punts per transbord                                                                                                                                                                               | 15    |
+| `TRANSFER_MARGIN` | Temps de sobres a cada transbord, descomptant el retard habitual: 10 punts si és de menys de 5 min i 20 si és de menys de 2. La meitat si es puja al metro                                          | 30    |
+| `INCIDENTS`       | Alertes de l'operador (20 les greus, 10 la resta i 5 si no diuen quin efecte tenen; les d'altres parades de la línia no compten) i incidències de l'app (15 les oficials o confirmades, 5 la resta) | 40    |
+
+El nivell és `HIGH` a partir de 80, `MEDIUM` a partir de 50 i `LOW` per sota. Sense prou històric, la puntualitat no resta punts i el seu `value` és null. Els valors són a `src/modules/routes/reliability.constants.ts`.
 
 ### Geocodificació
 
@@ -177,10 +204,14 @@ node dist/scripts/set-role.js <nickname o email> ADMIN                       # a
 
 El compte propi és a `/me` (mòdul `src/modules/users/`):
 
-- `GET /me` el retorna. `PATCH /me` canvia només els camps enviats: `nickname`, `email`, `preferredName`, `bio` (fins a 160 caràcters) i `birthDate` (`YYYY-MM-DD`, de l'1-1-1900 fins avui). Amb `null`, la `bio` i la `birthDate` s'esborren. Un `nickname` o un `email` que ja té un altre compte respon 409. Les velocitats (`walkingSpeed`, `bikingSpeed`) també es retornen, però es canvien amb `PATCH /me/preferences`.
+- `GET /me` el retorna, amb la reputació (vegeu més avall). `PATCH /me` canvia només els camps enviats: `nickname`, `email`, `preferredName`, `bio` (fins a 160 caràcters) i `birthDate` (`YYYY-MM-DD`, de l'1-1-1900 fins avui). Amb `null`, la `bio` i la `birthDate` s'esborren. Un `nickname` o un `email` que ja té un altre compte respon 409. Les velocitats (`walkingSpeed`, `bikingSpeed`) també es retornen, però es canvien amb `PATCH /me/preferences`.
 - `PUT /me/avatar` desa la foto de perfil. El cos és la imatge mateixa, no un formulari, amb `Content-Type` `image/jpeg`, `image/png` o `image/webp` i fins a 1 MiB. L'API en comprova els primers bytes: si no és una imatge d'aquest tipus respon 400, si és un altre tipus 415 i si és massa gran 413. `DELETE /me/avatar` l'esborra. Qualsevol usuari identificat la veu a `GET /users/{userId}/avatar` (404 si no en té). Es guarda a `user_avatars` i no a `users`, perquè carregar un usuari no llegeixi mai la imatge.
 - `DELETE /me` el dona de baixa. És un soft delete (`users.deleted_at`): esborra les identitats externes, els device tokens i la foto, revoca els refresh tokens i deixa lliures el `nickname` i l'`email`.
 - `GET /me/export-data` retorna en JSON totes les seves dades personals, amb la foto en base64 i sense contrasenyes ni tokens.
+
+La reputació (`reputation`, a `GET /me` i `PATCH /me`) surt dels vots que han rebut les incidències de l'usuari: 2 punts per cada vot útil i -1 per cada vot no útil, mai per sota de 0. Els vots de les incidències que un administrador ha descartat no compten. Els valors són a `src/modules/users/users.constants.ts`. No es desa enlloc: es calcula a cada petició.
+
+Els vots es fan amb `PUT /incidents/{incidentId}/vote` (`{"vote": "USEFUL"}` o `"NOT_USEFUL"`; tornar a votar canvia el vot) i es treuen amb `DELETE` a la mateixa ruta. Totes dues responen el recompte nou (`useful`, `notUseful`, `myVote`), que també és al camp `votes` de cada incidència. No es poden votar ni les incidències pròpies ni les oficials (403).
 
 `GET /users/{userId}` retorna el perfil públic d'un altre usuari (`userId`, `nickname` i `preferredName`, mai l'email).
 
@@ -263,7 +294,7 @@ El mòdul `src/modules/moderation/` (US #276):
 - `GET /me/moderation` diu si el compte està bloquejat (`restriction`: motiu, des de quan i fins quan) i la darrera sol·licitud per treure el bloqueig (`blockAppeal`).
 - `POST /me/block-appeal` (`{ message }`) demana que el treguin. Només n'hi pot haver una de pendent.
 
-Un compte bloquejat no pot publicar res: ni missatges al xat, ni incidències, ni denúncies. La resta de l'API li funciona igual, i pot esborrar el que havia escrit. Aquestes rutes porten `@AuthParticipant()` en lloc de `@Auth()` i responen 403 amb `errorCode: "account_blocked"` i la `restriction`; `message:send` respon el mateix a l'ack. El bloqueig es comprova a cada petició i a cada missatge, també als sockets que ja eren oberts.
+Un compte bloquejat no pot publicar res: ni missatges al xat, ni incidències, ni denúncies, i tampoc no pot votar incidències. La resta de l'API li funciona igual, i pot esborrar el que havia escrit. Aquestes rutes porten `@AuthParticipant()` en lloc de `@Auth()` i responen 403 amb `errorCode: "account_blocked"` i la `restriction`; `message:send` respon el mateix a l'ack. El bloqueig es comprova a cada petició i a cada missatge, també als sockets que ja eren oberts.
 
 ### Notificacions push
 

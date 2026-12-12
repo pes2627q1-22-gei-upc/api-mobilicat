@@ -6,6 +6,7 @@ import { DatabaseModule } from './database/database.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { ChatModule } from './modules/chat/chat.module';
+import { DelaysModule } from './modules/delays/delays.module';
 import { DeparturesModule } from './modules/departures/departures.module';
 import { FavouriteLinesModule } from './modules/favourite-lines/favourite-lines.module';
 import { FavouriteRoutesModule } from './modules/favourite-routes/favourite-routes.module';
@@ -64,6 +65,7 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
     VehiclesModule,
     LiveModule,
     DeparturesModule,
+    DelaysModule,
     JourneysModule,
     RoutesModule,
     GeocodingModule,
