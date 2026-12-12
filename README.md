@@ -146,6 +146,7 @@ El mòdul `src/modules/delays/` (US #33) desa els retards reals a `delay_history
 - Cada 2 minuts, `DelayCollectorService` demana a OTP les sortides dels 5 minuts següents dels operadors amb temps real (Renfe, FGC, AMB i TMB). Els operadors només publiquen previsions: com a retard real es pren l'última d'abans que marxi, de 2 minuts abans com a molt.
 - Hi ha una fila per línia, parada, dia de la setmana i franja de 2 hores, amb els últims 30 retards en segons. Així la taula no creix sense límit i la previsió segueix com va la línia ara.
 - No es desen els retards de més d'una hora (són errors del feed) ni les sortides cancel·lades.
+- El retard previst (`DelayPredictionService`) és la mediana dels retards del grup més concret amb 10 sortides o més: mateixa línia, parada, dia i franja; si no, qualsevol dia a la mateixa franja; si no, qualsevol hora. Si no n'hi ha prou, no hi ha previsió.
 - L'històric comença quan es desplega: no hi ha dades anteriors. Els valors són a `delays.constants.ts`.
 - Com els límits del xat, compta que l'API és una sola instància. Amb més d'una, només una hauria de tenir `DELAY_HISTORY_ENABLED=true`.
 

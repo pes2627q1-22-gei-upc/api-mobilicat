@@ -1,0 +1,106 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { DelayHistory } from '../../database/entities/gtfs/delay-history.entity';
+import { MIN_SAMPLE_SIZE } from './delays.constants';
+import { ExpectedDelayResponseDto } from './dto/expected-delay-response.dto';
+import { DelayBasis } from './enums/delay-basis.enum';
+import { toTimeSlot } from './helpers/time-slot.helper';
+
+/** A departure in the timetable. */
+export interface ScheduledCall {
+  routeId: string;
+  stopId: string;
+  scheduledAt: Date;
+}
+
+type Slot = Pick<DelayHistory, 'weekday' | 'timeBand' | 'delays'>;
+
+const HISTORY_QUERY = `
+  SELECT "route_id" AS "routeId", "stop_id" AS "stopId", "weekday",
+         "time_band" AS "timeBand", "delays"
+  FROM "delay_history"
+  JOIN unnest($1::uuid[], $2::uuid[]) AS c("route_id", "stop_id")
+    USING ("route_id", "stop_id")
+`;
+
+const keyOf = (call: { routeId: string; stopId: string }): string =>
+  `${call.routeId}|${call.stopId}`;
+
+/** The median: one very late bus does not change what is usual. */
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = sorted.length / 2;
+  return Math.round(
+    (sorted[Math.ceil(middle) - 1] + sorted[Math.floor(middle)]) / 2,
+  );
+}
+
+/** Predicts delays from the history that DelayCollectorService saves. */
+@Injectable()
+export class DelayPredictionService {
+  constructor(
+    @InjectRepository(DelayHistory)
+    private readonly historyRepo: Repository<DelayHistory>,
+  ) {}
+
+  /**
+   * The usual delay of each call, in the same order and with one query. Null
+   * when there are too few past departures to tell.
+   */
+  async predict(
+    calls: ScheduledCall[],
+  ): Promise<(ExpectedDelayResponseDto | null)[]> {
+    if (calls.length === 0) return [];
+
+    const pairs = [...new Map(calls.map((c) => [keyOf(c), c])).values()];
+    const rows: (Slot & { routeId: string; stopId: string })[] =
+      await this.historyRepo.query(HISTORY_QUERY, [
+        pairs.map(({ routeId }) => routeId),
+        pairs.map(({ stopId }) => stopId),
+      ]);
+    const slots = new Map<string, Slot[]>();
+    for (const row of rows) {
+      const group = slots.get(keyOf(row)) ?? [];
+      group.push(row);
+      slots.set(keyOf(row), group);
+    }
+
+    // Departures of a board share line and slot: work each one out once
+    const known = new Map<string, ExpectedDelayResponseDto | null>();
+    return calls.map((call) => {
+      const { weekday, timeBand } = toTimeSlot(call.scheduledAt);
+      const key = `${keyOf(call)}|${weekday}|${timeBand}`;
+      let expected = known.get(key);
+      if (expected === undefined) {
+        expected = this.expect(slots.get(keyOf(call)) ?? [], weekday, timeBand);
+        known.set(key, expected);
+      }
+      return expected;
+    });
+  }
+
+  /** Uses the most specific group with enough departures. */
+  private expect(
+    slots: Slot[],
+    weekday: number,
+    timeBand: number,
+  ): ExpectedDelayResponseDto | null {
+    const sameTime = slots.filter((slot) => slot.timeBand === timeBand);
+    const groups: [DelayBasis, Slot[]][] = [
+      [
+        DelayBasis.WEEKDAY_AND_TIME,
+        sameTime.filter((slot) => slot.weekday === weekday),
+      ],
+      [DelayBasis.TIME, sameTime],
+      [DelayBasis.STOP, slots],
+    ];
+    for (const [basis, group] of groups) {
+      const delays = group.flatMap((slot) => slot.delays);
+      if (delays.length >= MIN_SAMPLE_SIZE) {
+        return { seconds: median(delays), sampleSize: delays.length, basis };
+      }
+    }
+    return null;
+  }
+}
