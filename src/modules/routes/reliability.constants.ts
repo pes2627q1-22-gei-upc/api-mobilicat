@@ -7,8 +7,6 @@ import { AlertEffect } from './enums/alert-effect.enum';
 export const HIGH_SCORE = 80;
 export const MEDIUM_SCORE = 50;
 
-/** A departure is on time from 2 minutes early to 5 minutes late. */
-export const ON_TIME_SECONDS = { min: -2 * 60, max: 5 * 60 };
 /** Lost when the line with the worst record is never on time. */
 export const PUNCTUALITY_PENALTY = 40;
 

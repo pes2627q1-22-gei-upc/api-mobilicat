@@ -147,6 +147,7 @@ El mòdul `src/modules/delays/` (US #33) desa els retards reals a `delay_history
 - Hi ha una fila per línia, parada, dia de la setmana i franja de 2 hores, amb els últims 30 retards en segons. Així la taula no creix sense límit i la previsió segueix com va la línia ara.
 - No es desen els retards de més d'una hora (són errors del feed) ni les sortides cancel·lades.
 - El retard previst (`DelayPredictionService`) és la mediana dels retards del grup més concret amb 10 sortides o més: mateixa línia, parada, dia i franja; si no, qualsevol dia a la mateixa franja; si no, qualsevol hora. Si no n'hi ha prou, no hi ha previsió.
+- `GET /delays/:agencyId/:routeId` retorna el percentatge de sortides puntuals d'una línia per dia de la setmana.
 - `GET /delays/:agencyId/:routeId/:stopId?at=` retorna el retard previst d'una línia en una parada. `GET /departures` i `GET /routes` ja el porten a `expectedDelay` (`seconds`, `sampleSize` i `basis`) quan no hi ha temps real, i les hores no l'inclouen.
 - L'històric comença quan es desplega: no hi ha dades anteriors. Els valors són a `delays.constants.ts`.
 - Com els límits del xat, compta que l'API és una sola instància. Amb més d'una, només una hauria de tenir `DELAY_HISTORY_ENABLED=true`.

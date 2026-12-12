@@ -3,9 +3,13 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { DelayHistory } from '../../database/entities/gtfs/delay-history.entity';
 import { StopRoute } from '../../database/entities/gtfs/stop-route.entity';
-import { MIN_SAMPLE_SIZE } from './delays.constants';
+import { MIN_SAMPLE_SIZE, ON_TIME_SECONDS } from './delays.constants';
 import type { DelayResponseDto } from './dto/delay-response.dto';
 import { ExpectedDelayResponseDto } from './dto/expected-delay-response.dto';
+import type {
+  LinePunctualityResponseDto,
+  PunctualityDayResponseDto,
+} from './dto/line-punctuality-response.dto';
 import { DelayBasis } from './enums/delay-basis.enum';
 import { median } from './helpers/median.helper';
 import { toTimeSlot } from './helpers/time-slot.helper';
@@ -32,6 +36,18 @@ const HISTORY_QUERY = `
   FROM "delay_history"
   JOIN unnest($1::uuid[], $2::uuid[]) AS c("route_id", "stop_id")
     USING ("route_id", "stop_id")
+`;
+
+const PUNCTUALITY_QUERY = `
+  SELECT "weekday",
+         round(100.0 * count(*) FILTER (WHERE delay BETWEEN $2 AND $3)
+           / count(*))::int AS "onTimePercentage",
+         count(*)::int AS "sampleSize"
+  FROM "delay_history", unnest("delays") AS delay
+  WHERE "route_id" = $1
+  GROUP BY "weekday"
+  HAVING count(*) >= $4
+  ORDER BY "weekday"
 `;
 
 const keyOf = (call: { routeId: string; stopId: string }): string =>
@@ -76,6 +92,23 @@ export class DelayPredictionService {
       { routeId, stopId, scheduledAt: at },
     ]);
     return { agencyId, routeId, stopId, at, expectedDelay };
+  }
+
+  //used by /delays/:agencyId/:routeId
+  async findPunctuality(
+    agencyId: string,
+    routeId: string,
+  ): Promise<LinePunctualityResponseDto> {
+    if (
+      !(await this.stopRoutesRepo.existsBy({ routeId, route: { agencyId } }))
+    ) {
+      throw new NotFoundException(`Line ${routeId} not found`);
+    }
+    const days: PunctualityDayResponseDto[] = await this.historyRepo.query(
+      PUNCTUALITY_QUERY,
+      [routeId, ON_TIME_SECONDS.min, ON_TIME_SECONDS.max, MIN_SAMPLE_SIZE],
+    );
+    return { agencyId, routeId, days };
   }
 
   /**

@@ -16,6 +16,7 @@ import { Stop } from '../src/database/entities/gtfs/stop.entity';
 import { Location } from '../src/database/entities/location/location.entity';
 import { TRoute } from '../src/database/enums';
 import { DelayHistoryService } from '../src/modules/delays/delay-history.service';
+import type { LinePunctualityResponseDto } from '../src/modules/delays/dto/line-punctuality-response.dto';
 import { DelaysModule } from '../src/modules/delays/delays.module';
 
 // Runs against the real database. Only its own fixtures are deleted.
@@ -133,6 +134,37 @@ describe('Delays (e2e)', () => {
     });
     const tuesday = await ask('2026-12-15T09:30:00+01:00').expect(200);
     expect(tuesday.body).toMatchObject({ expectedDelay: { basis: 'TIME' } });
+  });
+
+  it('answers the percentage on time of each day with enough data', async () => {
+    const history = app.get(DelayHistoryService);
+    const wednesday = MONDAY_8 + 2 * 24 * 60 * 60 * 1000;
+    const thursday = wednesday + 24 * 60 * 60 * 1000;
+    // On time: from 2 minutes early to 5 late, both included
+    await history.append(
+      departures(
+        [-120, 0, 0, 0, 0, 0, 300, 301, -121, 900, 900, 900],
+        wednesday,
+      ),
+    );
+    await history.append(departures(Array<number>(9).fill(0), thursday));
+
+    const server = app.getHttpServer();
+    const { body } = await request(server)
+      .get(`/delays/${agencyId}/${routeId}`)
+      .expect(200);
+    const { days } = body as LinePunctualityResponseDto;
+    expect(days).toContainEqual({
+      weekday: 3,
+      onTimePercentage: 58,
+      sampleSize: 12,
+    });
+    // Too few on Thursday
+    expect(days.map(({ weekday }) => weekday)).toEqual([1, 3]);
+
+    await request(server)
+      .get(`/delays/${agencyId}/${randomUUID()}`)
+      .expect(404);
   });
 
   it('skips a line that was deleted in the meantime', async () => {

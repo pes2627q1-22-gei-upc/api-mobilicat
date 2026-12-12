@@ -18,3 +18,6 @@ export const MAX_DELAY_SECONDS = 60 * 60;
 
 /** How often the departures are checked. */
 export const COLLECT_INTERVAL_MS = 2 * 60 * 1000;
+
+/** A departure is on time from 2 minutes early to 5 minutes late. */
+export const ON_TIME_SECONDS = { min: -2 * 60, max: 5 * 60 };

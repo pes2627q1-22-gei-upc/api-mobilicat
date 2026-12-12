@@ -4,6 +4,7 @@ import {
   TIncidentValidation,
   TRoute,
 } from '../../../database/enums';
+import { ON_TIME_SECONDS } from '../../delays/delays.constants';
 import { median } from '../../delays/helpers/median.helper';
 import type { AlertResponseDto } from '../dto/alert-response.dto';
 import type {
@@ -26,7 +27,6 @@ import {
   MAX_MARGIN_PENALTY,
   MAX_TRANSFERS_PENALTY,
   MEDIUM_SCORE,
-  ON_TIME_SECONDS,
   PENALTY_PER_TRANSFER,
   PUNCTUALITY_PENALTY,
   SERIOUS_ALERT_PENALTY,
