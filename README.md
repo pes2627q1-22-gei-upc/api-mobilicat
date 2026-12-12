@@ -115,6 +115,9 @@ Es defineixen a `.env` (que no es puja mai a git). La plantilla és [`.env.examp
 | `OTP_URL`                 | Sí          | —           | URL base d'OpenTripPlanner, sense `/otp` (`http://localhost:8080`)         |
 | `OTP_TIMEOUT_MS`          | No          | `10000`     | Temps màxim de cada petició a OTP, en mil·lisegons                         |
 | `OTP_SYNC_ENABLED`        | No          | `true`      | Sincronitza les dades estàtiques d'OTP a la BD (03:00 i 15:00)             |
+| `GEOCODING_PROVIDER`      | No          | `icgc`      | Geocodificador de `/geocoding`; de moment només `icgc`                     |
+| `GEOCODING_URL`           | No          | ICGC        | URL base del geocodificador (`https://eines.icgc.cat/geocodificador`)      |
+| `GEOCODING_TIMEOUT_MS`    | No          | `3000`      | Temps màxim de cada petició al geocodificador, en mil·lisegons             |
 | `JWT_ACCESS_SECRET`       | Sí          | —           | Clau que signa els access tokens, de 32 caràcters o més (no la pugis mai)  |
 | `JWT_ACCESS_EXPIRES_IN`   | No          | `15m`       | Durada dels access tokens (`30s`, `15m`, `6h`, `30d`...)                   |
 | `JWT_REFRESH_EXPIRES_IN`  | No          | `30d`       | Durada de cada refresh token; cada refresh en dona un de nou               |
@@ -135,11 +138,20 @@ L'API fa servir una instància d'[OpenTripPlanner](https://www.opentripplanner.o
 
 Dins de Docker, `compose.yml` apunta `OTP_URL` a `http://host.docker.internal:8080`, és a dir, a l'OTP que corre a l'ordinador.
 
+### Geocodificació
+
+`/geocoding` (`src/modules/geocoding/`) cerca adreces i llocs a partir d'un text (`/search`, i `/autocomplete` mentre l'usuari escriu) i fa la cerca inversa, de coordenades a adreça o lloc (`/reverse`). Cal haver iniciat sessió (`@Auth()`), i hi ha un límit de peticions per usuari (10 per segon i 300 per minut, `429` si se supera).
+
+- Les peticions es reenvien al [geocodificador de l'ICGC](https://eines.icgc.cat/geocodificador/api-docs/), que cobreix Catalunya, no necessita clau i respon en català. No es desa res en memòria cau.
+- El proveïdor és darrere de la interfície `GeocodingProvider`: un altre proveïdor (Nominatim, Photon...) seria una classe nova i un valor nou de `GEOCODING_PROVIDER`, sense canviar els endpoints.
+- Si l'ICGC no respon, triga més de `GEOCODING_TIMEOUT_MS` o retorna un error, l'API respon `503`.
+- Cada resposta porta el text `attribution`, que l'app ha de mostrar sota els resultats.
+
 ### Autenticació
 
 El mòdul `src/modules/auth/` fa servir [`@nestjs/authentication`](https://github.com/nestjs/authentication):
 
-- `POST /auth/register` i `POST /auth/login` (amb el `nickname` o l'`email`) retornen un access token (JWT, `JWT_ACCESS_EXPIRES_IN`), un refresh token i l'usuari. `POST /auth/refresh` canvia el refresh token per tokens nous, `POST /auth/logout` el revoca i `GET /auth/me` retorna l'usuari.
+- `POST /auth/register` i `POST /auth/login` (amb el `nickname` o l'`email`) retornen un access token (JWT, `JWT_ACCESS_EXPIRES_IN`), un refresh token i l'usuari. `POST /auth/refresh` canvia el refresh token per tokens nous, `POST /auth/logout` el revoca.
 - `POST /auth/google` rep l'ID token que l'app obté de Google (`{ "idToken": "..." }`) i retorna el mateix que `/auth/login`. El primer cop crea el compte, sense contrasenya: el `nickname` surt de l'email (amb 4 xifres al final si ja està agafat) i el `preferredName`, del nom de Google. Si l'email ja té un compte, respon 409 i cal entrar amb la contrasenya. No es vinculen sols perquè el registre no verifica l'email: algú podria haver registrat abans l'email d'una altra persona i conservar-hi l'accés.
 - Cada refresh token només serveix un cop. Si se'n presenta un de ja usat, es revoquen tots els tokens d'aquell login. Es guarden hashejats a `refresh_tokens` i `refresh_token_families`.
 - Les contrasenyes es guarden amb scrypt a `password_seed` i `password_hash`, que són nul·les als comptes que només entren amb Google. Els comptes externs es guarden a `user_identities`, identificats pel proveïdor i el `subject` (l'identificador estable del compte de Google, el `sub` del token), mai per l'email, que pot canviar.
@@ -151,6 +163,15 @@ El mòdul `src/modules/auth/` fa servir [`@nestjs/authentication`](https://githu
 @Auth()
 findFavourites(@AuthUser('userId') userId: string) { ... }
 ```
+
+El compte propi és a `/me` (mòdul `src/modules/users/`):
+
+- `GET /me` el retorna. `PATCH /me` canvia només els camps enviats: `nickname`, `email`, `preferredName`, `bio` (fins a 160 caràcters) i `birthDate` (`YYYY-MM-DD`, de l'1-1-1900 fins avui). Amb `null`, la `bio` i la `birthDate` s'esborren. Un `nickname` o un `email` que ja té un altre compte respon 409. Les velocitats (`walkingSpeed`, `bikingSpeed`) també es retornen, però es canvien amb `PATCH /me/preferences`.
+- `PUT /me/avatar` desa la foto de perfil. El cos és la imatge mateixa, no un formulari, amb `Content-Type` `image/jpeg`, `image/png` o `image/webp` i fins a 1 MiB. L'API en comprova els primers bytes: si no és una imatge d'aquest tipus respon 400, si és un altre tipus 415 i si és massa gran 413. `DELETE /me/avatar` l'esborra. Qualsevol usuari identificat la veu a `GET /users/{userId}/avatar` (404 si no en té). Es guarda a `user_avatars` i no a `users`, perquè carregar un usuari no llegeixi mai la imatge.
+- `DELETE /me` el dona de baixa. És un soft delete (`users.deleted_at`): esborra les identitats externes, els device tokens i la foto, revoca els refresh tokens i deixa lliures el `nickname` i l'`email`.
+- `GET /me/export-data` retorna en JSON totes les seves dades personals, amb la foto en base64 i sense contrasenyes ni tokens.
+
+`GET /users/{userId}` retorna el perfil públic d'un altre usuari (`userId`, `nickname` i `preferredName`, mai l'email).
 
 Tots els mètodes de login acaben a `AuthService.signIn(user, method)`. Per afegir-ne un altre d'extern (p. ex. Apple), cal un valor nou a `AuthMethod` i a `TIdentityProvider`, un servei que verifiqui els seus tokens (com `GoogleIdTokenService`) i una ruta que trobi o creï l'usuari i cridi `signIn()` (com `AuthService.loginWithGoogle()`).
 
@@ -182,6 +203,45 @@ Per provar-ho sense l'app:
 1. Afegeix `https://developers.google.com/oauthplayground` com a _Authorized redirect URI_ del client web.
 2. A l'[OAuth 2.0 Playground](https://developers.google.com/oauthplayground), obre ⚙ → _Use your own OAuth credentials_ i posa-hi el client ID i el secret del client web. El secret només serveix per al Playground: l'API no el fa servir.
 3. Demana els scopes `openid email profile`, intercanvia el codi per tokens i envia l'`id_token` a `POST /auth/google` des de Swagger.
+
+### Xat de les línies
+
+Cada línia té un xat públic (`src/modules/chat/`). L'historial es llegeix per REST i els missatges nous arriben per [socket.io](https://socket.io/), al namespace `/chat` del mateix port que l'API. Qualsevol el pot llegir; per escriure-hi cal haver iniciat sessió. Les parades no tenen xat.
+
+- `GET /chat/messages?routeId=<uuid>` retorna els últims missatges (30, o `limit` fins a 100), del més nou al més antic, i un `nextCursor`. Per carregar els anteriors, s'envia `nextCursor` com a `before`; és `null` quan no n'hi ha més. Els missatges no caduquen.
+- `DELETE /chat/messages/:messageId` (`@Auth()`) esborra un missatge propi i respon 204, o 403 si és d'un altre usuari. És un soft delete: el missatge desapareix del xat, però la fila es queda a la BD amb `deleted_at` per a la moderació i l'exportació de dades.
+- L'autor d'un missatge només mostra `userId` i `preferredName`, mai el `nickname` ni l'email. És `null` si el compte s'ha esborrat.
+
+Cada event del socket s'envia amb ack, que respon `{ ok: true, ... }` o `{ ok: false, error: { statusCode, errorCode, message } }`:
+
+| Event          | Payload                                  | Ack                     |
+| -------------- | ---------------------------------------- | ----------------------- |
+| `room:join`    | `{ routeId }`                            | `{ ok: true, room }`    |
+| `room:leave`   | `{ routeId }`                            | `{ ok: true }`          |
+| `message:send` | `{ routeId, content }` (1–500 caràcters) | `{ ok: true, message }` |
+
+El servidor emet `message:new` amb el missatge a la resta de la sala (qui l'envia el rep a l'ack) i `message:deleted` amb `{ messageId, routeId }` a tota la sala.
+
+| statusCode | errorCode           | Quan                                                                                  |
+| ---------- | ------------------- | ------------------------------------------------------------------------------------- |
+| 400        | `invalid_payload`   | El payload no és vàlid (`message` és la llista d'errors, com per HTTP)                |
+| 401        | (de l'autenticació) | `message:send` sense token o amb un token caducat                                     |
+| 403        | `not_in_room`       | `message:send` a un xat on el socket no ha fet `room:join`                            |
+| 404        | `chat_not_found`    | La línia no existeix                                                                  |
+| 409        | `duplicate_message` | El mateix text que l'últim missatge de l'usuari en aquest xat, fa menys de 60 s       |
+| 429        | `rate_limited`      | Més de 5 missatges en 10 s o de 20 en un minut. `retryAfterMs` diu quan es pot tornar |
+| 429        | `too_many_rooms`    | El socket ja és a 5 xats                                                              |
+
+```dart
+final socket = io('$apiUrl/chat', OptionBuilder()
+    .setTransports(['websocket'])
+    .setAuth({'token': accessToken}) // opcional: sense token, només lectura
+    .build());
+```
+
+- El token es comprova en connectar i a cada `message:send`. Quan caduca (`JWT_ACCESS_EXPIRES_IN`), `message:send` respon 401: l'app ha de fer `POST /auth/refresh`, posar el token nou a `socket.auth`, reconnectar, tornar a fer `room:join` i reenviar el missatge.
+- Els límits es compten en memòria, que n'hi ha prou mentre l'API sigui una sola instància. Amb més d'una, els comptadors haurien d'anar a Redis i socket.io hauria de fer servir `@socket.io/redis-adapter`.
+- El socket accepta els mateixos orígens que la resta de l'API (`CORS_ORIGINS`).
 
 ## Scripts disponibles
 
@@ -270,6 +330,7 @@ src/
 ├── database/                # connexió TypeORM, data-source.ts (CLI) i migrations/
 ├── common/                  # codi compartit (configuració global de l'app: CORS, validació, Swagger...)
 └── modules/
+    ├── chat/                # xat de les línies (GET i DELETE /chat/messages, socket.io a /chat)
     ├── health/              # GET /health (PostgreSQL + PostGIS)
     ├── otp/                 # client HTTP d'OpenTripPlanner (GraphQL)
     ├── providers/           # GET /providers (agències)

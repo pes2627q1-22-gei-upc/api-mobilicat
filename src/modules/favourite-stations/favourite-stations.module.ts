@@ -12,5 +12,6 @@ import { FavouriteStationsService } from './favourite-stations.service';
   ],
   controllers: [FavouriteStationsController],
   providers: [FavouriteStationsService],
+  exports: [FavouriteStationsService],
 })
 export class FavouriteStationsModule {}

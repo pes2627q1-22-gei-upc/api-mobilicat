@@ -29,11 +29,14 @@ const marta = {
   ...digest,
 } as unknown as User;
 
+// A new account has no bio or birth date: null, never missing
 const martaResponse = {
   userId: marta.userId,
   nickname: 'marta.vila',
   email: 'marta@example.com',
   preferredName: 'Marta',
+  bio: null,
+  birthDate: null,
   isPremium: false,
   walkingSpeed: 1.4,
   bikingSpeed: 4.5,

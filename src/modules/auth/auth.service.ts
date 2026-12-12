@@ -51,7 +51,7 @@ function toTokensResponse(tokens: TokenPair): TokensResponseDto {
 }
 
 /** A 409 for a nickname or email already in use, else undefined. */
-function conflictOf(error: unknown): ConflictException | undefined {
+export function conflictOf(error: unknown): ConflictException | undefined {
   if (!(error instanceof QueryFailedError)) {
     return undefined;
   }
