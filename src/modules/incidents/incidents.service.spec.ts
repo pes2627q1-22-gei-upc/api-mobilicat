@@ -9,9 +9,10 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { Incident } from '../../database/entities/community/incident.entity';
 import { Route } from '../../database/entities/gtfs/route.entity';
 import { Stop } from '../../database/entities/gtfs/stop.entity';
-import { TDataSource, TIncident } from '../../database/enums';
+import { TDataSource, TIncident, TIncidentVote } from '../../database/enums';
 import { IncidentStatus } from './enums/incident-status.enum';
 import { statusWhere } from './helpers/incident-validity.helper';
+import { IncidentVotesService } from './incident-votes.service';
 import { IncidentsService } from './incidents.service';
 
 const NOW = new Date('2026-11-27T12:00:00Z');
@@ -22,6 +23,8 @@ const FGC = '7d1f8a52-3c4e-4b8e-9a51-0f6f2c1d9e02';
 const V15 = 'a1b2c3d4-0000-4000-8000-000000000001';
 const STOP = 'b2c3d4e5-0000-4000-8000-000000000002';
 const INCIDENT = 'c3d4e5f6-0000-4000-8000-000000000003';
+
+const NO_VOTES = { useful: 0, notUseful: 0, myVote: null };
 
 const v15 = { routeId: V15, agencyId: TMB };
 const stop = { locationId: STOP, agencyId: TMB };
@@ -61,11 +64,15 @@ describe('IncidentsService', () => {
   };
   const routesRepo = { findOneBy: jest.fn() };
   const stopsRepo = { findOneBy: jest.fn() };
+  const votesService = { findFor: jest.fn() };
 
   beforeEach(async () => {
     jest.resetAllMocks();
     // Only Date: the testing module and the promises keep real timers
     jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate'] });
+    votesService.findFor.mockImplementation((ids: string[]) =>
+      Promise.resolve(ids.map(() => NO_VOTES)),
+    );
     incidentsRepo.create.mockImplementation((fields: Partial<Incident>) => ({
       ...fields,
     }));
@@ -79,6 +86,7 @@ describe('IncidentsService', () => {
         { provide: getRepositoryToken(Incident), useValue: incidentsRepo },
         { provide: getRepositoryToken(Route), useValue: routesRepo },
         { provide: getRepositoryToken(Stop), useValue: stopsRepo },
+        { provide: IncidentVotesService, useValue: votesService },
       ],
     }).compile();
 
@@ -116,6 +124,7 @@ describe('IncidentsService', () => {
           endsAt: new Date('2026-11-27T13:30:00Z'),
           createdAt: new Date('2026-11-27T11:30:05Z'),
           isMine: false,
+          votes: NO_VOTES,
         },
       ]);
     });
@@ -154,6 +163,21 @@ describe('IncidentsService', () => {
       const result = await service.findAll({}, MARTA);
 
       expect(result.map((item) => item.isMine)).toEqual([true, false, false]);
+    });
+
+    it('gives each incident its votes, reading them once', async () => {
+      const voted = { useful: 2, notUseful: 1, myVote: TIncidentVote.USEFUL };
+      incidentsRepo.find.mockResolvedValue([
+        incident({ incidentId: V15 }),
+        incident(),
+      ]);
+      votesService.findFor.mockResolvedValue([NO_VOTES, voted]);
+
+      const result = await service.findAll({}, JORDI);
+
+      expect(result.map((item) => item.votes)).toEqual([NO_VOTES, voted]);
+      expect(votesService.findFor).toHaveBeenCalledTimes(1);
+      expect(votesService.findFor).toHaveBeenCalledWith([V15, INCIDENT], JORDI);
     });
 
     it('has no location without a stop', async () => {

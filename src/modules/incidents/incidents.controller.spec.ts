@@ -14,6 +14,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import type { User } from '../../database/entities/user/user.entity';
+import { IncidentVotesService } from './incident-votes.service';
 import { IncidentsController } from './incidents.controller';
 import { IncidentsService } from './incidents.service';
 
@@ -48,6 +49,7 @@ describe('IncidentsController', () => {
     update: jest.fn(),
     close: jest.fn(),
   };
+  const votesService = { vote: jest.fn(), remove: jest.fn() };
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -62,6 +64,7 @@ describe('IncidentsController', () => {
       providers: [
         TestJwtAuth,
         { provide: IncidentsService, useValue: service },
+        { provide: IncidentVotesService, useValue: votesService },
       ],
     }).compile();
 
@@ -184,5 +187,50 @@ describe('IncidentsController', () => {
   it('closes an incident of the caller', async () => {
     await http().delete(`/incidents/${INCIDENT}`).set(auth()).expect(204);
     expect(service.close).toHaveBeenCalledWith(marta.userId, INCIDENT);
+  });
+
+  describe('votes', () => {
+    const path = `/incidents/${INCIDENT}/vote`;
+
+    it.each(['put', 'delete'] as const)(
+      'answers 401 to %s without a token',
+      async (method) => {
+        await http()[method](path).expect(401);
+        expect(votesService.vote).not.toHaveBeenCalled();
+        expect(votesService.remove).not.toHaveBeenCalled();
+      },
+    );
+
+    it('votes as the caller', async () => {
+      const votes = { useful: 1, notUseful: 0, myVote: 'USEFUL' };
+      votesService.vote.mockResolvedValue(votes);
+
+      await http()
+        .put(path)
+        .set(auth())
+        .send({ vote: 'USEFUL' })
+        .expect(200, votes);
+      expect(votesService.vote).toHaveBeenCalledWith(
+        marta.userId,
+        INCIDENT,
+        'USEFUL',
+      );
+    });
+
+    it.each([{}, { vote: null }, { vote: 'MAYBE' }])(
+      'answers 400 to %j',
+      async (body) => {
+        await http().put(path).set(auth()).send(body).expect(400);
+        expect(votesService.vote).not.toHaveBeenCalled();
+      },
+    );
+
+    it('removes the vote of the caller', async () => {
+      const votes = { useful: 0, notUseful: 0, myVote: null };
+      votesService.remove.mockResolvedValue(votes);
+
+      await http().delete(path).set(auth()).expect(200, votes);
+      expect(votesService.remove).toHaveBeenCalledWith(marta.userId, INCIDENT);
+    });
   });
 });

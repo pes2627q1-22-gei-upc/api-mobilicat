@@ -25,9 +25,10 @@ import { User } from '../../database/entities/user/user.entity';
 import { toUserResponse } from '../auth/auth.service';
 import { Auth } from '../auth/decorators/auth.decorator';
 import { AuthUser } from '../auth/decorators/auth-user.decorator';
-import { UserResponseDto } from '../auth/dto/user-response.dto';
+import { MyAccountResponseDto } from './dto/my-account-response.dto';
 import { UpdateMeDto } from './dto/update-me.dto';
 import { UserDataExportDto } from './dto/user-data-export.dto';
+import { ReputationService } from './reputation.service';
 import { UserAvatarService } from './user-avatar.service';
 import { UserDataExportService } from './user-data-export.service';
 import { AVATAR_CONTENT_TYPES, AVATAR_MAX_BYTES } from './users.constants';
@@ -42,13 +43,16 @@ export class MeController {
     private readonly usersService: UsersService,
     private readonly exportService: UserDataExportService,
     private readonly avatarService: UserAvatarService,
+    private readonly reputationService: ReputationService,
   ) {}
 
   @Get()
   @ApiOperation({ summary: 'My account' })
-  @ApiOkResponse({ type: UserResponseDto })
-  get(@AuthUser() user: User): UserResponseDto {
-    return toUserResponse(user);
+  @ApiOkResponse({ type: MyAccountResponseDto })
+  async get(@AuthUser() user: User): Promise<MyAccountResponseDto> {
+    return Object.assign(toUserResponse(user), {
+      reputation: await this.reputationService.find(user.userId),
+    });
   }
 
   @Patch()
@@ -58,14 +62,17 @@ export class MeController {
       'Changes only the fields sent; the rest stay as they are. Returns ' +
       'the whole account.',
   })
-  @ApiOkResponse({ type: UserResponseDto })
+  @ApiOkResponse({ type: MyAccountResponseDto })
   @ApiBadRequestResponse({ description: 'Invalid body' })
   @ApiConflictResponse({ description: 'Nickname or email already in use' })
-  update(
+  async update(
     @AuthUser('userId') userId: string,
     @Body() dto: UpdateMeDto,
-  ): Promise<UserResponseDto> {
-    return this.usersService.update(userId, dto);
+  ): Promise<MyAccountResponseDto> {
+    const account = await this.usersService.update(userId, dto);
+    return Object.assign(account, {
+      reputation: await this.reputationService.find(userId),
+    });
   }
 
   @Delete()

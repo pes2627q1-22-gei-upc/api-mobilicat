@@ -3,6 +3,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { UserIdentity } from '../../database/entities/auth/user-identity.entity';
 import { ArrivalObservation } from '../../database/entities/community/arrival-observation.entity';
 import { ChatMessage } from '../../database/entities/community/chat-message.entity';
+import { IncidentVote } from '../../database/entities/community/incident-vote.entity';
 import { Incident } from '../../database/entities/community/incident.entity';
 import { DeviceToken } from '../../database/entities/user/device-token.entity';
 import { UserAvatar } from '../../database/entities/user/user-avatar.entity';
@@ -13,6 +14,7 @@ import {
   TDataSource,
   TIdentityProvider,
   TIncident,
+  TIncidentVote,
   TPlatform,
   TSubscription,
 } from '../../database/enums';
@@ -97,6 +99,13 @@ const incident = {
   createdAt: CREATED,
 };
 
+const vote = {
+  incidentId: 'e1b2c3d4-0000-4000-8000-000000000002',
+  userId: USER,
+  vote: TIncidentVote.USEFUL,
+  createdAt: CREATED,
+};
+
 const message = {
   messageId: 'f1b2c3d4-0000-4000-8000-000000000001',
   userId: USER,
@@ -130,6 +139,7 @@ describe('UserDataExportService', () => {
   const devicesRepo = repo();
   const subscriptionsRepo = repo();
   const incidentsRepo = repo();
+  const votesRepo = repo();
   const messagesRepo = repo();
   const observationsRepo = repo();
   const favouriteStations = { findAll: jest.fn() };
@@ -144,6 +154,7 @@ describe('UserDataExportService', () => {
     devicesRepo.find.mockResolvedValue([device]);
     subscriptionsRepo.find.mockResolvedValue([subscription]);
     incidentsRepo.find.mockResolvedValue([incident]);
+    votesRepo.find.mockResolvedValue([vote]);
     messagesRepo.find.mockResolvedValue([message]);
     observationsRepo.find.mockResolvedValue([observation]);
     favouriteStations.findAll.mockResolvedValue([favouriteStation]);
@@ -162,6 +173,7 @@ describe('UserDataExportService', () => {
           useValue: subscriptionsRepo,
         },
         { provide: getRepositoryToken(Incident), useValue: incidentsRepo },
+        { provide: getRepositoryToken(IncidentVote), useValue: votesRepo },
         { provide: getRepositoryToken(ChatMessage), useValue: messagesRepo },
         {
           provide: getRepositoryToken(ArrivalObservation),
@@ -235,6 +247,13 @@ describe('UserDataExportService', () => {
         createdAt: CREATED,
       },
     ]);
+    expect(data.incidentVotes).toEqual([
+      {
+        incidentId: vote.incidentId,
+        vote: TIncidentVote.USEFUL,
+        createdAt: CREATED,
+      },
+    ]);
     expect(data.chatMessages).toEqual([
       {
         messageId: message.messageId,
@@ -267,6 +286,7 @@ describe('UserDataExportService', () => {
       devicesRepo,
       subscriptionsRepo,
       incidentsRepo,
+      votesRepo,
       messagesRepo,
       observationsRepo,
     ]) {

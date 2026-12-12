@@ -13,6 +13,7 @@ import { Stop } from '../../database/entities/gtfs/stop.entity';
 import { TDataSource } from '../../database/enums';
 import { CreateIncidentDto } from './dto/create-incident.dto';
 import { IncidentResponseDto } from './dto/incident-response.dto';
+import { IncidentVotesResponseDto } from './dto/incident-votes-response.dto';
 import { ListIncidentsQueryDto } from './dto/list-incidents-query.dto';
 import { UpdateIncidentDto } from './dto/update-incident.dto';
 import { IncidentStatus } from './enums/incident-status.enum';
@@ -22,6 +23,7 @@ import {
   resolveValidity,
   statusWhere,
 } from './helpers/incident-validity.helper';
+import { IncidentVotesService } from './incident-votes.service';
 import { MAX_INCIDENTS_PER_LIST } from './incidents.constants';
 
 /** The fields of an incident that its author can change. */
@@ -35,6 +37,7 @@ type IncidentChanges = Partial<
  */
 function toResponse(
   incident: Incident,
+  votes: IncidentVotesResponseDto,
   userId: string | null,
   now: Date,
 ): IncidentResponseDto {
@@ -61,6 +64,7 @@ function toResponse(
     endsAt: incident.endsAt,
     createdAt: incident.createdAt,
     isMine: userId !== null && incident.userId === userId,
+    votes,
   };
 }
 
@@ -71,6 +75,7 @@ export class IncidentsService {
     private readonly incidentsRepo: Repository<Incident>,
     @InjectRepository(Route) private readonly routesRepo: Repository<Route>,
     @InjectRepository(Stop) private readonly stopsRepo: Repository<Stop>,
+    private readonly votesService: IncidentVotesService,
   ) {}
 
   /** Incidents in a state (ACTIVE by default), the latest first. */
@@ -93,7 +98,7 @@ export class IncidentsService {
       order: { startsAt: 'DESC' },
       take: MAX_INCIDENTS_PER_LIST,
     });
-    return incidents.map((incident) => toResponse(incident, userId, now));
+    return this.toResponses(incidents, userId, now);
   }
 
   /** Incidents the user reported, in any state, the latest first. */
@@ -105,7 +110,7 @@ export class IncidentsService {
       order: { startsAt: 'DESC' },
       take: MAX_INCIDENTS_PER_LIST,
     });
-    return incidents.map((incident) => toResponse(incident, userId, now));
+    return this.toResponses(incidents, userId, now);
   }
 
   async findOne(
@@ -119,7 +124,8 @@ export class IncidentsService {
     if (!incident) {
       throw notFound(incidentId);
     }
-    return toResponse(incident, userId, new Date());
+    const [response] = await this.toResponses([incident], userId, new Date());
+    return response;
   }
 
   /**
@@ -187,6 +193,21 @@ export class IncidentsService {
     } else {
       await this.incidentsRepo.update({ incidentId, userId }, { endsAt: now });
     }
+  }
+
+  /** The incidents as the API returns them, with their votes. */
+  private async toResponses(
+    incidents: Incident[],
+    userId: string | null,
+    now: Date,
+  ): Promise<IncidentResponseDto[]> {
+    const votes = await this.votesService.findFor(
+      incidents.map(({ incidentId }) => incidentId),
+      userId,
+    );
+    return incidents.map((incident, i) =>
+      toResponse(incident, votes[i], userId, now),
+    );
   }
 
   /**
