@@ -14,6 +14,8 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import type { User } from '../../database/entities/user/user.entity';
+import { AccountBlockedException } from '../moderation/account-blocked.exception';
+import { BlocksService } from '../moderation/blocks.service';
 import { IncidentsController } from './incidents.controller';
 import { IncidentsService } from './incidents.service';
 
@@ -49,6 +51,8 @@ describe('IncidentsController', () => {
     close: jest.fn(),
   };
 
+  const blocks = { assertNotBlocked: jest.fn() };
+
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [
@@ -62,6 +66,7 @@ describe('IncidentsController', () => {
       providers: [
         TestJwtAuth,
         { provide: IncidentsService, useValue: service },
+        { provide: BlocksService, useValue: blocks },
       ],
     }).compile();
 
@@ -184,5 +189,50 @@ describe('IncidentsController', () => {
   it('closes an incident of the caller', async () => {
     await http().delete(`/incidents/${INCIDENT}`).set(auth()).expect(204);
     expect(service.close).toHaveBeenCalledWith(marta.userId, INCIDENT);
+  });
+
+  describe('with a blocked account', () => {
+    const restriction = {
+      reason: 'Spam',
+      blockedAt: new Date('2026-12-12T08:00:00Z'),
+      blockedUntil: null,
+    };
+
+    beforeEach(() => {
+      blocks.assertNotBlocked.mockRejectedValue(
+        new AccountBlockedException(restriction),
+      );
+    });
+
+    it.each([
+      ['post', '/incidents', 'create'],
+      ['patch', `/incidents/${INCIDENT}`, 'update'],
+    ] as const)(
+      'answers 403 account_blocked to %s %s',
+      async (method, path, handler) => {
+        const { body } = await http()
+          [method](path)
+          .set(auth())
+          .send({ type: 'DELAY', description: 'Retraso', routeId: LINE })
+          .expect(403);
+        expect(body).toMatchObject({
+          statusCode: 403,
+          errorCode: 'account_blocked',
+          restriction: {
+            reason: 'Spam',
+            blockedAt: '2026-12-12T08:00:00.000Z',
+            blockedUntil: null,
+          },
+        });
+        expect(blocks.assertNotBlocked).toHaveBeenCalledWith(marta.userId);
+        expect(service[handler]).not.toHaveBeenCalled();
+      },
+    );
+
+    it('can still read, and close what it reported', async () => {
+      service.findMine.mockResolvedValue([]);
+      await http().get('/me/incidents').set(auth()).expect(200);
+      await http().delete(`/incidents/${INCIDENT}`).set(auth()).expect(204);
+    });
   });
 });

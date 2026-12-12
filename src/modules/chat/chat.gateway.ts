@@ -18,6 +18,7 @@ import type { Namespace, Socket } from 'socket.io';
 import type { ChatMessage } from '../../database/entities/community/chat-message.entity';
 import type { User } from '../../database/entities/user/user.entity';
 import { Auth } from '../auth/decorators/auth.decorator';
+import { BlocksService } from '../moderation/blocks.service';
 import { ChatRateLimiter } from './chat-rate-limiter';
 import { ChatWsExceptionFilter } from './chat-ws-exception.filter';
 import {
@@ -52,6 +53,7 @@ export class ChatGateway implements OnGatewayConnection {
     private readonly chatService: ChatService,
     private readonly rateLimiter: ChatRateLimiter,
     private readonly wsAuthenticator: WsAuthenticator,
+    private readonly blocks: BlocksService,
   ) {}
 
   /**
@@ -115,6 +117,8 @@ export class ChatGateway implements OnGatewayConnection {
         { errorCode: ChatErrorCode.NOT_IN_ROOM },
       );
     }
+    // Checked on every message: a block also stops the open sockets
+    await this.blocks.assertNotBlocked(user.userId);
     this.rateLimiter.consume(user.userId, dto.routeId, dto.content);
     const message = await this.chatService.create(user.userId, dto);
     this.rateLimiter.remember(user.userId, dto.routeId, dto.content);

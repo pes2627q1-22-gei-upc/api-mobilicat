@@ -12,6 +12,7 @@
     "prepare": "husky",
     "build": "nest build",
     "deploy": "nest deploy",
+    "user:role": "node dist/scripts/set-role.js",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "start": "nest start",

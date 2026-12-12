@@ -3,13 +3,18 @@ import {
   TDataSource,
   TIdentityProvider,
   TIncident,
+  TIncidentValidation,
   TPlatform,
+  TReportReason,
+  TReportStatus,
+  TReportTarget,
   TSubscription,
 } from '../../../database/enums';
 import { UserResponseDto } from '../../auth/dto/user-response.dto';
 import { FavouriteLineResponseDto } from '../../favourite-lines/dto/favourite-line-response.dto';
 import { FavouriteRouteResponseDto } from '../../favourite-routes/dto/favourite-route-response.dto';
 import { FavouriteStationResponseDto } from '../../favourite-stations/dto/favourite-station-response.dto';
+import { BlockAppealResponseDto } from '../../moderation/dto/moderation-status-response.dto';
 
 export class SettingsExportDto {
   @ApiProperty({ example: 'ca' })
@@ -100,6 +105,9 @@ export class IncidentExportDto {
   @ApiProperty()
   description: string;
 
+  @ApiProperty({ enum: TIncidentValidation, enumName: 'TIncidentValidation' })
+  validation: TIncidentValidation;
+
   @ApiProperty({ format: 'date-time' })
   startsAt: Date;
 
@@ -151,6 +159,46 @@ export class ArrivalObservationExportDto {
 
   @ApiProperty()
   isValidated: boolean;
+}
+
+export class ContentReportExportDto {
+  @ApiProperty({ format: 'uuid' })
+  reportId: string;
+
+  @ApiProperty({ enum: TReportTarget, enumName: 'TReportTarget' })
+  targetType: TReportTarget;
+
+  @ApiProperty({ format: 'uuid' })
+  targetId: string;
+
+  @ApiProperty({ enum: TReportReason, enumName: 'TReportReason' })
+  reason: TReportReason;
+
+  @ApiProperty({ type: String, nullable: true })
+  comment: string | null;
+
+  @ApiProperty({ enum: TReportStatus, enumName: 'TReportStatus' })
+  status: TReportStatus;
+
+  @ApiProperty({ format: 'date-time' })
+  createdAt: Date;
+}
+
+export class BlockExportDto {
+  @ApiProperty({ type: String, nullable: true })
+  reason: string | null;
+
+  @ApiProperty({ format: 'date-time' })
+  blockedAt: Date;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  blockedUntil: Date | null;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  liftedAt: Date | null;
+
+  @ApiProperty({ type: BlockAppealResponseDto, isArray: true })
+  appeals: BlockAppealResponseDto[];
 }
 
 /**
@@ -224,4 +272,18 @@ export class UserDataExportDto {
     description: 'Arrivals the user reported',
   })
   arrivalObservations: ArrivalObservationExportDto[];
+
+  @ApiProperty({
+    type: ContentReportExportDto,
+    isArray: true,
+    description: 'Content of other users that the user reported',
+  })
+  contentReports: ContentReportExportDto[];
+
+  @ApiProperty({
+    type: BlockExportDto,
+    isArray: true,
+    description: 'Blocks of the account, with the requests to lift them',
+  })
+  blocks: BlockExportDto[];
 }

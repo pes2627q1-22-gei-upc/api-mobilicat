@@ -3,17 +3,23 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { UserIdentity } from '../../database/entities/auth/user-identity.entity';
 import { ArrivalObservation } from '../../database/entities/community/arrival-observation.entity';
 import { ChatMessage } from '../../database/entities/community/chat-message.entity';
+import { ContentReport } from '../../database/entities/community/content-report.entity';
 import { Incident } from '../../database/entities/community/incident.entity';
+import { UserBlock } from '../../database/entities/community/user-block.entity';
 import { DeviceToken } from '../../database/entities/user/device-token.entity';
 import { UserAvatar } from '../../database/entities/user/user-avatar.entity';
 import { UserSettings } from '../../database/entities/user/user-settings.entity';
 import { UserSubscription } from '../../database/entities/user/user-subscription.entity';
 import type { User } from '../../database/entities/user/user.entity';
 import {
+  TAppealStatus,
   TDataSource,
   TIdentityProvider,
   TIncident,
   TPlatform,
+  TReportReason,
+  TReportStatus,
+  TReportTarget,
   TSubscription,
 } from '../../database/enums';
 import { FavouriteLinesService } from '../favourite-lines/favourite-lines.service';
@@ -117,6 +123,37 @@ const observation = {
   isValidated: false,
 };
 
+const report = {
+  reportId: '11b2c3d4-0000-4000-8000-000000000001',
+  reporterId: USER,
+  targetType: TReportTarget.CHAT_MESSAGE,
+  targetId: '21b2c3d4-0000-4000-8000-000000000001',
+  // Someone else's data: not in the export
+  content: 'Compra seguidors',
+  authorId: '31b2c3d4-0000-4000-8000-000000000001',
+  reason: TReportReason.SPAM,
+  comment: null,
+  status: TReportStatus.PENDING,
+  createdAt: CREATED,
+};
+
+const appeal = {
+  appealId: '41b2c3d4-0000-4000-8000-000000000001',
+  status: TAppealStatus.PENDING,
+  message: 'Ha estat un malentès',
+  createdAt: CREATED,
+  resolution: null,
+};
+
+const block = {
+  userId: USER,
+  reason: 'Spam',
+  blockedAt: CREATED,
+  blockedUntil: null,
+  liftedAt: null,
+  appeals: [{ ...appeal, resolvedById: null }],
+};
+
 const favouriteStation = { stationId: STOP, name: 'Casa' };
 const favouriteLine = { routeId: ROUTE, name: 'Al cole' };
 const favouriteRoute = { favouriteRouteId: 'r1', name: 'A la feina' };
@@ -132,6 +169,8 @@ describe('UserDataExportService', () => {
   const incidentsRepo = repo();
   const messagesRepo = repo();
   const observationsRepo = repo();
+  const reportsRepo = repo();
+  const blocksRepo = repo();
   const favouriteStations = { findAll: jest.fn() };
   const favouriteLines = { findAll: jest.fn() };
   const favouriteRoutes = { findAll: jest.fn() };
@@ -146,6 +185,8 @@ describe('UserDataExportService', () => {
     incidentsRepo.find.mockResolvedValue([incident]);
     messagesRepo.find.mockResolvedValue([message]);
     observationsRepo.find.mockResolvedValue([observation]);
+    reportsRepo.find.mockResolvedValue([report]);
+    blocksRepo.find.mockResolvedValue([block]);
     favouriteStations.findAll.mockResolvedValue([favouriteStation]);
     favouriteLines.findAll.mockResolvedValue([favouriteLine]);
     favouriteRoutes.findAll.mockResolvedValue([favouriteRoute]);
@@ -167,6 +208,8 @@ describe('UserDataExportService', () => {
           provide: getRepositoryToken(ArrivalObservation),
           useValue: observationsRepo,
         },
+        { provide: getRepositoryToken(ContentReport), useValue: reportsRepo },
+        { provide: getRepositoryToken(UserBlock), useValue: blocksRepo },
         { provide: FavouriteStationsService, useValue: favouriteStations },
         { provide: FavouriteLinesService, useValue: favouriteLines },
         { provide: FavouriteRoutesService, useValue: favouriteRoutes },
@@ -255,6 +298,26 @@ describe('UserDataExportService', () => {
         isValidated: false,
       },
     ]);
+    expect(data.contentReports).toEqual([
+      {
+        reportId: report.reportId,
+        targetType: TReportTarget.CHAT_MESSAGE,
+        targetId: report.targetId,
+        reason: TReportReason.SPAM,
+        comment: null,
+        status: TReportStatus.PENDING,
+        createdAt: CREATED,
+      },
+    ]);
+    expect(data.blocks).toEqual([
+      {
+        reason: 'Spam',
+        blockedAt: CREATED,
+        blockedUntil: null,
+        liftedAt: null,
+        appeals: [appeal],
+      },
+    ]);
   });
 
   it('reads only the rows of the user', async () => {
@@ -269,11 +332,15 @@ describe('UserDataExportService', () => {
       incidentsRepo,
       messagesRepo,
       observationsRepo,
+      blocksRepo,
     ]) {
       expect(find).toHaveBeenCalledWith(
         expect.objectContaining({ where: { userId: USER } }),
       );
     }
+    expect(reportsRepo.find).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { reporterId: USER } }),
+    );
     expect(favouriteStations.findAll).toHaveBeenCalledWith(USER);
     expect(favouriteLines.findAll).toHaveBeenCalledWith(USER);
     expect(favouriteRoutes.findAll).toHaveBeenCalledWith(USER);
