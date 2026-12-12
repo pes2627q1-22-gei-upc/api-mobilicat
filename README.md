@@ -115,6 +115,7 @@ Es defineixen a `.env` (que no es puja mai a git). La plantilla és [`.env.examp
 | `OTP_URL`                 | Sí          | —           | URL base d'OpenTripPlanner, sense `/otp` (`http://localhost:8080`)         |
 | `OTP_TIMEOUT_MS`          | No          | `10000`     | Temps màxim de cada petició a OTP, en mil·lisegons                         |
 | `OTP_SYNC_ENABLED`        | No          | `true`      | Sincronitza les dades estàtiques d'OTP a la BD (03:00 i 15:00)             |
+| `DELAY_HISTORY_ENABLED`   | No          | `true`      | Desa cada 2 minuts el retard real de les sortides amb temps real           |
 | `GEOCODING_PROVIDER`      | No          | `icgc`      | Geocodificador de `/geocoding`; de moment només `icgc`                     |
 | `GEOCODING_URL`           | No          | ICGC        | URL base del geocodificador (`https://eines.icgc.cat/geocodificador`)      |
 | `GEOCODING_TIMEOUT_MS`    | No          | `3000`      | Temps màxim de cada petició al geocodificador, en mil·lisegons             |
@@ -137,6 +138,18 @@ L'API fa servir una instància d'[OpenTripPlanner](https://www.opentripplanner.o
 - Si una agència, línia o parada desapareix d'OTP, no s'esborra (s'esborrarien en cascada dades com els missatges de xat d'una parada): només surt un avís al log. Les parades que ja no són a OTP es queden sense línies.
 
 Dins de Docker, `compose.yml` apunta `OTP_URL` a `http://host.docker.internal:8080`, és a dir, a l'OTP que corre a l'ordinador.
+
+### Històric de retards
+
+El mòdul `src/modules/delays/` (US #33) desa els retards reals a `delay_history` per preveure els de les sortides sense temps real:
+
+- Cada 2 minuts, `DelayCollectorService` demana a OTP les sortides dels 5 minuts següents dels operadors amb temps real (Renfe, FGC, AMB i TMB). Els operadors només publiquen previsions: com a retard real es pren l'última d'abans que marxi, de 2 minuts abans com a molt.
+- Hi ha una fila per línia, parada, dia de la setmana i franja de 2 hores, amb els últims 30 retards en segons. Així la taula no creix sense límit i la previsió segueix com va la línia ara.
+- No es desen els retards de més d'una hora (són errors del feed) ni les sortides cancel·lades.
+- El retard previst (`DelayPredictionService`) és la mediana dels retards del grup més concret amb 10 sortides o més: mateixa línia, parada, dia i franja; si no, qualsevol dia a la mateixa franja; si no, qualsevol hora. Si no n'hi ha prou, no hi ha previsió.
+- `GET /delays/:agencyId/:routeId/:stopId?at=` retorna el retard previst d'una línia en una parada. `GET /departures` i `GET /routes` ja el porten a `expectedDelay` (`seconds`, `sampleSize` i `basis`) quan no hi ha temps real, i les hores no l'inclouen.
+- L'històric comença quan es desplega: no hi ha dades anteriors. Els valors són a `delays.constants.ts`.
+- Com els límits del xat, compta que l'API és una sola instància. Amb més d'una, només una hauria de tenir `DELAY_HISTORY_ENABLED=true`.
 
 ### Geocodificació
 

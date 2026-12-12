@@ -5,9 +5,11 @@ import {
 } from '@nestjs/common';
 import type { OtpItinerary } from '../otp/interfaces/otp-plan.interface';
 import { OtpService } from '../otp/otp.service';
+import { DelayPredictionService } from '../delays/delay-prediction.service';
 import { RoutesQueryDto } from './dto/routes-query.dto';
 import type { RouteResponseDto } from './dto/route-response.dto';
 import { RoutesResponseDto } from './dto/routes-response.dto';
+import { StretchMode } from './enums/stretch-mode.enum';
 import { toRoute, UnsupportedItineraryError } from './helpers/itinerary.mapper';
 import { collectOtpIds } from './helpers/otp-id-lookup';
 import {
@@ -27,6 +29,7 @@ export class RoutesService {
   constructor(
     private readonly otpService: OtpService,
     private readonly routeIds: RouteIdsService,
+    private readonly predictions: DelayPredictionService,
   ) {}
 
   /**
@@ -73,12 +76,37 @@ export class RoutesService {
       );
     }
 
-    return {
-      routes: routes
-        .filter((route) => usesOnly(route, query.modes))
-        .sort(compareRoutes(query.timePreference))
-        .slice(0, query.limit),
-    };
+    const best = routes
+      .filter((route) => usesOnly(route, query.modes))
+      .sort(compareRoutes(query.timePreference))
+      .slice(0, query.limit);
+    await this.addExpectedDelays(best);
+    return { routes: best };
+  }
+
+  /** The usual delay of the lines without realtime, with one query. */
+  private async addExpectedDelays(routes: RouteResponseDto[]): Promise<void> {
+    const calls = routes
+      .flatMap(({ stretches }) => stretches)
+      .flatMap((stretch) =>
+        stretch.mode === StretchMode.PUBLIC_TRANSPORT &&
+        !stretch.realtime &&
+        stretch.routeId &&
+        stretch.from.stopId
+          ? [
+              {
+                stretch,
+                routeId: stretch.routeId,
+                stopId: stretch.from.stopId,
+                scheduledAt: new Date(stretch.scheduledStartTime),
+              },
+            ]
+          : [],
+      );
+    const delays = await this.predictions.predict(calls);
+    calls.forEach(({ stretch }, index) => {
+      stretch.expectedDelay = delays[index];
+    });
   }
 
   /** One OTP search, with the 503 reworded so it does not name OTP. */

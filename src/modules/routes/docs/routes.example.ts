@@ -1,3 +1,4 @@
+import { DelayBasis } from '../../delays/enums/delay-basis.enum';
 import { TRoute } from '../../../database/enums';
 import { AlertResponseDto } from '../dto/alert-response.dto';
 import { PlaceResponseDto } from '../dto/place-response.dto';
@@ -180,6 +181,7 @@ export const ROUTES_EXAMPLE: RoutesResponseDto = {
           scheduledStartTime: '2026-11-12T07:36:30Z',
           scheduledEndTime: '2026-11-12T07:42:30Z',
           realtime: true,
+          expectedDelay: null,
           durationSeconds: 360,
           distanceMeters: 2650,
           from: jaumeI,
@@ -248,6 +250,11 @@ export const ROUTES_EXAMPLE: RoutesResponseDto = {
           scheduledStartTime: '2026-11-12T07:50:00Z',
           scheduledEndTime: '2026-11-12T07:51:30Z',
           realtime: false,
+          expectedDelay: {
+            seconds: 70,
+            sampleSize: 30,
+            basis: DelayBasis.WEEKDAY_AND_TIME,
+          },
           durationSeconds: 90,
           distanceMeters: 760,
           from: verdaguerL5,
