@@ -25,6 +25,7 @@ import {
 import { ParseCanonicalUuidPipe } from '../../common/pipes/parse-canonical-uuid.pipe';
 import { Auth } from '../auth/decorators/auth.decorator';
 import { AuthUser } from '../auth/decorators/auth-user.decorator';
+import { AuthParticipant } from '../moderation/decorators/auth-participant.decorator';
 import { CreateIncidentDto } from './dto/create-incident.dto';
 import { IncidentResponseDto } from './dto/incident-response.dto';
 import { IncidentVotesResponseDto } from './dto/incident-votes-response.dto';
@@ -88,7 +89,7 @@ export class IncidentsController {
   }
 
   @Post('incidents')
-  @Auth()
+  @AuthParticipant()
   @ApiOperation({
     summary: 'Report an incident',
     description:
@@ -110,14 +111,16 @@ export class IncidentsController {
   }
 
   @Patch(`incidents/:${ID}`)
-  @Auth()
+  @AuthParticipant()
   @ApiOperation({
     summary: 'Edit my incident',
     description: 'Changes its type, description and/or end, before it ends.',
   })
   @ApiOkResponse({ type: IncidentResponseDto })
   @ApiBadRequestResponse({ description: 'Invalid id, body or end' })
-  @ApiForbiddenResponse({ description: 'Not reported by the caller' })
+  @ApiForbiddenResponse({
+    description: 'Not reported by the caller, or blocked account',
+  })
   @ApiNotFoundResponse({ description: 'No incident with that id' })
   @ApiConflictResponse({ description: 'The incident has already ended' })
   update(
@@ -149,7 +152,7 @@ export class IncidentsController {
   }
 
   @Put(`incidents/:${ID}/vote`)
-  @Auth()
+  @AuthParticipant()
   @ApiOperation({
     summary: 'Vote an incident',
     description:
@@ -159,7 +162,7 @@ export class IncidentsController {
   @ApiOkResponse({ type: IncidentVotesResponseDto })
   @ApiBadRequestResponse({ description: 'Invalid id or vote' })
   @ApiForbiddenResponse({
-    description: 'Reported by the caller, or official',
+    description: 'Reported by the caller, official, or blocked account',
   })
   @ApiNotFoundResponse({ description: 'No incident with that id' })
   vote(

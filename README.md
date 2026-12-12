@@ -164,6 +164,16 @@ El mòdul `src/modules/auth/` fa servir [`@nestjs/authentication`](https://githu
 findFavourites(@AuthUser('userId') userId: string) { ... }
 ```
 
+Cada compte té un rol (`users.role`): `USER` (per defecte) o `ADMIN`. `@AuthRoles(TRole.ADMIN)` és com `@Auth()` però només deixa passar aquest rol: sense token respon 401 i amb el token d'un altre rol, 403. El rol es llegeix de la BD a cada petició, així que treure'l té efecte a l'instant.
+
+El rol no es pot canviar per l'API, ni s'assigna per l'email en registrar-se (el registre no el verifica). Es dona a un compte que ja existeix, des del servidor:
+
+```bash
+npm run user:role -- <nickname o email> ADMIN                                # o USER, per treure'l
+docker compose exec api npm run user:role -- <nickname o email> ADMIN        # amb Docker
+node dist/scripts/set-role.js <nickname o email> ADMIN                       # a producció
+```
+
 El compte propi és a `/me` (mòdul `src/modules/users/`):
 
 - `GET /me` el retorna, amb la reputació (vegeu més avall). `PATCH /me` canvia només els camps enviats: `nickname`, `email`, `preferredName`, `bio` (fins a 160 caràcters) i `birthDate` (`YYYY-MM-DD`, de l'1-1-1900 fins avui). Amb `null`, la `bio` i la `birthDate` s'esborren. Un `nickname` o un `email` que ja té un altre compte respon 409. Les velocitats (`walkingSpeed`, `bikingSpeed`) també es retornen, però es canvien amb `PATCH /me/preferences`.
@@ -231,6 +241,7 @@ El servidor emet `message:new` amb el missatge a la resta de la sala (qui l'envi
 | 400        | `invalid_payload`   | El payload no és vàlid (`message` és la llista d'errors, com per HTTP)                |
 | 401        | (de l'autenticació) | `message:send` sense token o amb un token caducat                                     |
 | 403        | `not_in_room`       | `message:send` a un xat on el socket no ha fet `room:join`                            |
+| 403        | `account_blocked`   | El compte està bloquejat. L'error porta la `restriction` (motiu i dates)              |
 | 404        | `chat_not_found`    | La línia no existeix                                                                  |
 | 409        | `duplicate_message` | El mateix text que l'últim missatge de l'usuari en aquest xat, fa menys de 60 s       |
 | 429        | `rate_limited`      | Més de 5 missatges en 10 s o de 20 en un minut. `retryAfterMs` diu quan es pot tornar |
@@ -246,6 +257,37 @@ final socket = io('$apiUrl/chat', OptionBuilder()
 - El token es comprova en connectar i a cada `message:send`. Quan caduca (`JWT_ACCESS_EXPIRES_IN`), `message:send` respon 401: l'app ha de fer `POST /auth/refresh`, posar el token nou a `socket.auth`, reconnectar, tornar a fer `room:join` i reenviar el missatge.
 - Els límits es compten en memòria, que n'hi ha prou mentre l'API sigui una sola instància. Amb més d'una, els comptadors haurien d'anar a Redis i socket.io hauria de fer servir `@socket.io/redis-adapter`.
 - El socket accepta els mateixos orígens que la resta de l'API (`CORS_ORIGINS`).
+
+### Denúncies i comptes bloquejats
+
+El mòdul `src/modules/moderation/` (US #276):
+
+- `POST /reports` (`{ targetType, targetId, reason, comment? }`) denuncia un missatge del xat (`CHAT_MESSAGE`) o una incidència (`INCIDENT`). Respon 404 si el contingut no existeix, 403 si és propi i 409 si ja l'havia denunciat. La denúncia guarda una còpia del text, per si l'autor l'esborra abans que algú la revisi.
+- `GET /me/moderation` diu si el compte està bloquejat (`restriction`: motiu, des de quan i fins quan) i la darrera sol·licitud per treure el bloqueig (`blockAppeal`).
+- `POST /me/block-appeal` (`{ message }`) demana que el treguin. Només n'hi pot haver una de pendent.
+
+Un compte bloquejat no pot publicar res: ni missatges al xat, ni incidències, ni denúncies, i tampoc no pot votar incidències. La resta de l'API li funciona igual, i pot esborrar el que havia escrit. Aquestes rutes porten `@AuthParticipant()` en lloc de `@Auth()` i responen 403 amb `errorCode: "account_blocked"` i la `restriction`; `message:send` respon el mateix a l'ack. El bloqueig es comprova a cada petició i a cada missatge, també als sockets que ja eren oberts.
+
+### Panell d'administració
+
+El mòdul `src/modules/admin/` (US #283) és l'API del panell web de l'app (`/admin`). Totes les rutes porten `@AuthRoles(TRole.ADMIN)`: vegeu [Autenticació](#autenticació) per donar el rol a un compte. Les llistes es paginen amb `page` i `limit` (20 per defecte, fins a 100) i retornen `{ items, total }`.
+
+| Ruta                                               | Què fa                                                                                                    |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `GET /admin/summary`                               | Quantes denúncies i sol·licituds hi ha pendents, comptes bloquejats i incidències actives                 |
+| `GET /admin/reports?status=`                       | Continguts denunciats (`PENDING` per defecte). Cada contingut surt un cop, amb totes les seves denúncies  |
+| `POST /admin/reports/resolve`                      | Decideix totes les denúncies pendents d'un contingut: `REMOVE` l'esborra i `KEEP` el deixa                |
+| `GET /admin/users?search=&blocked=`                | Comptes, amb el bloqueig vigent i quants continguts se'ls han esborrat                                    |
+| `POST /admin/users/:userId/block`                  | Bloqueja un compte, amb `reason` i `blockedUntil` opcionals. 403 si és administrador, 409 si ja ho estava |
+| `DELETE /admin/users/:userId/block`                | El desbloqueja i accepta la sol·licitud pendent, si en té                                                 |
+| `GET /admin/appeals?status=`                       | Sol·licituds per treure un bloqueig (`PENDING` per defecte, les més antigues primer)                      |
+| `POST /admin/appeals/:id/resolve`                  | Les respon (`{ accept, resolution? }`). Acceptar-la desbloqueja el compte                                 |
+| `GET /admin/incidents?status=&validation=&search=` | Incidències (`ACTIVE` per defecte) amb qui les ha informat                                                |
+| `POST /admin/incidents/:id/close`                  | Acaba ara una incidència activa; queda a l'historial                                                      |
+| `POST /admin/incidents/:id/validation`             | Confirma (`CONFIRMED`) o descarta (`DISMISSED`) la d'un usuari i decideix les seves denúncies             |
+| `DELETE /admin/incidents/:id`                      | L'esborra del tot i tanca les seves denúncies                                                             |
+
+Quan s'esborra un missatge del xat, desapareix també de les pantalles que el tenen obert (`message:deleted`).
 
 ## Scripts disponibles
 
@@ -266,6 +308,7 @@ final socket = io('$apiUrl/chat', OptionBuilder()
 | `npm run test:cov`           | Tests unitaris amb informe de cobertura (`coverage/`)                            |
 | `npm run test:debug`         | Tests unitaris amb el depurador activat                                          |
 | `npm run test:e2e`           | Tests end-to-end contra la BD real                                               |
+| `npm run user:role`          | Canvia el rol d'un compte (`-- <nickname o email> ADMIN`); cal haver compilat    |
 | `npm run typeorm`            | CLI de TypeORM amb el `data-source` del projecte                                 |
 | `npm run migration:generate` | Genera una migració a partir dels canvis a les entitats                          |
 | `npm run migration:create`   | Crea una migració buida                                                          |
@@ -334,8 +377,10 @@ src/
 ├── database/                # connexió TypeORM, data-source.ts (CLI) i migrations/
 ├── common/                  # codi compartit (configuració global de l'app: CORS, validació, Swagger...)
 └── modules/
+    ├── admin/               # API del panell d'administració (/admin)
     ├── chat/                # xat de les línies (GET i DELETE /chat/messages, socket.io a /chat)
     ├── health/              # GET /health (PostgreSQL + PostGIS)
+    ├── moderation/          # denúncies i comptes bloquejats
     ├── otp/                 # client HTTP d'OpenTripPlanner (GraphQL)
     ├── providers/           # GET /providers (agències)
     ├── stops/               # GET /stops (parades, amb filtre per proximitat)

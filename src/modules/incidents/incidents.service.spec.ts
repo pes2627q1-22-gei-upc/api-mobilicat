@@ -6,10 +6,16 @@ import {
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { Not } from 'typeorm';
 import { Incident } from '../../database/entities/community/incident.entity';
 import { Route } from '../../database/entities/gtfs/route.entity';
 import { Stop } from '../../database/entities/gtfs/stop.entity';
-import { TDataSource, TIncident, TIncidentVote } from '../../database/enums';
+import {
+  TDataSource,
+  TIncident,
+  TIncidentValidation,
+  TIncidentVote,
+} from '../../database/enums';
 import { IncidentStatus } from './enums/incident-status.enum';
 import { statusWhere } from './helpers/incident-validity.helper';
 import { IncidentVotesService } from './incident-votes.service';
@@ -44,6 +50,7 @@ function incident(fields: Partial<Incident> = {}): Incident {
     },
     userId: MARTA,
     description: 'Retraso de 15 minutos',
+    validation: TIncidentValidation.UNCONFIRMED,
     startsAt: new Date('2026-11-27T11:30:00Z'),
     endsAt: new Date('2026-11-27T13:30:00Z'),
     createdAt: new Date('2026-11-27T11:30:05Z'),
@@ -104,7 +111,11 @@ describe('IncidentsService', () => {
       const result = await service.findAll({}, null);
 
       expect(incidentsRepo.find).toHaveBeenCalledWith({
-        where: statusWhere(IncidentStatus.ACTIVE, NOW),
+        // Never the ones an administrator dismissed
+        where: statusWhere(IncidentStatus.ACTIVE, NOW).map((condition) => ({
+          ...condition,
+          validation: Not(TIncidentValidation.DISMISSED),
+        })),
         relations: { location: true },
         order: { startsAt: 'DESC' },
         take: 100,
@@ -115,6 +126,7 @@ describe('IncidentsService', () => {
           type: TIncident.DELAY,
           source: TDataSource.COMMUNITY,
           status: IncidentStatus.ACTIVE,
+          validation: TIncidentValidation.UNCONFIRMED,
           agencyId: TMB,
           routeId: V15,
           stopId: STOP,
@@ -142,7 +154,12 @@ describe('IncidentsService', () => {
         null,
       );
 
-      const filters = { routeId: V15, locationId: STOP, type: 'DETOUR' };
+      const filters = {
+        routeId: V15,
+        locationId: STOP,
+        type: 'DETOUR',
+        validation: Not(TIncidentValidation.DISMISSED),
+      };
       expect(incidentsRepo.find).toHaveBeenCalledWith(
         expect.objectContaining({
           where: statusWhere(IncidentStatus.ACTIVE, NOW).map((condition) => ({
@@ -216,6 +233,20 @@ describe('IncidentsService', () => {
       await expect(service.findOne(INCIDENT, null)).resolves.toMatchObject({
         incidentId: INCIDENT,
       });
+    });
+
+    it('returns a dismissed one only to its author', async () => {
+      const dismissed = incident({ validation: TIncidentValidation.DISMISSED });
+      incidentsRepo.findOne.mockResolvedValue(dismissed);
+
+      await expect(service.findOne(INCIDENT, MARTA)).resolves.toMatchObject({
+        validation: 'DISMISSED',
+      });
+      for (const other of [JORDI, null]) {
+        await expect(service.findOne(INCIDENT, other)).rejects.toThrow(
+          NotFoundException,
+        );
+      }
     });
 
     it('throws NotFound for an unknown id', async () => {
@@ -339,6 +370,22 @@ describe('IncidentsService', () => {
           description: 'Retraso de 30 minutos',
           endsAt: new Date('2026-11-27T15:00:00Z'),
         },
+      );
+    });
+
+    it.each([
+      ['a new text', { description: 'Cortada' }, { validation: 'UNCONFIRMED' }],
+      ['the same text', { description: 'Retraso de 15 minutos' }, {}],
+    ])('a confirmed one, with %s', async (_, body, reset) => {
+      const confirmed = incident({ validation: TIncidentValidation.CONFIRMED });
+      incidentsRepo.findOneBy.mockResolvedValue(confirmed);
+      incidentsRepo.findOne.mockResolvedValue(confirmed);
+
+      await service.update(MARTA, INCIDENT, body);
+
+      expect(incidentsRepo.update).toHaveBeenCalledWith(
+        { incidentId: INCIDENT, userId: MARTA },
+        { ...body, ...reset },
       );
     });
 

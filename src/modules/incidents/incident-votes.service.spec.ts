@@ -3,7 +3,11 @@ import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { IncidentVote } from '../../database/entities/community/incident-vote.entity';
 import { Incident } from '../../database/entities/community/incident.entity';
-import { TDataSource, TIncidentVote } from '../../database/enums';
+import {
+  TDataSource,
+  TIncidentValidation,
+  TIncidentVote,
+} from '../../database/enums';
 import { IncidentVotesService } from './incident-votes.service';
 
 const MARTA = '6f1c2e3d-0000-4000-8000-000000000001';
@@ -15,6 +19,7 @@ const ofJordi = {
   incidentId: INCIDENT,
   userId: JORDI,
   source: TDataSource.COMMUNITY,
+  validation: TIncidentValidation.UNCONFIRMED,
 };
 
 describe('IncidentVotesService', () => {
@@ -110,6 +115,18 @@ describe('IncidentVotesService', () => {
 
     it('throws NotFound for an unknown incident', async () => {
       incidentsRepo.findOneBy.mockResolvedValue(null);
+
+      await expect(
+        service.vote(MARTA, INCIDENT, TIncidentVote.USEFUL),
+      ).rejects.toThrow(NotFoundException);
+      expect(votesRepo.upsert).not.toHaveBeenCalled();
+    });
+
+    it('throws NotFound for an incident an administrator dismissed', async () => {
+      incidentsRepo.findOneBy.mockResolvedValue({
+        ...ofJordi,
+        validation: TIncidentValidation.DISMISSED,
+      });
 
       await expect(
         service.vote(MARTA, INCIDENT, TIncidentVote.USEFUL),

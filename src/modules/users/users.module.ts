@@ -3,8 +3,10 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { UserIdentity } from '../../database/entities/auth/user-identity.entity';
 import { ArrivalObservation } from '../../database/entities/community/arrival-observation.entity';
 import { ChatMessage } from '../../database/entities/community/chat-message.entity';
+import { ContentReport } from '../../database/entities/community/content-report.entity';
 import { IncidentVote } from '../../database/entities/community/incident-vote.entity';
 import { Incident } from '../../database/entities/community/incident.entity';
+import { UserBlock } from '../../database/entities/community/user-block.entity';
 import { DeviceToken } from '../../database/entities/user/device-token.entity';
 import { UserAvatar } from '../../database/entities/user/user-avatar.entity';
 import { UserSettings } from '../../database/entities/user/user-settings.entity';
@@ -33,6 +35,8 @@ import { UsersService } from './users.service';
       IncidentVote,
       ChatMessage,
       ArrivalObservation,
+      ContentReport,
+      UserBlock,
     ]),
     // Their findAll() gives the favourites of the data export
     FavouriteStationsModule,

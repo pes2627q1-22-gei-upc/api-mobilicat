@@ -7,7 +7,11 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { IncidentVote } from '../../database/entities/community/incident-vote.entity';
 import { Incident } from '../../database/entities/community/incident.entity';
-import { TDataSource, TIncidentVote } from '../../database/enums';
+import {
+  TDataSource,
+  TIncidentValidation,
+  TIncidentVote,
+} from '../../database/enums';
 import { IncidentVotesResponseDto } from './dto/incident-votes-response.dto';
 
 interface VotesRow extends IncidentVotesResponseDto {
@@ -74,7 +78,7 @@ export class IncidentVotesService {
 
   /**
    * Votes an incident as the user, or changes the vote it had. 404 if it does
-   * not exist, 403 if the user reported it or it is official.
+   * not exist or was dismissed, 403 if the user reported it or it is official.
    */
   async vote(
     userId: string,
@@ -84,6 +88,10 @@ export class IncidentVotesService {
     const incident = await this.findIncident(incidentId);
     if (incident.userId === userId) {
       throw new ForbiddenException('You cannot vote your own incident');
+    }
+    // Hidden from everyone but its author, as in IncidentsService.findOne
+    if (incident.validation === TIncidentValidation.DISMISSED) {
+      throw notFound(incidentId);
     }
     if (incident.source !== TDataSource.COMMUNITY) {
       throw new ForbiddenException('Official incidents cannot be voted');
@@ -117,8 +125,12 @@ export class IncidentVotesService {
   private async findIncident(incidentId: string): Promise<Incident> {
     const incident = await this.incidentsRepo.findOneBy({ incidentId });
     if (!incident) {
-      throw new NotFoundException(`Incident ${incidentId} not found`);
+      throw notFound(incidentId);
     }
     return incident;
   }
+}
+
+function notFound(incidentId: string): NotFoundException {
+  return new NotFoundException(`Incident ${incidentId} not found`);
 }
