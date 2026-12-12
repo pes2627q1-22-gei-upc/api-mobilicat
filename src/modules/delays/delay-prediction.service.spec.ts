@@ -100,6 +100,22 @@ describe('DelayPredictionService', () => {
     );
   });
 
+  it('answers the punctuality of a line that exists', async () => {
+    const days = [{ weekday: 1, onTimePercentage: 92, sampleSize: 840 }];
+    query.mockResolvedValue(days);
+    existsBy.mockResolvedValueOnce(true);
+    await expect(service.findPunctuality('tmb', 'l3')).resolves.toEqual({
+      agencyId: 'tmb',
+      routeId: 'l3',
+      days,
+    });
+
+    existsBy.mockResolvedValueOnce(false);
+    await expect(service.findPunctuality('tmb', 'l9')).rejects.toThrow(
+      NotFoundException,
+    );
+  });
+
   it('does not query without calls', async () => {
     await expect(service.predict([])).resolves.toEqual([]);
     expect(query).not.toHaveBeenCalled();

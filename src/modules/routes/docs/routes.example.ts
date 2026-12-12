@@ -6,6 +6,7 @@ import { RoutesResponseDto } from '../dto/routes-response.dto';
 import { AlertCause } from '../enums/alert-cause.enum';
 import { AlertEffect } from '../enums/alert-effect.enum';
 import { AlertSeverity } from '../enums/alert-severity.enum';
+import { ReliabilityFactor, ReliabilityLevel } from '../enums/reliability.enum';
 import { StretchMode } from '../enums/stretch-mode.enum';
 
 // Example answers of GET /routes for the Swagger docs. Request:
@@ -131,6 +132,7 @@ export const ROUTES_EXAMPLE: RoutesResponseDto = {
       distanceMeters: 3100,
       walkDistanceMeters: 0,
       transfers: 0,
+      reliability: null,
       stretches: [
         {
           sequence: 0,
@@ -160,6 +162,17 @@ export const ROUTES_EXAMPLE: RoutesResponseDto = {
       distanceMeters: 4140,
       walkDistanceMeters: 730,
       transfers: 1,
+      reliability: {
+        score: 66,
+        level: ReliabilityLevel.MEDIUM,
+        factors: [
+          { factor: ReliabilityFactor.PUNCTUALITY, value: 90, penalty: 4 },
+          { factor: ReliabilityFactor.TRANSFERS, value: 1, penalty: 5 },
+          { factor: ReliabilityFactor.TRANSFER_MARGIN, value: 150, penalty: 5 },
+          // The strike. The lift does not make the trip slower
+          { factor: ReliabilityFactor.INCIDENTS, value: 1, penalty: 20 },
+        ],
+      },
       stretches: [
         {
           sequence: 0,
@@ -298,6 +311,7 @@ export const ROUTES_EXAMPLE: RoutesResponseDto = {
       distanceMeters: 3230,
       walkDistanceMeters: 330,
       transfers: 0,
+      reliability: null,
       stretches: [
         {
           sequence: 0,

@@ -9,11 +9,29 @@ import {
 import { DelayPredictionService } from './delay-prediction.service';
 import { DelayQueryDto } from './dto/delay-query.dto';
 import { DelayResponseDto } from './dto/delay-response.dto';
+import { LinePunctualityResponseDto } from './dto/line-punctuality-response.dto';
 
 @ApiTags('delays')
 @Controller('delays')
 export class DelaysController {
   constructor(private readonly predictions: DelayPredictionService) {}
+
+  @Get(':agencyId/:routeId')
+  @ApiOperation({
+    summary: 'Punctuality of a line by day of the week',
+    description:
+      'From the latest departures at all its stops. Only the agencies with ' +
+      'realtime have a history.',
+  })
+  @ApiOkResponse({ type: LinePunctualityResponseDto })
+  @ApiBadRequestResponse({ description: 'Invalid id' })
+  @ApiNotFoundResponse({ description: 'The agency has no such line' })
+  findPunctuality(
+    @Param('agencyId', ParseUUIDPipe) agencyId: string,
+    @Param('routeId', ParseUUIDPipe) routeId: string,
+  ): Promise<LinePunctualityResponseDto> {
+    return this.predictions.findPunctuality(agencyId, routeId);
+  }
 
   @Get(':agencyId/:routeId/:stopId')
   @ApiOperation({

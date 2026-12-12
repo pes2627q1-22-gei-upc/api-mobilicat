@@ -225,6 +225,8 @@ export function toRouteResponse(
       .filter((stretch) => stretch.mode === StretchMode.WALK)
       .reduce((total, stretch) => total + stretch.distanceMeters, 0),
     transfers: Math.max(0, transit - 1),
+    // Added later: it needs the database
+    reliability: null,
     stretches,
   };
 }
