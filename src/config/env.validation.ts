@@ -1,5 +1,6 @@
 import type { Duration } from '@nestjs/authentication';
 import Joi from 'joi';
+import { parseServiceAccount } from './firebase-service-account';
 
 // The string form of Duration, the only one an environment variable has
 type DurationString = Exclude<Duration, number>;
@@ -35,6 +36,11 @@ export interface EnvironmentVariables {
    * Without them, Google sign-in stays off.
    */
   GOOGLE_CLIENT_IDS: string[];
+  /**
+   * Key file of the Firebase service account, in base64. Without it, push
+   * notifications stay off.
+   */
+  FIREBASE_SERVICE_ACCOUNT_BASE64: string;
 }
 
 export const GEOCODING_PROVIDERS = ['icgc'] as const;
@@ -75,6 +81,21 @@ const duration = Joi.string()
       '{{#label}} must be a duration like 15m, 6h or 30d (got "{{#value}}")',
   });
 
+const serviceAccount = Joi.string()
+  .custom((value: string, helpers) => {
+    try {
+      parseServiceAccount(value);
+      return value;
+    } catch {
+      return helpers.error('serviceAccount.invalid');
+    }
+  })
+  // Without the value: it is a secret
+  .messages({
+    'serviceAccount.invalid':
+      '{{#label}} must be the key file of a Firebase service account, in base64',
+  });
+
 export const envValidationSchema = Joi.object<EnvironmentVariables, true>({
   NODE_ENV: Joi.string().valid('development', 'production', 'test').required(),
   PORT: Joi.number().port().default(3000),
@@ -106,6 +127,7 @@ export const envValidationSchema = Joi.object<EnvironmentVariables, true>({
   JWT_ACCESS_EXPIRES_IN: duration.default('15m'),
   JWT_REFRESH_EXPIRES_IN: duration.default('30d'),
   GOOGLE_CLIENT_IDS: JoiWithCsv.array().items(Joi.string()).default([]),
+  FIREBASE_SERVICE_ACCOUNT_BASE64: serviceAccount.allow('').default(''),
 });
 
 /**

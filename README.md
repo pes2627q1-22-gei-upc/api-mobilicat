@@ -98,30 +98,31 @@ El port només està publicat a `127.0.0.1`, així que la BD no és accessible d
 
 Es defineixen a `.env` (que no es puja mai a git). La plantilla és [`.env.example`](.env.example). En arrencar, l'API les valida (`src/config/env.validation.ts`): si en falta alguna o té un format incorrecte, no arrenca i mostra un missatge amb tots els errors.
 
-| Variable                  | Obligatòria | Per defecte | Descripció                                                                 |
-| ------------------------- | ----------- | ----------- | -------------------------------------------------------------------------- |
-| `NODE_ENV`                | Sí          | —           | `development`, `production` o `test`                                       |
-| `PORT`                    | No          | `3000`      | Port HTTP de l'API                                                         |
-| `DATABASE_HOST`           | Sí          | —           | Host de PostgreSQL (`localhost` fora de Docker, `db` dins)                 |
-| `DATABASE_PORT`           | Sí          | —           | Port de PostgreSQL                                                         |
-| `DATABASE_USER`           | Sí          | —           | Usuari de PostgreSQL                                                       |
-| `DATABASE_PASSWORD`       | Sí          | —           | Contrasenya de PostgreSQL                                                  |
-| `DATABASE_NAME`           | Sí          | —           | Nom de la base de dades                                                    |
-| `DATABASE_RUN_MIGRATIONS` | No          | `true`      | Executa les migracions pendents en arrencar                                |
-| `CORS_ORIGINS`            | Sí          | —           | Orígens permesos, separats per comes (`http://localhost:5173,...`)         |
-| `SWAGGER_ENABLED`         | No          | `false`     | Serveix Swagger a `/docs`                                                  |
-| `TMB_APP_ID`              | No          | —           | Credencials de l'API de TMB. Sense elles, el temps real de TMB no s'activa |
-| `TMB_APP_KEY`             | No          | —           | Clau de l'API de TMB (no la pugis mai a git)                               |
-| `OTP_URL`                 | Sí          | —           | URL base d'OpenTripPlanner, sense `/otp` (`http://localhost:8080`)         |
-| `OTP_TIMEOUT_MS`          | No          | `10000`     | Temps màxim de cada petició a OTP, en mil·lisegons                         |
-| `OTP_SYNC_ENABLED`        | No          | `true`      | Sincronitza les dades estàtiques d'OTP a la BD (03:00 i 15:00)             |
-| `GEOCODING_PROVIDER`      | No          | `icgc`      | Geocodificador de `/geocoding`; de moment només `icgc`                     |
-| `GEOCODING_URL`           | No          | ICGC        | URL base del geocodificador (`https://eines.icgc.cat/geocodificador`)      |
-| `GEOCODING_TIMEOUT_MS`    | No          | `3000`      | Temps màxim de cada petició al geocodificador, en mil·lisegons             |
-| `JWT_ACCESS_SECRET`       | Sí          | —           | Clau que signa els access tokens, de 32 caràcters o més (no la pugis mai)  |
-| `JWT_ACCESS_EXPIRES_IN`   | No          | `15m`       | Durada dels access tokens (`30s`, `15m`, `6h`, `30d`...)                   |
-| `JWT_REFRESH_EXPIRES_IN`  | No          | `30d`       | Durada de cada refresh token; cada refresh en dona un de nou               |
-| `GOOGLE_CLIENT_IDS`       | No          | —           | Client IDs de Google (per comes). Sense ells, no hi ha login amb Google    |
+| Variable                          | Obligatòria | Per defecte | Descripció                                                                                                     |
+| --------------------------------- | ----------- | ----------- | -------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                        | Sí          | —           | `development`, `production` o `test`                                                                           |
+| `PORT`                            | No          | `3000`      | Port HTTP de l'API                                                                                             |
+| `DATABASE_HOST`                   | Sí          | —           | Host de PostgreSQL (`localhost` fora de Docker, `db` dins)                                                     |
+| `DATABASE_PORT`                   | Sí          | —           | Port de PostgreSQL                                                                                             |
+| `DATABASE_USER`                   | Sí          | —           | Usuari de PostgreSQL                                                                                           |
+| `DATABASE_PASSWORD`               | Sí          | —           | Contrasenya de PostgreSQL                                                                                      |
+| `DATABASE_NAME`                   | Sí          | —           | Nom de la base de dades                                                                                        |
+| `DATABASE_RUN_MIGRATIONS`         | No          | `true`      | Executa les migracions pendents en arrencar                                                                    |
+| `CORS_ORIGINS`                    | Sí          | —           | Orígens permesos, separats per comes (`http://localhost:5173,...`)                                             |
+| `SWAGGER_ENABLED`                 | No          | `false`     | Serveix Swagger a `/docs`                                                                                      |
+| `TMB_APP_ID`                      | No          | —           | Credencials de l'API de TMB. Sense elles, el temps real de TMB no s'activa                                     |
+| `TMB_APP_KEY`                     | No          | —           | Clau de l'API de TMB (no la pugis mai a git)                                                                   |
+| `OTP_URL`                         | Sí          | —           | URL base d'OpenTripPlanner, sense `/otp` (`http://localhost:8080`)                                             |
+| `OTP_TIMEOUT_MS`                  | No          | `10000`     | Temps màxim de cada petició a OTP, en mil·lisegons                                                             |
+| `OTP_SYNC_ENABLED`                | No          | `true`      | Sincronitza les dades estàtiques d'OTP a la BD (03:00 i 15:00)                                                 |
+| `GEOCODING_PROVIDER`              | No          | `icgc`      | Geocodificador de `/geocoding`; de moment només `icgc`                                                         |
+| `GEOCODING_URL`                   | No          | ICGC        | URL base del geocodificador (`https://eines.icgc.cat/geocodificador`)                                          |
+| `GEOCODING_TIMEOUT_MS`            | No          | `3000`      | Temps màxim de cada petició al geocodificador, en mil·lisegons                                                 |
+| `JWT_ACCESS_SECRET`               | Sí          | —           | Clau que signa els access tokens, de 32 caràcters o més (no la pugis mai)                                      |
+| `JWT_ACCESS_EXPIRES_IN`           | No          | `15m`       | Durada dels access tokens (`30s`, `15m`, `6h`, `30d`...)                                                       |
+| `JWT_REFRESH_EXPIRES_IN`          | No          | `30d`       | Durada de cada refresh token; cada refresh en dona un de nou                                                   |
+| `GOOGLE_CLIENT_IDS`               | No          | —           | Client IDs de Google (per comes). Sense ells, no hi ha login amb Google                                        |
+| `FIREBASE_SERVICE_ACCOUNT_BASE64` | No          | —           | Clau del compte de servei de Firebase, en base64 (no la pugis mai). Sense ella, no s'envien notificacions push |
 
 Les variables definides a l'entorn tenen prioritat sobre les del fitxer `.env`.
 
@@ -263,6 +264,25 @@ El mòdul `src/modules/moderation/` (US #276):
 - `POST /me/block-appeal` (`{ message }`) demana que el treguin. Només n'hi pot haver una de pendent.
 
 Un compte bloquejat no pot publicar res: ni missatges al xat, ni incidències, ni denúncies. La resta de l'API li funciona igual, i pot esborrar el que havia escrit. Aquestes rutes porten `@AuthParticipant()` en lloc de `@Auth()` i responen 403 amb `errorCode: "account_blocked"` i la `restriction`; `message:send` respon el mateix a l'ack. El bloqueig es comprova a cada petició i a cada missatge, també als sockets que ja eren oberts.
+
+### Notificacions push
+
+El mòdul `src/modules/notifications/` les envia amb Firebase Cloud Messaging (FCM):
+
+- `PUT /me/devices/{token}` (`{ platform }`: `ANDROID`, `IOS` o `WEB`) registra el token FCM del dispositiu. L'app l'ha de cridar en iniciar sessió i cada cop que Firebase el canviï. Un dispositiu és de l'últim compte que l'ha registrat.
+- `DELETE /me/devices/{token}` l'esborra. L'app l'ha de cridar abans de tancar la sessió.
+
+Els tokens de les apps desinstal·lades s'esborren sols quan Firebase ho diu. Per enviar-ne des d'un altre mòdul, importa `NotificationsModule` i crida `PushService.send()`, que tradueix el text a l'idioma de cada usuari.
+
+Quan es denuncia un contingut, s'avisa l'autor i tots els administradors, en segon pla: si falla, la denúncia es desa igual. Només avisa la primera denúncia pendent de cada contingut, i l'avís no diu ni qui l'ha denunciat ni què hi deia. El camp `data` porta `targetType`, `targetId` i `type`: `CONTENT_REPORTED` per a l'autor i `REPORT_TO_REVIEW` per als administradors.
+
+Per activar-les, a la [consola de Firebase](https://console.firebase.google.com/), al mateix projecte que l'app: **Configuració del projecte → Comptes de servei → Genera una clau privada nova**. Passa el fitxer a base64 i posa'l a `FIREBASE_SERVICE_ACCOUNT_BASE64`:
+
+```bash
+node -p "fs.readFileSync('key.json').toString('base64')"
+```
+
+La clau dona accés al projecte de Firebase: no la pugis mai a git i esborra el fitxer quan l'hagis copiat.
 
 ### Panell d'administració
 

@@ -18,6 +18,7 @@ import { JourneysModule } from './modules/journeys/journeys.module';
 import { LinesModule } from './modules/lines/lines.module';
 import { LiveModule } from './modules/live/live.module';
 import { ModerationModule } from './modules/moderation/moderation.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 import { PathsModule } from './modules/paths/paths.module';
 import { PreferencesModule } from './modules/preferences/preferences.module';
 import { ProvidersModule } from './modules/providers/providers.module';
@@ -55,6 +56,7 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
     FavouriteRoutesModule,
     PreferencesModule,
     FavouriteLinesModule,
+    NotificationsModule,
     ModerationModule,
     IncidentsModule,
     ChatModule,
