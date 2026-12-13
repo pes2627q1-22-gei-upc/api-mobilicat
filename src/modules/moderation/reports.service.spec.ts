@@ -5,6 +5,7 @@ import { ChatMessage } from '../../database/entities/community/chat-message.enti
 import { ContentReport } from '../../database/entities/community/content-report.entity';
 import { Incident } from '../../database/entities/community/incident.entity';
 import { TReportReason, TReportTarget } from '../../database/enums';
+import { ReportNotifier } from './report-notifier.service';
 import { ReportsService } from './reports.service';
 
 const MARTA = '6f1c2e3d-0000-4000-8000-000000000001';
@@ -23,6 +24,7 @@ describe('ReportsService', () => {
   const reportsRepo = { create: jest.fn(), save: jest.fn() };
   const messagesRepo = { findOneBy: jest.fn() };
   const incidentsRepo = { findOneBy: jest.fn() };
+  const notifier = { notify: jest.fn() };
 
   beforeEach(async () => {
     jest.resetAllMocks();
@@ -40,6 +42,7 @@ describe('ReportsService', () => {
         { provide: getRepositoryToken(ContentReport), useValue: reportsRepo },
         { provide: getRepositoryToken(ChatMessage), useValue: messagesRepo },
         { provide: getRepositoryToken(Incident), useValue: incidentsRepo },
+        { provide: ReportNotifier, useValue: notifier },
       ],
     }).compile();
     service = moduleRef.get(ReportsService);
@@ -59,6 +62,7 @@ describe('ReportsService', () => {
       reason: TReportReason.SPAM,
       comment: null,
     });
+    expect(notifier.notify).toHaveBeenCalledWith({ reportId: 'r1' });
   });
 
   it('keeps a copy of the incident reported', async () => {
@@ -118,6 +122,7 @@ describe('ReportsService', () => {
     await expect(service.create(MARTA, dto)).rejects.toMatchObject({
       status: 409,
     });
+    expect(notifier.notify).not.toHaveBeenCalled();
   });
 
   it('does not hide other database errors', async () => {
