@@ -116,6 +116,7 @@ Es defineixen a `.env` (que no es puja mai a git). La plantilla és [`.env.examp
 | `OTP_TIMEOUT_MS`                  | No          | `10000`     | Temps màxim de cada petició a OTP, en mil·lisegons                                                             |
 | `OTP_SYNC_ENABLED`                | No          | `true`      | Sincronitza les dades estàtiques d'OTP a la BD (03:00 i 15:00)                                                 |
 | `DELAY_HISTORY_ENABLED`           | No          | `true`      | Desa cada 2 minuts el retard real de les sortides amb temps real                                               |
+| `ARRIVAL_REPORTS_MIN_REPORTS`     | No          | `1`         | Avisos d'arribada que necessita una parada d'un viatge per enviar-la a OTP                                     |
 | `GEOCODING_PROVIDER`              | No          | `icgc`      | Geocodificador de `/geocoding`; de moment només `icgc`                                                         |
 | `GEOCODING_URL`                   | No          | ICGC        | URL base del geocodificador (`https://eines.icgc.cat/geocodificador`)                                          |
 | `GEOCODING_TIMEOUT_MS`            | No          | `3000`      | Temps màxim de cada petició al geocodificador, en mil·lisegons                                                 |
