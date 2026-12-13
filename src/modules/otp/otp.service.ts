@@ -123,6 +123,7 @@ export class OtpService {
         },
         dateTime: request.dateTime,
         modes: request.modes,
+        preferences: request.preferences,
         first: request.first,
       },
     );

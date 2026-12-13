@@ -31,7 +31,11 @@ import {
   buildPlanSearches,
   type PlanSearch,
 } from './helpers/plan-requests.helper';
-import { compareRoutes, usesOnly } from './helpers/route-order.helper';
+import {
+  comparePreference,
+  compareRoutes,
+  usesOnly,
+} from './helpers/route-order.helper';
 import {
   reliabilityOf,
   type RouteIncident,
@@ -100,6 +104,8 @@ export class RoutesService {
     const best = routes
       .filter((route) => usesOnly(route, query.modes))
       .sort(compareRoutes(query.timePreference))
+      // Goes before that order, which still breaks the ties (stable sort)
+      .sort(comparePreference(query.routingPreference))
       .slice(0, query.limit);
     await this.addReliability(best);
     return { routes: best };

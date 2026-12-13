@@ -35,6 +35,10 @@ export class RoutesController {
       'A car (`CAR`) or own bike (`BIKE`) route is door to door: a single ' +
       'stretch from `from` to `to`, offered alongside the others and never ' +
       'combined with public transport.\n\n' +
+      '**Preferences** (`routingPreference`, `transitModes`, `wheelchair`) ' +
+      'are optional and can be combined. They choose and sort the routes ' +
+      'with public transport, walking and shared bikes. A `CAR` or `BIKE` ' +
+      'route is always the same one, they only change its position.\n\n' +
       '**Times** are ISO 8601 in UTC. Stretches follow each other without ' +
       'overlapping; the gap between two of them is time spent waiting. ' +
       'Public transport times are live when the operator sends live data ' +
@@ -66,9 +70,10 @@ export class RoutesController {
     type: RoutesBadRequestResponseDto,
     description:
       '`from` or `to` is malformed or out of range, `time` has no UTC ' +
-      'offset, `timePreference` or a value of `modes` is unknown, `modes` ' +
-      'is empty or repeats a value, or `limit` is out of range or not an ' +
-      'integer',
+      'offset, `timePreference`, `routingPreference` or a value of `modes` ' +
+      'or `transitModes` is unknown, one of these lists is empty or repeats ' +
+      'a value, `wheelchair` is not `true` or `false`, or `limit` is out of ' +
+      'range or not an integer',
     examples: Object.fromEntries(
       Object.entries(BAD_REQUEST_EXAMPLES).map(([key, { summary, value }]) => [
         key,

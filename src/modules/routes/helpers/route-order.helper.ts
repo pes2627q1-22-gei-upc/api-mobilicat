@@ -1,5 +1,6 @@
 import { TimePreference } from '../../../database/enums';
 import type { RouteResponseDto } from '../dto/route-response.dto';
+import { RoutingPreference } from '../enums/routing-preference.enum';
 import { StretchMode } from '../enums/stretch-mode.enum';
 
 /**
@@ -34,4 +35,22 @@ export function usesOnly(
   used.delete(StretchMode.WALK);
   if (used.size === 0) return modes.includes(StretchMode.WALK);
   return [...used].every((mode) => modes.includes(mode));
+}
+
+/**
+ * What the user asked for: fewest transfers or least walking first. Sort with
+ * it after `compareRoutes`: sorting is stable, so that order breaks the ties
+ * and is the whole order with FASTEST.
+ */
+export function comparePreference(
+  routingPreference: RoutingPreference,
+): (a: RouteResponseDto, b: RouteResponseDto) => number {
+  switch (routingPreference) {
+    case RoutingPreference.FEWEST_TRANSFERS:
+      return (a, b) => a.transfers - b.transfers;
+    case RoutingPreference.LESS_WALKING:
+      return (a, b) => a.walkDistanceMeters - b.walkDistanceMeters;
+    case RoutingPreference.FASTEST:
+      return () => 0;
+  }
 }

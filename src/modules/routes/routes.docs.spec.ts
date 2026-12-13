@@ -10,6 +10,8 @@ import {
 import { Test } from '@nestjs/testing';
 import { flagNotImplemented } from '../../common/decorators/api-not-implemented.decorator';
 import { BAD_REQUEST_EXAMPLES } from './docs/routes-errors.example';
+import { AllowedTransitMode } from './enums/allowed-transit-mode.enum';
+import { RoutingPreference } from './enums/routing-preference.enum';
 import { RoutesController } from './routes.controller';
 import { RoutesService } from './routes.service';
 
@@ -83,11 +85,13 @@ describe('Swagger docs of /routes', () => {
         'time',
         'timePreference',
         'modes',
+        'routingPreference',
+        'transitModes',
+        'wheelchair',
         'limit',
       ]),
     );
     expect(names).not.toContain('maxWalkMeters');
-    expect(names).not.toContain('wheelchair');
     // No language behaviour yet: it will be added for every endpoint at once
     expect(names).not.toContain('accept-language');
     for (const parameter of parameters) {
@@ -96,6 +100,28 @@ describe('Swagger docs of /routes', () => {
         description: parameter.description,
       }).toEqual({ name: parameter.name, description: expect.any(String) });
     }
+  });
+
+  it('makes the preferences optional and describes their values', () => {
+    const parameters = operation().parameters as ParameterObject[];
+    const find = (name: string) =>
+      parameters.find((parameter) => parameter.name === name)!;
+
+    for (const name of ['routingPreference', 'transitModes', 'wheelchair']) {
+      expect(find(name).required).toBe(false);
+      // What they mean for the door to door routes
+      expect(find(name).description).toMatch(/`CAR`/);
+      expect(find(name).description).toMatch(/`BIKE`/);
+    }
+    for (const value of Object.values(RoutingPreference)) {
+      expect(find('routingPreference').description).toContain(`\`${value}\`:`);
+    }
+    for (const value of Object.values(AllowedTransitMode)) {
+      expect(find('transitModes').description).toContain(`\`${value}\`:`);
+    }
+    expect(find('wheelchair').description).toContain(
+      'Without accessibility data',
+    );
   });
 
   it('describes every property of every response schema', () => {

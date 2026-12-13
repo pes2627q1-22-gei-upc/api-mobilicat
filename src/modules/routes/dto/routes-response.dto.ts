@@ -15,7 +15,8 @@ export class RoutesResponseDto {
       'transfers first, then less walking), at most `limit`. Empty when ' +
       'there is no route: the places are not connected with the requested ' +
       '`modes` or no service runs at that time. That is a normal answer ' +
-      '(200), not a 404',
+      '(200), not a 404. With a `routingPreference` other than `FASTEST`, ' +
+      'fewest transfers or least walking go before that order',
   })
   routes: RouteResponseDto[];
 }
