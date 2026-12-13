@@ -21,6 +21,7 @@ import { LinesModule } from './modules/lines/lines.module';
 import { LiveModule } from './modules/live/live.module';
 import { ModerationModule } from './modules/moderation/moderation.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { OccupancyModule } from './modules/occupancy/occupancy.module';
 import { PathsModule } from './modules/paths/paths.module';
 import { PreferencesModule } from './modules/preferences/preferences.module';
 import { ProvidersModule } from './modules/providers/providers.module';
@@ -72,6 +73,7 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
     GeocodingModule,
     TmbRealtimeModule,
     ArrivalReportsModule,
+    OccupancyModule,
     SyncModule,
   ],
 })

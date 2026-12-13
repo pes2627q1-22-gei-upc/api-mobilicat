@@ -6,6 +6,7 @@ import {
   TIncident,
   TIncidentValidation,
   TIncidentVote,
+  TOccupancyLevel,
   TPlatform,
   TReportReason,
   TReportStatus,
@@ -180,6 +181,38 @@ export class ArrivalReportExportDto {
   status: TArrivalReportStatus;
 }
 
+export class OccupancyReportExportDto {
+  @ApiProperty({ format: 'uuid' })
+  reportId: string;
+
+  @ApiProperty({ format: 'uuid' })
+  routeId: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'trip_id of the trip in the GTFS feed; null if the report is about ' +
+      'the line',
+  })
+  tripSourceId: string | null;
+
+  @ApiProperty({ type: String, format: 'date', nullable: true })
+  serviceDate: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  vehicleId: string | null;
+
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  stopId: string | null;
+
+  @ApiProperty({ enum: TOccupancyLevel, enumName: 'TOccupancyLevel' })
+  level: TOccupancyLevel;
+
+  @ApiProperty({ format: 'date-time' })
+  reportedAt: Date;
+}
+
 export class ContentReportExportDto {
   @ApiProperty({ format: 'uuid' })
   reportId: string;
@@ -298,6 +331,13 @@ export class UserDataExportDto {
     description: 'Arrivals the user reported',
   })
   arrivalReports: ArrivalReportExportDto[];
+
+  @ApiProperty({
+    type: OccupancyReportExportDto,
+    isArray: true,
+    description: 'Occupancy of vehicles and lines the user reported',
+  })
+  occupancyReports: OccupancyReportExportDto[];
 
   @ApiProperty({
     type: ContentReportExportDto,
