@@ -124,6 +124,9 @@ Es defineixen a `.env` (que no es puja mai a git). La plantilla és [`.env.examp
 | `JWT_REFRESH_EXPIRES_IN`          | No          | `30d`       | Durada de cada refresh token; cada refresh en dona un de nou                                                   |
 | `GOOGLE_CLIENT_IDS`               | No          | —           | Client IDs de Google (per comes). Sense ells, no hi ha login amb Google                                        |
 | `FIREBASE_SERVICE_ACCOUNT_BASE64` | No          | —           | Clau del compte de servei de Firebase, en base64 (no la pugis mai). Sense ella, no s'envien notificacions push |
+| `RESEND_API_KEY`                  | No          | —           | Clau de Resend. Sense ella, no s'envien correus (recuperar la contrasenya)                                     |
+| `EMAIL_FROM`                      | No          | mobili.cat  | Remitent dels correus (`MobiliCat <no-reply@mobili.cat>`)                                                      |
+| `APP_URL`                         | No          | mobili.cat  | Web on apunten els enllaços dels correus (`https://mobili.cat`)                                                |
 
 Les variables definides a l'entorn tenen prioritat sobre les del fitxer `.env`.
 
@@ -181,6 +184,8 @@ El mòdul `src/modules/auth/` fa servir [`@nestjs/authentication`](https://githu
 
 - `POST /auth/register` i `POST /auth/login` (amb el `nickname` o l'`email`) retornen un access token (JWT, `JWT_ACCESS_EXPIRES_IN`), un refresh token i l'usuari. `POST /auth/refresh` canvia el refresh token per tokens nous, `POST /auth/logout` el revoca.
 - `POST /auth/google` rep l'ID token que l'app obté de Google (`{ "idToken": "..." }`) i retorna el mateix que `/auth/login`. El primer cop crea el compte, sense contrasenya: el `nickname` surt de l'email (amb 4 xifres al final si ja està agafat) i el `preferredName`, del nom de Google. Si l'email ja té un compte, respon 409 i cal entrar amb la contrasenya. No es vinculen sols perquè el registre no verifica l'email: algú podria haver registrat abans l'email d'una altra persona i conservar-hi l'accés.
+- La resposta d'un login porta `hasPassword`. És `false` als comptes creats amb Google que encara no tenen contrasenya: l'app en demana una i la desa amb `POST /auth/password` (`@Auth()`, `{ "password": "..." }`), i des d'aleshores també es pot entrar amb `/auth/login`. Si el compte ja en té, respon 409: un access token sol no pot canviar una contrasenya.
+- `POST /auth/password/forgot` (`{ "email": "...", "language": "ca" }`) envia un correu amb un enllaç per posar una contrasenya nova, i `POST /auth/password/reset` (`{ "token": "...", "password": "..." }`) la canvia (vegeu [Recuperar la contrasenya](#recuperar-la-contrasenya)).
 - Cada refresh token només serveix un cop. Si se'n presenta un de ja usat, es revoquen tots els tokens d'aquell login. Es guarden hashejats a `refresh_tokens` i `refresh_token_families`.
 - Les contrasenyes es guarden amb scrypt a `password_seed` i `password_hash`, que són nul·les als comptes que només entren amb Google. Els comptes externs es guarden a `user_identities`, identificats pel proveïdor i el `subject` (l'identificador estable del compte de Google, el `sub` del token), mai per l'email, que pot canviar.
 - Les rutes són públiques si no porten `@Auth()`. Amb `@Auth()`, sense un access token vàlid (`Authorization: Bearer <token>`) responen 401. `@Auth({ optional: true })` deixa passar els anònims.
@@ -216,6 +221,16 @@ Els vots es fan amb `PUT /incidents/{incidentId}/vote` (`{"vote": "USEFUL"}` o `
 `GET /users/{userId}` retorna el perfil públic d'un altre usuari (`userId`, `nickname` i `preferredName`, mai l'email).
 
 Tots els mètodes de login acaben a `AuthService.signIn(user, method)`. Per afegir-ne un altre d'extern (p. ex. Apple), cal un valor nou a `AuthMethod` i a `TIdentityProvider`, un servei que verifiqui els seus tokens (com `GoogleIdTokenService`) i una ruta que trobi o creï l'usuari i cridi `signIn()` (com `AuthService.loginWithGoogle()`).
+
+#### Recuperar la contrasenya
+
+1. L'app crida `POST /auth/password/forgot`. Sempre respon 204, tingui compte o no aquell email, i el correu s'envia en segon pla, perquè ni la resposta ni el temps que triga no revelin qui té compte. Si el correu no es pot enviar, només surt un error al log. Hi ha un límit per email d'1 petició per minut i 5 per hora (`429`).
+2. El correu porta l'enllaç `APP_URL/reset-password?token=...`. A Android obre l'app; a la resta, la web. Caduca al cap d'1 hora.
+3. L'app crida `POST /auth/password/reset`. Si l'enllaç no és vàlid, ha caducat o ja s'ha fet servir, respon 401. Si va bé, tanca la sessió a tots els dispositius i cal entrar amb la contrasenya nova.
+
+El token no es guarda enlloc: va signat (HMAC, amb una clau derivada de `JWT_ACCESS_SECRET`) juntament amb l'email i el hash de la contrasenya actual. Per això, en canviar la contrasenya o l'email, tots els enllaços anteriors deixen de funcionar. També serveix per als comptes que només entren amb Google.
+
+Els correus s'envien amb [Resend](https://resend.com/) (`src/modules/mail/`). El domini d'`EMAIL_FROM` ha d'estar verificat a Resend. A producció, afegeix `RESEND_API_KEY=...` al secret `ENV_FILE` del repositori. Sense la clau, `POST /auth/password/forgot` respon 503.
 
 #### Configurar el login amb Google
 

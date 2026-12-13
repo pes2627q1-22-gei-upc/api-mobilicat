@@ -43,6 +43,12 @@ export interface EnvironmentVariables {
    * notifications stay off.
    */
   FIREBASE_SERVICE_ACCOUNT_BASE64: string;
+  /** Resend API key; without it, no email is sent (password recovery off). */
+  RESEND_API_KEY: string;
+  /** Sender of the emails, of a domain verified in Resend. */
+  EMAIL_FROM: string;
+  /** Origin of the web app: the links in the emails point to it. */
+  APP_URL: string;
 }
 
 export const GEOCODING_PROVIDERS = ['icgc'] as const;
@@ -131,6 +137,9 @@ export const envValidationSchema = Joi.object<EnvironmentVariables, true>({
   JWT_REFRESH_EXPIRES_IN: duration.default('30d'),
   GOOGLE_CLIENT_IDS: JoiWithCsv.array().items(Joi.string()).default([]),
   FIREBASE_SERVICE_ACCOUNT_BASE64: serviceAccount.allow('').default(''),
+  RESEND_API_KEY: Joi.string().allow('').default(''),
+  EMAIL_FROM: Joi.string().default('MobiliCat <no-reply@mobili.cat>'),
+  APP_URL: origin.default('https://mobili.cat'),
 });
 
 /**
