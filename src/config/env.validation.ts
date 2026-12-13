@@ -20,6 +20,11 @@ export interface EnvironmentVariables {
   OTP_SYNC_ENABLED: boolean;
   /** Saves the real delays of the departures every 2 minutes. */
   DELAY_HISTORY_ENABLED: boolean;
+  /**
+   * Arrival reports a call needs before it goes into the community GTFS-RT
+   * feed. 1 trusts every report; raise it as the user base grows.
+   */
+  ARRIVAL_REPORTS_MIN_REPORTS: number;
   /** Geocoder behind /geocoding; only `icgc` for now. */
   GEOCODING_PROVIDER: GeocodingProviderName;
   GEOCODING_URL: string;
@@ -95,6 +100,7 @@ export const envValidationSchema = Joi.object<EnvironmentVariables, true>({
   OTP_TIMEOUT_MS: Joi.number().integer().min(1).default(10000),
   OTP_SYNC_ENABLED: Joi.boolean().default(true),
   DELAY_HISTORY_ENABLED: Joi.boolean().default(true),
+  ARRIVAL_REPORTS_MIN_REPORTS: Joi.number().integer().min(1).default(1),
   GEOCODING_PROVIDER: Joi.string()
     .valid(...GEOCODING_PROVIDERS)
     .default('icgc'),

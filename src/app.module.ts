@@ -4,6 +4,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { validateEnv } from './config/env.validation';
 import { DatabaseModule } from './database/database.module';
 import { AdminModule } from './modules/admin/admin.module';
+import { ArrivalReportsModule } from './modules/arrival-reports/arrival-reports.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { ChatModule } from './modules/chat/chat.module';
 import { DelaysModule } from './modules/delays/delays.module';
@@ -68,6 +69,7 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
     RoutesModule,
     GeocodingModule,
     TmbRealtimeModule,
+    ArrivalReportsModule,
     SyncModule,
   ],
 })
