@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { UserIdentity } from '../../database/entities/auth/user-identity.entity';
-import { ArrivalObservation } from '../../database/entities/community/arrival-observation.entity';
+import { ArrivalReport } from '../../database/entities/community/arrival-report.entity';
 import { ChatMessage } from '../../database/entities/community/chat-message.entity';
 import { ContentReport } from '../../database/entities/community/content-report.entity';
 import { IncidentVote } from '../../database/entities/community/incident-vote.entity';
@@ -34,7 +34,7 @@ import { UsersService } from './users.service';
       Incident,
       IncidentVote,
       ChatMessage,
-      ArrivalObservation,
+      ArrivalReport,
       ContentReport,
       UserBlock,
     ]),

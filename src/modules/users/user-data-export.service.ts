@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { UserIdentity } from '../../database/entities/auth/user-identity.entity';
-import { ArrivalObservation } from '../../database/entities/community/arrival-observation.entity';
+import { ArrivalReport } from '../../database/entities/community/arrival-report.entity';
 import { ChatMessage } from '../../database/entities/community/chat-message.entity';
 import { ContentReport } from '../../database/entities/community/content-report.entity';
 import { IncidentVote } from '../../database/entities/community/incident-vote.entity';
@@ -19,7 +19,7 @@ import { FavouriteRoutesService } from '../favourite-routes/favourite-routes.ser
 import { FavouriteStationsService } from '../favourite-stations/favourite-stations.service';
 import { toAppealResponse } from '../moderation/blocks.service';
 import {
-  ArrivalObservationExportDto,
+  ArrivalReportExportDto,
   AvatarExportDto,
   BlockExportDto,
   ChatMessageExportDto,
@@ -107,18 +107,19 @@ function toChatMessage(message: ChatMessage): ChatMessageExportDto {
   };
 }
 
-function toArrivalObservation(
-  observation: ArrivalObservation,
-): ArrivalObservationExportDto {
+function toArrivalReport(report: ArrivalReport): ArrivalReportExportDto {
   return {
-    observationId: observation.observationId,
-    tripId: observation.tripId,
-    stopSequence: observation.stopSequence,
-    serviceDate: observation.serviceDate,
-    scheduledTime: observation.scheduledTime,
-    observedAt: observation.observedAt,
-    source: observation.source,
-    isValidated: observation.isValidated,
+    reportId: report.reportId,
+    routeId: report.routeId,
+    stopId: report.stopId,
+    directionId: report.directionId,
+    tripSourceId: report.tripSourceId,
+    serviceDate: report.serviceDate,
+    stopSequence: report.stopSequence,
+    scheduledAt: report.scheduledAt,
+    observedAt: report.observedAt,
+    reportedVehicleLabel: report.reportedVehicleLabel,
+    status: report.status,
   };
 }
 
@@ -165,8 +166,8 @@ export class UserDataExportService {
     private readonly votesRepo: Repository<IncidentVote>,
     @InjectRepository(ChatMessage)
     private readonly messagesRepo: Repository<ChatMessage>,
-    @InjectRepository(ArrivalObservation)
-    private readonly observationsRepo: Repository<ArrivalObservation>,
+    @InjectRepository(ArrivalReport)
+    private readonly arrivalReportsRepo: Repository<ArrivalReport>,
     @InjectRepository(ContentReport)
     private readonly reportsRepo: Repository<ContentReport>,
     @InjectRepository(UserBlock)
@@ -191,7 +192,7 @@ export class UserDataExportService {
       incidents,
       votes,
       messages,
-      observations,
+      arrivalReports,
       reports,
       blocks,
     ] = await Promise.all([
@@ -218,7 +219,7 @@ export class UserDataExportService {
         where: { userId },
         order: { createdAt: 'ASC' },
       }),
-      this.observationsRepo.find({
+      this.arrivalReportsRepo.find({
         where: { userId },
         order: { observedAt: 'ASC' },
       }),
@@ -246,7 +247,7 @@ export class UserDataExportService {
       incidents: incidents.map(toIncident),
       incidentVotes: votes.map(toIncidentVote),
       chatMessages: messages.map(toChatMessage),
-      arrivalObservations: observations.map(toArrivalObservation),
+      arrivalReports: arrivalReports.map(toArrivalReport),
       contentReports: reports.map(toContentReport),
       blocks: blocks.map(toBlock),
     };
