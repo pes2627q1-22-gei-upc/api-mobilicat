@@ -1,0 +1,409 @@
+import { Test } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { UserIdentity } from '../../database/entities/auth/user-identity.entity';
+import { ArrivalReport } from '../../database/entities/community/arrival-report.entity';
+import { ChatMessage } from '../../database/entities/community/chat-message.entity';
+import { ContentReport } from '../../database/entities/community/content-report.entity';
+import { IncidentVote } from '../../database/entities/community/incident-vote.entity';
+import { Incident } from '../../database/entities/community/incident.entity';
+import { UserBlock } from '../../database/entities/community/user-block.entity';
+import { DeviceToken } from '../../database/entities/user/device-token.entity';
+import { UserAvatar } from '../../database/entities/user/user-avatar.entity';
+import { UserSettings } from '../../database/entities/user/user-settings.entity';
+import { UserSubscription } from '../../database/entities/user/user-subscription.entity';
+import type { User } from '../../database/entities/user/user.entity';
+import {
+  TAppealStatus,
+  TArrivalMatchMethod,
+  TArrivalReportStatus,
+  TDataSource,
+  TIdentityProvider,
+  TIncident,
+  TIncidentVote,
+  TPlatform,
+  TReportReason,
+  TReportStatus,
+  TReportTarget,
+  TSubscription,
+} from '../../database/enums';
+import { FavouriteLinesService } from '../favourite-lines/favourite-lines.service';
+import { FavouriteRoutesService } from '../favourite-routes/favourite-routes.service';
+import { FavouriteStationsService } from '../favourite-stations/favourite-stations.service';
+import { UserDataExportService } from './user-data-export.service';
+
+const USER = '6f1c2e3d-0000-4000-8000-000000000001';
+const ROUTE = 'a1b2c3d4-0000-4000-8000-000000000001';
+const STOP = 'b1b2c3d4-0000-4000-8000-000000000001';
+const AGENCY = '7d1f8a52-3c4e-4b8e-9a51-0f6f2c1d9e01';
+const CREATED = new Date('2026-11-20T08:00:00Z');
+
+const martaFields = {
+  userId: USER,
+  nickname: 'marta.vila',
+  email: 'marta@example.com',
+  preferredName: 'Marta',
+  bio: 'Vaig en bus a la uni',
+  birthDate: '2003-03-12',
+  isPremium: false,
+  walkingSpeed: 1.4,
+  bikingSpeed: 4.5,
+  deletedAt: null,
+};
+
+// As @AuthUser() gives it: without the password, which is never selected
+const marta = martaFields as User;
+
+const settings = {
+  userId: USER,
+  language: 'es',
+  vibrateOnArrival: true,
+  notifyIncidents: false,
+  notifyDeparture: true,
+  departureNotice: 5,
+};
+
+const avatar = {
+  userId: USER,
+  contentType: 'image/png',
+  image: Buffer.from([0x89, 0x50, 0x4e, 0x47]),
+  updatedAt: CREATED,
+};
+
+const identity = {
+  provider: TIdentityProvider.GOOGLE,
+  subject: '1234567890',
+  userId: USER,
+};
+
+const device = {
+  token: 'fcm-registration-token',
+  userId: USER,
+  platform: TPlatform.ANDROID,
+  createdAt: CREATED,
+  lastSeenAt: CREATED,
+};
+
+const subscription = {
+  subscriptionId: 'd1b2c3d4-0000-4000-8000-000000000001',
+  userId: USER,
+  agencyId: AGENCY,
+  type: TSubscription.TRANSIT_PASS,
+  zones: 1,
+  validUntil: '2026-12-31',
+};
+
+const incident = {
+  incidentId: 'e1b2c3d4-0000-4000-8000-000000000001',
+  type: TIncident.DELAY,
+  source: TDataSource.COMMUNITY,
+  agencyId: null,
+  routeId: ROUTE,
+  locationId: null,
+  userId: USER,
+  description: 'Va amb retard',
+  startsAt: CREATED,
+  endsAt: null,
+  createdAt: CREATED,
+};
+
+const vote = {
+  incidentId: 'e1b2c3d4-0000-4000-8000-000000000002',
+  userId: USER,
+  vote: TIncidentVote.USEFUL,
+  createdAt: CREATED,
+};
+
+const message = {
+  messageId: 'f1b2c3d4-0000-4000-8000-000000000001',
+  userId: USER,
+  routeId: ROUTE,
+  content: 'Hola!',
+  createdAt: CREATED,
+};
+
+const arrivalReport = {
+  reportId: '01b2c3d4-0000-4000-8000-000000000001',
+  userId: USER,
+  routeId: ROUTE,
+  stopId: STOP,
+  directionId: true,
+  tripSourceId: 'T-1',
+  serviceDate: '2026-11-20',
+  stopSequence: 3,
+  scheduledAt: CREATED,
+  officialExpectedAt: null,
+  observedAt: CREATED,
+  vehicleId: null,
+  reportedVehicleLabel: null,
+  matchMethod: TArrivalMatchMethod.TIME,
+  isAmbiguous: false,
+  status: TArrivalReportStatus.PUBLISHED,
+  createdAt: CREATED,
+};
+
+const report = {
+  reportId: '11b2c3d4-0000-4000-8000-000000000001',
+  reporterId: USER,
+  targetType: TReportTarget.CHAT_MESSAGE,
+  targetId: '21b2c3d4-0000-4000-8000-000000000001',
+  // Someone else's data: not in the export
+  content: 'Compra seguidors',
+  authorId: '31b2c3d4-0000-4000-8000-000000000001',
+  reason: TReportReason.SPAM,
+  comment: null,
+  status: TReportStatus.PENDING,
+  createdAt: CREATED,
+};
+
+const appeal = {
+  appealId: '41b2c3d4-0000-4000-8000-000000000001',
+  status: TAppealStatus.PENDING,
+  message: 'Ha estat un malentès',
+  createdAt: CREATED,
+  resolution: null,
+};
+
+const block = {
+  userId: USER,
+  reason: 'Spam',
+  blockedAt: CREATED,
+  blockedUntil: null,
+  liftedAt: null,
+  appeals: [{ ...appeal, resolvedById: null }],
+};
+
+const favouriteStation = { stationId: STOP, name: 'Casa' };
+const favouriteLine = { routeId: ROUTE, name: 'Al cole' };
+const favouriteRoute = { favouriteRouteId: 'r1', name: 'A la feina' };
+
+describe('UserDataExportService', () => {
+  let service: UserDataExportService;
+  const repo = () => ({ find: jest.fn(), findOneBy: jest.fn() });
+  const settingsRepo = repo();
+  const avatarsRepo = repo();
+  const identitiesRepo = repo();
+  const devicesRepo = repo();
+  const subscriptionsRepo = repo();
+  const incidentsRepo = repo();
+  const votesRepo = repo();
+  const messagesRepo = repo();
+  const arrivalReportsRepo = repo();
+  const reportsRepo = repo();
+  const blocksRepo = repo();
+  const favouriteStations = { findAll: jest.fn() };
+  const favouriteLines = { findAll: jest.fn() };
+  const favouriteRoutes = { findAll: jest.fn() };
+
+  beforeEach(async () => {
+    jest.resetAllMocks();
+    settingsRepo.findOneBy.mockResolvedValue(settings);
+    avatarsRepo.findOneBy.mockResolvedValue(avatar);
+    identitiesRepo.find.mockResolvedValue([identity]);
+    devicesRepo.find.mockResolvedValue([device]);
+    subscriptionsRepo.find.mockResolvedValue([subscription]);
+    incidentsRepo.find.mockResolvedValue([incident]);
+    votesRepo.find.mockResolvedValue([vote]);
+    messagesRepo.find.mockResolvedValue([message]);
+    arrivalReportsRepo.find.mockResolvedValue([arrivalReport]);
+    reportsRepo.find.mockResolvedValue([report]);
+    blocksRepo.find.mockResolvedValue([block]);
+    favouriteStations.findAll.mockResolvedValue([favouriteStation]);
+    favouriteLines.findAll.mockResolvedValue([favouriteLine]);
+    favouriteRoutes.findAll.mockResolvedValue([favouriteRoute]);
+
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        UserDataExportService,
+        { provide: getRepositoryToken(UserSettings), useValue: settingsRepo },
+        { provide: getRepositoryToken(UserAvatar), useValue: avatarsRepo },
+        { provide: getRepositoryToken(UserIdentity), useValue: identitiesRepo },
+        { provide: getRepositoryToken(DeviceToken), useValue: devicesRepo },
+        {
+          provide: getRepositoryToken(UserSubscription),
+          useValue: subscriptionsRepo,
+        },
+        { provide: getRepositoryToken(Incident), useValue: incidentsRepo },
+        { provide: getRepositoryToken(IncidentVote), useValue: votesRepo },
+        { provide: getRepositoryToken(ChatMessage), useValue: messagesRepo },
+        {
+          provide: getRepositoryToken(ArrivalReport),
+          useValue: arrivalReportsRepo,
+        },
+        { provide: getRepositoryToken(ContentReport), useValue: reportsRepo },
+        { provide: getRepositoryToken(UserBlock), useValue: blocksRepo },
+        { provide: FavouriteStationsService, useValue: favouriteStations },
+        { provide: FavouriteLinesService, useValue: favouriteLines },
+        { provide: FavouriteRoutesService, useValue: favouriteRoutes },
+      ],
+    }).compile();
+
+    service = moduleRef.get(UserDataExportService);
+  });
+
+  it('gathers every personal datum of the user', async () => {
+    const data = await service.export(marta);
+
+    expect(data.exportedAt).toBeInstanceOf(Date);
+    expect(data.profile).toEqual({
+      userId: USER,
+      nickname: 'marta.vila',
+      email: 'marta@example.com',
+      preferredName: 'Marta',
+      bio: 'Vaig en bus a la uni',
+      birthDate: '2003-03-12',
+      isPremium: false,
+      walkingSpeed: 1.4,
+      bikingSpeed: 4.5,
+    });
+    expect(data.avatar).toEqual({
+      contentType: 'image/png',
+      updatedAt: CREATED,
+      data: 'iVBORw==',
+    });
+    expect(data.settings).toEqual({
+      language: 'es',
+      vibrateOnArrival: true,
+      notifyIncidents: false,
+      notifyDeparture: true,
+      departureNotice: 5,
+    });
+    expect(data.linkedAccounts).toEqual([
+      { provider: TIdentityProvider.GOOGLE, subject: '1234567890' },
+    ]);
+    expect(data.devices).toEqual([
+      { platform: TPlatform.ANDROID, createdAt: CREATED, lastSeenAt: CREATED },
+    ]);
+    expect(data.subscriptions).toEqual([
+      {
+        subscriptionId: subscription.subscriptionId,
+        agencyId: AGENCY,
+        type: TSubscription.TRANSIT_PASS,
+        zones: 1,
+        validUntil: '2026-12-31',
+      },
+    ]);
+    expect(data.favouriteStations).toEqual([favouriteStation]);
+    expect(data.favouriteLines).toEqual([favouriteLine]);
+    expect(data.favouriteRoutes).toEqual([favouriteRoute]);
+    expect(data.incidents).toEqual([
+      {
+        incidentId: incident.incidentId,
+        type: TIncident.DELAY,
+        source: TDataSource.COMMUNITY,
+        agencyId: null,
+        routeId: ROUTE,
+        locationId: null,
+        description: 'Va amb retard',
+        startsAt: CREATED,
+        endsAt: null,
+        createdAt: CREATED,
+      },
+    ]);
+    expect(data.incidentVotes).toEqual([
+      {
+        incidentId: vote.incidentId,
+        vote: TIncidentVote.USEFUL,
+        createdAt: CREATED,
+      },
+    ]);
+    expect(data.chatMessages).toEqual([
+      {
+        messageId: message.messageId,
+        routeId: ROUTE,
+        content: 'Hola!',
+        createdAt: CREATED,
+      },
+    ]);
+    expect(data.arrivalReports).toEqual([
+      {
+        reportId: arrivalReport.reportId,
+        routeId: ROUTE,
+        stopId: STOP,
+        directionId: true,
+        tripSourceId: 'T-1',
+        serviceDate: '2026-11-20',
+        stopSequence: 3,
+        scheduledAt: CREATED,
+        observedAt: CREATED,
+        reportedVehicleLabel: null,
+        status: TArrivalReportStatus.PUBLISHED,
+      },
+    ]);
+    expect(data.contentReports).toEqual([
+      {
+        reportId: report.reportId,
+        targetType: TReportTarget.CHAT_MESSAGE,
+        targetId: report.targetId,
+        reason: TReportReason.SPAM,
+        comment: null,
+        status: TReportStatus.PENDING,
+        createdAt: CREATED,
+      },
+    ]);
+    expect(data.blocks).toEqual([
+      {
+        reason: 'Spam',
+        blockedAt: CREATED,
+        blockedUntil: null,
+        liftedAt: null,
+        appeals: [appeal],
+      },
+    ]);
+  });
+
+  it('reads only the rows of the user', async () => {
+    await service.export(marta);
+
+    expect(settingsRepo.findOneBy).toHaveBeenCalledWith({ userId: USER });
+    expect(avatarsRepo.findOneBy).toHaveBeenCalledWith({ userId: USER });
+    for (const { find } of [
+      identitiesRepo,
+      devicesRepo,
+      subscriptionsRepo,
+      incidentsRepo,
+      votesRepo,
+      messagesRepo,
+      arrivalReportsRepo,
+      blocksRepo,
+    ]) {
+      expect(find).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { userId: USER } }),
+      );
+    }
+    expect(reportsRepo.find).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { reporterId: USER } }),
+    );
+    expect(favouriteStations.findAll).toHaveBeenCalledWith(USER);
+    expect(favouriteLines.findAll).toHaveBeenCalledWith(USER);
+    expect(favouriteRoutes.findAll).toHaveBeenCalledWith(USER);
+  });
+
+  it('gives null settings while the user keeps the defaults', async () => {
+    settingsRepo.findOneBy.mockResolvedValue(null);
+
+    const data = await service.export(marta);
+
+    expect(data.settings).toBeNull();
+  });
+
+  it('gives a null avatar if the user has no picture', async () => {
+    avatarsRepo.findOneBy.mockResolvedValue(null);
+
+    const data = await service.export(marta);
+
+    expect(data.avatar).toBeNull();
+  });
+
+  it('leaves out passwords and push tokens', async () => {
+    const data = await service.export({
+      ...martaFields,
+      passwordSeed: Buffer.alloc(16),
+      passwordHash: Buffer.alloc(32),
+    } as User);
+
+    const json = JSON.stringify(data);
+    expect(json).not.toContain('password');
+    expect(json).not.toContain('fcm-registration-token');
+    expect(json).not.toContain('"token"');
+  });
+});

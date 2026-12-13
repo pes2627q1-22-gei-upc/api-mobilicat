@@ -1,11 +1,4 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Post,
-} from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
@@ -18,17 +11,13 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { User } from '../../database/entities/user/user.entity';
-import { AuthService, toUserResponse } from './auth.service';
-import { Auth } from './decorators/auth.decorator';
-import { AuthUser } from './decorators/auth-user.decorator';
+import { AuthService } from './auth.service';
 import { AuthResponseDto } from './dto/auth-response.dto';
 import { GoogleLoginDto } from './dto/google-login.dto';
 import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { RegisterDto } from './dto/register.dto';
 import { TokensResponseDto } from './dto/tokens-response.dto';
-import { UserResponseDto } from './dto/user-response.dto';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -66,7 +55,8 @@ export class AuthController {
     summary: 'Sign in with Google',
     description:
       'Exchanges an ID token from Google Sign-In for our tokens. The first ' +
-      'sign-in creates the account, without a password.',
+      'sign-in creates the account, without a password: while `hasPassword` ' +
+      'is false, the app asks for one (POST /auth/password).',
   })
   @ApiOkResponse({ type: AuthResponseDto })
   @ApiBadRequestResponse({ description: 'Invalid body' })
@@ -116,13 +106,5 @@ export class AuthController {
   @ApiBadRequestResponse({ description: 'Invalid body' })
   logout(@Body() dto: RefreshTokenDto): Promise<void> {
     return this.authService.logout(dto.refreshToken);
-  }
-
-  @Get('me')
-  @Auth()
-  @ApiOperation({ summary: 'Current user' })
-  @ApiOkResponse({ type: UserResponseDto })
-  me(@AuthUser() user: User): UserResponseDto {
-    return toUserResponse(user);
   }
 }

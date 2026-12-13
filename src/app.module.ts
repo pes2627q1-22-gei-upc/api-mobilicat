@@ -3,17 +3,26 @@ import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { validateEnv } from './config/env.validation';
 import { DatabaseModule } from './database/database.module';
+import { AdminModule } from './modules/admin/admin.module';
+import { ArrivalReportsModule } from './modules/arrival-reports/arrival-reports.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { ChatModule } from './modules/chat/chat.module';
+import { DelaysModule } from './modules/delays/delays.module';
 import { DeparturesModule } from './modules/departures/departures.module';
 import { FavouriteLinesModule } from './modules/favourite-lines/favourite-lines.module';
 import { FavouriteRoutesModule } from './modules/favourite-routes/favourite-routes.module';
 import { FavouriteStationsModule } from './modules/favourite-stations/favourite-stations.module';
+import { GeocodingModule } from './modules/geocoding/geocoding.module';
 import { HandlersModule } from './modules/handlers/handlers.module';
 import { HealthModule } from './modules/health/health.module';
+import { IncidentsModule } from './modules/incidents/incidents.module';
 import { JourneysModule } from './modules/journeys/journeys.module';
 import { LinesModule } from './modules/lines/lines.module';
 import { LiveModule } from './modules/live/live.module';
+import { ModerationModule } from './modules/moderation/moderation.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 import { PathsModule } from './modules/paths/paths.module';
+import { PreferencesModule } from './modules/preferences/preferences.module';
 import { ProvidersModule } from './modules/providers/providers.module';
 import { RoutesModule } from './modules/routes/routes.module';
 import { StationsModule } from './modules/stations/stations.module';
@@ -22,6 +31,7 @@ import { SyncModule } from './modules/sync/sync.module';
 import { SystemModule } from './modules/system/system.module';
 import { TmbRealtimeModule } from './modules/tmb-realtime/tmb-realtime.module';
 import { TripsModule } from './modules/trips/trips.module';
+import { UsersModule } from './modules/users/users.module';
 import { VehiclesModule } from './modules/vehicles/vehicles.module';
 
 @Module({
@@ -34,6 +44,7 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
     ScheduleModule.forRoot(),
     DatabaseModule,
     AuthModule,
+    UsersModule,
     HealthModule,
     SystemModule,
     ProvidersModule,
@@ -45,13 +56,22 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
     StationsModule,
     FavouriteStationsModule,
     FavouriteRoutesModule,
+    PreferencesModule,
     FavouriteLinesModule,
+    NotificationsModule,
+    ModerationModule,
+    IncidentsModule,
+    ChatModule,
+    AdminModule,
     VehiclesModule,
     LiveModule,
     DeparturesModule,
+    DelaysModule,
     JourneysModule,
     RoutesModule,
+    GeocodingModule,
     TmbRealtimeModule,
+    ArrivalReportsModule,
     SyncModule,
   ],
 })

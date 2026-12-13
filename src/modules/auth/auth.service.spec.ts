@@ -2,7 +2,7 @@ import { TokenService } from '@nestjs/authentication';
 import { ConflictException, UnauthorizedException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { QueryFailedError } from 'typeorm';
+import { IsNull, Not, QueryFailedError } from 'typeorm';
 import { UserIdentity } from '../../database/entities/auth/user-identity.entity';
 import { User } from '../../database/entities/user/user.entity';
 import { TIdentityProvider } from '../../database/enums';
@@ -29,11 +29,14 @@ const marta = {
   ...digest,
 } as unknown as User;
 
+// A new account has no bio or birth date: null, never missing
 const martaResponse = {
   userId: marta.userId,
   nickname: 'marta.vila',
   email: 'marta@example.com',
   preferredName: 'Marta',
+  bio: null,
+  birthDate: null,
   isPremium: false,
   walkingSpeed: 1.4,
   bikingSpeed: 4.5,
@@ -70,6 +73,7 @@ describe('AuthService', () => {
     createQueryBuilder: jest.fn(),
     findOneBy: jest.fn(),
     existsBy: jest.fn(),
+    update: jest.fn(),
     manager: { transaction: jest.fn() },
   };
   const passwords = { hash: jest.fn(), verify: jest.fn() };
@@ -137,7 +141,11 @@ describe('AuthService', () => {
       expect(tokens.issue).toHaveBeenCalledWith(marta.userId, {
         method: AuthMethod.PASSWORD,
       });
-      expect(response).toEqual({ ...tokensResponse, user: martaResponse });
+      expect(response).toEqual({
+        ...tokensResponse,
+        user: martaResponse,
+        hasPassword: true,
+      });
       expect(response.user).toBeInstanceOf(UserResponseDto);
     });
 
@@ -200,7 +208,11 @@ describe('AuthService', () => {
       expect(tokens.issue).toHaveBeenCalledWith(marta.userId, {
         method: AuthMethod.PASSWORD,
       });
-      expect(response).toEqual({ ...tokensResponse, user: martaResponse });
+      expect(response).toEqual({
+        ...tokensResponse,
+        user: martaResponse,
+        hasPassword: true,
+      });
     });
 
     it('finds the user by email, in lowercase, when it has an @', async () => {
@@ -261,6 +273,7 @@ describe('AuthService', () => {
 
     it('signs in the user linked to the Google account', async () => {
       usersRepo.findOneBy.mockResolvedValue(marta);
+      usersRepo.existsBy.mockResolvedValue(true);
 
       const response = await service.loginWithGoogle('google-id-token');
 
@@ -272,14 +285,23 @@ describe('AuthService', () => {
       expect(tokens.issue).toHaveBeenCalledWith(marta.userId, {
         method: AuthMethod.GOOGLE,
       });
-      expect(response).toEqual({ ...tokensResponse, user: martaResponse });
+      expect(usersRepo.existsBy).toHaveBeenCalledWith({
+        userId: marta.userId,
+        passwordHash: Not(IsNull()),
+      });
+      expect(response).toEqual({
+        ...tokensResponse,
+        user: martaResponse,
+        hasPassword: true,
+      });
     });
 
     it('creates the user, without a password, and its identity together', async () => {
       firstSignIn();
 
-      await service.loginWithGoogle('google-id-token');
+      const response = await service.loginWithGoogle('google-id-token');
 
+      expect(response.hasPassword).toBe(false);
       expect(usersRepo.existsBy).toHaveBeenCalledWith({
         email: 'marta@gmail.com',
       });
@@ -369,6 +391,32 @@ describe('AuthService', () => {
         UnauthorizedException,
       );
       expect(usersRepo.findOneBy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('createPassword', () => {
+    it('sets the password of an account without one', async () => {
+      usersRepo.update.mockResolvedValue({ affected: 1 });
+
+      await service.createPassword(marta.userId, 'correct horse battery');
+
+      expect(passwords.hash).toHaveBeenCalledWith('correct horse battery');
+      expect(usersRepo.update).toHaveBeenCalledWith(
+        {
+          userId: marta.userId,
+          passwordHash: IsNull(),
+          deletedAt: IsNull(),
+        },
+        digest,
+      );
+    });
+
+    it('throws ConflictException if the account has one already', async () => {
+      usersRepo.update.mockResolvedValue({ affected: 0 });
+
+      await expect(
+        service.createPassword(marta.userId, 'correct horse battery'),
+      ).rejects.toThrow(ConflictException);
     });
   });
 
