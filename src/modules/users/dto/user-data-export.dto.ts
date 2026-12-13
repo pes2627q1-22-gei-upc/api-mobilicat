@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
+  TArrivalReportStatus,
   TDataSource,
   TIdentityProvider,
   TIncident,
@@ -145,33 +146,39 @@ export class ChatMessageExportDto {
   createdAt: Date;
 }
 
-export class ArrivalObservationExportDto {
+export class ArrivalReportExportDto {
   @ApiProperty({ format: 'uuid' })
-  observationId: string;
+  reportId: string;
 
   @ApiProperty({ format: 'uuid' })
-  tripId: string;
+  routeId: string;
 
-  @ApiProperty({ type: 'integer' })
-  stopSequence: number;
+  @ApiProperty({ format: 'uuid' })
+  stopId: string;
+
+  @ApiProperty({ type: Boolean, nullable: true })
+  directionId: boolean | null;
+
+  @ApiProperty({ description: 'trip_id of the matched trip in the GTFS feed' })
+  tripSourceId: string;
 
   @ApiProperty({ format: 'date' })
   serviceDate: string;
 
-  @ApiProperty({
-    type: 'integer',
-    description: 'Seconds since the start of the service day',
-  })
-  scheduledTime: number;
+  @ApiProperty({ type: 'integer' })
+  stopSequence: number;
+
+  @ApiProperty({ format: 'date-time' })
+  scheduledAt: Date;
 
   @ApiProperty({ format: 'date-time' })
   observedAt: Date;
 
-  @ApiProperty({ enum: TDataSource, enumName: 'TDataSource' })
-  source: TDataSource;
+  @ApiProperty({ type: String, nullable: true })
+  reportedVehicleLabel: string | null;
 
-  @ApiProperty()
-  isValidated: boolean;
+  @ApiProperty({ enum: TArrivalReportStatus, enumName: 'TArrivalReportStatus' })
+  status: TArrivalReportStatus;
 }
 
 export class ContentReportExportDto {
@@ -290,11 +297,11 @@ export class UserDataExportDto {
   chatMessages: ChatMessageExportDto[];
 
   @ApiProperty({
-    type: ArrivalObservationExportDto,
+    type: ArrivalReportExportDto,
     isArray: true,
     description: 'Arrivals the user reported',
   })
-  arrivalObservations: ArrivalObservationExportDto[];
+  arrivalReports: ArrivalReportExportDto[];
 
   @ApiProperty({
     type: ContentReportExportDto,

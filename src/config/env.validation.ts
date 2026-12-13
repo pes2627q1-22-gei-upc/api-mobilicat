@@ -1,5 +1,6 @@
 import type { Duration } from '@nestjs/authentication';
 import Joi from 'joi';
+import { parseServiceAccount } from './firebase-service-account';
 
 // The string form of Duration, the only one an environment variable has
 type DurationString = Exclude<Duration, number>;
@@ -18,6 +19,13 @@ export interface EnvironmentVariables {
   OTP_URL: string;
   OTP_TIMEOUT_MS: number;
   OTP_SYNC_ENABLED: boolean;
+  /** Saves the real delays of the departures every 2 minutes. */
+  DELAY_HISTORY_ENABLED: boolean;
+  /**
+   * Arrival reports a call needs before it goes into the community GTFS-RT
+   * feed. 1 trusts every report; raise it as the user base grows.
+   */
+  ARRIVAL_REPORTS_MIN_REPORTS: number;
   /** Geocoder behind /geocoding; only `icgc` for now. */
   GEOCODING_PROVIDER: GeocodingProviderName;
   GEOCODING_URL: string;
@@ -35,6 +43,17 @@ export interface EnvironmentVariables {
    * Without them, Google sign-in stays off.
    */
   GOOGLE_CLIENT_IDS: string[];
+  /**
+   * Key file of the Firebase service account, in base64. Without it, push
+   * notifications stay off.
+   */
+  FIREBASE_SERVICE_ACCOUNT_BASE64: string;
+  /** Resend API key; without it, no email is sent (password recovery off). */
+  RESEND_API_KEY: string;
+  /** Sender of the emails, of a domain verified in Resend. */
+  EMAIL_FROM: string;
+  /** Origin of the web app: the links in the emails point to it. */
+  APP_URL: string;
 }
 
 export const GEOCODING_PROVIDERS = ['icgc'] as const;
@@ -75,6 +94,21 @@ const duration = Joi.string()
       '{{#label}} must be a duration like 15m, 6h or 30d (got "{{#value}}")',
   });
 
+const serviceAccount = Joi.string()
+  .custom((value: string, helpers) => {
+    try {
+      parseServiceAccount(value);
+      return value;
+    } catch {
+      return helpers.error('serviceAccount.invalid');
+    }
+  })
+  // Without the value: it is a secret
+  .messages({
+    'serviceAccount.invalid':
+      '{{#label}} must be the key file of a Firebase service account, in base64',
+  });
+
 export const envValidationSchema = Joi.object<EnvironmentVariables, true>({
   NODE_ENV: Joi.string().valid('development', 'production', 'test').required(),
   PORT: Joi.number().port().default(3000),
@@ -92,6 +126,8 @@ export const envValidationSchema = Joi.object<EnvironmentVariables, true>({
     .required(),
   OTP_TIMEOUT_MS: Joi.number().integer().min(1).default(10000),
   OTP_SYNC_ENABLED: Joi.boolean().default(true),
+  DELAY_HISTORY_ENABLED: Joi.boolean().default(true),
+  ARRIVAL_REPORTS_MIN_REPORTS: Joi.number().integer().min(1).default(1),
   GEOCODING_PROVIDER: Joi.string()
     .valid(...GEOCODING_PROVIDERS)
     .default('icgc'),
@@ -106,6 +142,10 @@ export const envValidationSchema = Joi.object<EnvironmentVariables, true>({
   JWT_ACCESS_EXPIRES_IN: duration.default('15m'),
   JWT_REFRESH_EXPIRES_IN: duration.default('30d'),
   GOOGLE_CLIENT_IDS: JoiWithCsv.array().items(Joi.string()).default([]),
+  FIREBASE_SERVICE_ACCOUNT_BASE64: serviceAccount.allow('').default(''),
+  RESEND_API_KEY: Joi.string().allow('').default(''),
+  EMAIL_FROM: Joi.string().default('MobiliCat <no-reply@mobili.cat>'),
+  APP_URL: origin.default('https://mobili.cat'),
 });
 
 /**

@@ -9,6 +9,8 @@ import { encodeJourneyId } from '../../common/helpers/journey-id.helper';
 import { toServiceDate } from '../../common/helpers/service-time.helper';
 import { Route } from '../../database/entities/gtfs/route.entity';
 import { Stop } from '../../database/entities/gtfs/stop.entity';
+import { DelayPredictionService } from '../delays/delay-prediction.service';
+import { REALTIME_FEEDS } from '../delays/delays.constants';
 import { fromOtpId, toOtpId } from '../otp/otp-id.helper';
 import { OtpService } from '../otp/otp.service';
 import { ProvidersService } from '../providers/providers.service';
@@ -19,13 +21,13 @@ import { CoverageStatus } from './enums/coverage-status.enum';
 import { DepartureStatus } from './enums/departure-status.enum';
 import { RealtimeStatus } from './enums/realtime-status.enum';
 import { TimeSource } from './enums/time-source.enum';
-
-// Feeds with a stop-time-updater in otp/config/router-config.json
-const REALTIME_FEEDS = new Set(['renfe', 'fgc', 'amb', 'tmb']);
+import { departureOf, NOON, otpTime } from './helpers/otp-time.helper';
+import type {
+  OtpPatternStoptimes,
+  OtpStoptime,
+} from './interfaces/otp-stoptime.interface';
 
 const MAX_AHEAD_MS = 24 * 60 * 60 * 1000;
-
-const NOON = 12 * 60 * 60;
 
 // By pattern, so that the lines of other agencies at a shared stop and the
 // lines left out by the filters do not use up numberOfDepartures
@@ -61,30 +63,6 @@ const DEPARTURES_QUERY = `
   }
 `;
 
-interface OtpStoptime {
-  serviceDay: number;
-  scheduledArrival: number;
-  scheduledDeparture: number;
-  realtimeArrival: number;
-  realtimeDeparture: number;
-  realtime: boolean;
-  realtimeState: 'SCHEDULED' | 'UPDATED' | 'CANCELED' | 'ADDED' | 'MODIFIED';
-  stopPosition: number;
-  headsign: string | null;
-  trip: {
-    gtfsId: string;
-    /** "0", "1", or null when the feed gives no direction_id. */
-    directionId: string | null;
-    tripHeadsign: string | null;
-  };
-}
-
-/** The next departures of one pattern (a variant of a line) at the stop. */
-interface OtpPatternStoptimes {
-  pattern: { route: { gtfsId: string } };
-  stoptimes: OtpStoptime[];
-}
-
 interface DeparturesQueryResult {
   stop: { stoptimesForPatterns: OtpPatternStoptimes[] } | null;
 }
@@ -97,21 +75,6 @@ interface Call {
   stoptime: OtpStoptime;
 }
 
-/** An OTP time (service day + seconds) as a Date. */
-function otpTime(serviceDay: number, seconds: number): Date {
-  return new Date((serviceDay + seconds) * 1000);
-}
-
-/** Best known departure in seconds since the epoch, as OTP sorts them. */
-function departureOf(stoptime: OtpStoptime): number {
-  return (
-    stoptime.serviceDay +
-    (stoptime.realtime
-      ? stoptime.realtimeDeparture
-      : stoptime.scheduledDeparture)
-  );
-}
-
 @Injectable()
 export class DeparturesService {
   constructor(
@@ -119,6 +82,7 @@ export class DeparturesService {
     @InjectRepository(Route) private readonly routesRepo: Repository<Route>,
     private readonly providersService: ProvidersService,
     private readonly otpService: OtpService,
+    private readonly predictions: DelayPredictionService,
   ) {}
 
   //used by /departures/:agencyId/:stopId
@@ -176,7 +140,7 @@ export class DeparturesService {
       from,
       until,
       scheduleUpdatedAt: null,
-      realtimeStatus: REALTIME_FEEDS.has(agency.otpFeedId)
+      realtimeStatus: REALTIME_FEEDS.includes(agency.otpFeedId)
         ? RealtimeStatus.LIVE
         : RealtimeStatus.UNAVAILABLE,
       realtimeUpdatedAt: null,
@@ -285,8 +249,26 @@ export class DeparturesService {
         // OTP does not link a departure to its vehicle
         vehicleIds: [],
         predictionUpdatedAt: null,
+        expectedDelay: null,
       });
     }
+
+    // Where there is no realtime, the usual delay
+    const scheduled = departures.filter(
+      ({ timeSource, status }) =>
+        timeSource === TimeSource.SCHEDULED &&
+        status === DepartureStatus.SCHEDULED,
+    );
+    const delays = await this.predictions.predict(
+      scheduled.map(({ routeId, effectiveTime }) => ({
+        routeId,
+        stopId,
+        scheduledAt: effectiveTime!,
+      })),
+    );
+    scheduled.forEach((departure, index) => {
+      departure.expectedDelay = delays[index];
+    });
 
     board.truncated = calls.length > query.limit;
     board.departures = departures;

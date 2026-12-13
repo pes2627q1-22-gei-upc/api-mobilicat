@@ -4,8 +4,10 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { validateEnv } from './config/env.validation';
 import { DatabaseModule } from './database/database.module';
 import { AdminModule } from './modules/admin/admin.module';
+import { ArrivalReportsModule } from './modules/arrival-reports/arrival-reports.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { ChatModule } from './modules/chat/chat.module';
+import { DelaysModule } from './modules/delays/delays.module';
 import { DeparturesModule } from './modules/departures/departures.module';
 import { FavouriteLinesModule } from './modules/favourite-lines/favourite-lines.module';
 import { FavouriteLocationsModule } from './modules/favourite-locations/favourite-locations.module';
@@ -19,6 +21,7 @@ import { JourneysModule } from './modules/journeys/journeys.module';
 import { LinesModule } from './modules/lines/lines.module';
 import { LiveModule } from './modules/live/live.module';
 import { ModerationModule } from './modules/moderation/moderation.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 import { PathsModule } from './modules/paths/paths.module';
 import { PreferencesModule } from './modules/preferences/preferences.module';
 import { ProvidersModule } from './modules/providers/providers.module';
@@ -57,6 +60,7 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
     PreferencesModule,
     FavouriteLinesModule,
     FavouriteLocationsModule,
+    NotificationsModule,
     ModerationModule,
     IncidentsModule,
     ChatModule,
@@ -64,10 +68,12 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
     VehiclesModule,
     LiveModule,
     DeparturesModule,
+    DelaysModule,
     JourneysModule,
     RoutesModule,
     GeocodingModule,
     TmbRealtimeModule,
+    ArrivalReportsModule,
     SyncModule,
   ],
 })

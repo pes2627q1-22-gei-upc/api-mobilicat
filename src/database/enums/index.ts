@@ -1,4 +1,6 @@
 export * from './t-appeal-status.enum';
+export * from './t-arrival-match-method.enum';
+export * from './t-arrival-report-status.enum';
 export * from './t-data-source.enum';
 export * from './t-exception.enum';
 export * from './t-identity-provider.enum';

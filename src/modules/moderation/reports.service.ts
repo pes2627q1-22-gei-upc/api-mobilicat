@@ -13,6 +13,7 @@ import { Incident } from '../../database/entities/community/incident.entity';
 import { TIncidentValidation, TReportTarget } from '../../database/enums';
 import type { CreateReportDto } from './dto/create-report.dto';
 import type { ReportCreatedResponseDto } from './dto/report-created-response.dto';
+import { ReportNotifier } from './report-notifier.service';
 
 /** The copy of the content that a report keeps. */
 type ReportedContent = Pick<ContentReport, 'content' | 'authorId' | 'routeId'>;
@@ -26,11 +27,13 @@ export class ReportsService {
     private readonly messagesRepo: Repository<ChatMessage>,
     @InjectRepository(Incident)
     private readonly incidentsRepo: Repository<Incident>,
+    private readonly notifier: ReportNotifier,
   ) {}
 
   /**
    * Reports a message or an incident: 404 if it does not exist (or was
-   * deleted or dismissed), 403 if the user wrote it, 409 if they already reported it.
+   * deleted or dismissed), 403 if the user wrote it, 409 if they already
+   * reported it. Its author and the administrators get a push notification.
    */
   async create(
     reporterId: string,
@@ -41,7 +44,7 @@ export class ReportsService {
       throw new ForbiddenException('You cannot report your own content');
     }
     try {
-      const { reportId } = await this.reportsRepo.save(
+      const report = await this.reportsRepo.save(
         this.reportsRepo.create({
           reporterId,
           targetType,
@@ -51,7 +54,9 @@ export class ReportsService {
           comment: comment || null,
         }),
       );
-      return { reportId };
+      // Not awaited: who reports does not wait for Firebase
+      void this.notifier.notify(report);
+      return { reportId: report.reportId };
     } catch (error) {
       if (isUniqueViolation(error, 'uq_content_reports_reporter_target')) {
         throw new ConflictException('You already reported this content');
