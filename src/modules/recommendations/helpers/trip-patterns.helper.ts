@@ -148,7 +148,8 @@ function toPattern(group: LocalRecord[], today: LocalTime): TripPattern | null {
   for (let weekday = 0; weekday < 7; weekday++) {
     const dates = datesOf(group.filter((record) => record.weekday === weekday));
     if (dates.size < MIN_TIMES_PER_WEEKDAY) continue;
-    const weeks = weeksSince([...dates].sort()[0], dates, today);
+    const [first] = [...dates].sort((a, b) => a.localeCompare(b));
+    const weeks = weeksSince(first, dates, today);
     if (dates.size / weeks < MIN_CONFIDENCE) continue;
     weekdays.push(weekday);
     seen += dates.size;
@@ -210,9 +211,11 @@ function usualMinute(records: LocalRecord[]): number {
 function mostCommon<T>(values: T[]): T {
   const counts = new Map<T, number>();
   for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
-  return [...counts].reduce((best, entry) =>
-    entry[1] > best[1] ? entry : best,
-  )[0];
+  let [best] = values;
+  for (const [value, count] of counts) {
+    if (count > (counts.get(best) ?? 0)) best = value;
+  }
+  return best;
 }
 
 /**
