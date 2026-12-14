@@ -2,9 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { UserIdentity } from '../../database/entities/auth/user-identity.entity';
-import { ArrivalObservation } from '../../database/entities/community/arrival-observation.entity';
+import { ArrivalReport } from '../../database/entities/community/arrival-report.entity';
 import { ChatMessage } from '../../database/entities/community/chat-message.entity';
+import { ContentReport } from '../../database/entities/community/content-report.entity';
+import { IncidentVote } from '../../database/entities/community/incident-vote.entity';
 import { Incident } from '../../database/entities/community/incident.entity';
+import { UserBlock } from '../../database/entities/community/user-block.entity';
 import { DeviceToken } from '../../database/entities/user/device-token.entity';
 import { UserAvatar } from '../../database/entities/user/user-avatar.entity';
 import { UserSettings } from '../../database/entities/user/user-settings.entity';
@@ -14,12 +17,16 @@ import { toUserResponse } from '../auth/auth.service';
 import { FavouriteLinesService } from '../favourite-lines/favourite-lines.service';
 import { FavouriteRoutesService } from '../favourite-routes/favourite-routes.service';
 import { FavouriteStationsService } from '../favourite-stations/favourite-stations.service';
+import { toAppealResponse } from '../moderation/blocks.service';
 import {
-  ArrivalObservationExportDto,
+  ArrivalReportExportDto,
   AvatarExportDto,
+  BlockExportDto,
   ChatMessageExportDto,
+  ContentReportExportDto,
   DeviceExportDto,
   IncidentExportDto,
+  IncidentVoteExportDto,
   LinkedAccountExportDto,
   SettingsExportDto,
   SubscriptionExportDto,
@@ -76,9 +83,18 @@ function toIncident(incident: Incident): IncidentExportDto {
     routeId: incident.routeId,
     locationId: incident.locationId,
     description: incident.description,
+    validation: incident.validation,
     startsAt: incident.startsAt,
     endsAt: incident.endsAt,
     createdAt: incident.createdAt,
+  };
+}
+
+function toIncidentVote(vote: IncidentVote): IncidentVoteExportDto {
+  return {
+    incidentId: vote.incidentId,
+    vote: vote.vote,
+    createdAt: vote.createdAt,
   };
 }
 
@@ -91,18 +107,42 @@ function toChatMessage(message: ChatMessage): ChatMessageExportDto {
   };
 }
 
-function toArrivalObservation(
-  observation: ArrivalObservation,
-): ArrivalObservationExportDto {
+function toArrivalReport(report: ArrivalReport): ArrivalReportExportDto {
   return {
-    observationId: observation.observationId,
-    tripId: observation.tripId,
-    stopSequence: observation.stopSequence,
-    serviceDate: observation.serviceDate,
-    scheduledTime: observation.scheduledTime,
-    observedAt: observation.observedAt,
-    source: observation.source,
-    isValidated: observation.isValidated,
+    reportId: report.reportId,
+    routeId: report.routeId,
+    stopId: report.stopId,
+    directionId: report.directionId,
+    tripSourceId: report.tripSourceId,
+    serviceDate: report.serviceDate,
+    stopSequence: report.stopSequence,
+    scheduledAt: report.scheduledAt,
+    observedAt: report.observedAt,
+    reportedVehicleLabel: report.reportedVehicleLabel,
+    status: report.status,
+  };
+}
+
+// Without who wrote the content: that is someone else's data
+function toContentReport(report: ContentReport): ContentReportExportDto {
+  return {
+    reportId: report.reportId,
+    targetType: report.targetType,
+    targetId: report.targetId,
+    reason: report.reason,
+    comment: report.comment,
+    status: report.status,
+    createdAt: report.createdAt,
+  };
+}
+
+function toBlock(block: UserBlock): BlockExportDto {
+  return {
+    reason: block.reason,
+    blockedAt: block.blockedAt,
+    blockedUntil: block.blockedUntil,
+    liftedAt: block.liftedAt,
+    appeals: block.appeals.map(toAppealResponse),
   };
 }
 
@@ -122,10 +162,16 @@ export class UserDataExportService {
     private readonly subscriptionsRepo: Repository<UserSubscription>,
     @InjectRepository(Incident)
     private readonly incidentsRepo: Repository<Incident>,
+    @InjectRepository(IncidentVote)
+    private readonly votesRepo: Repository<IncidentVote>,
     @InjectRepository(ChatMessage)
     private readonly messagesRepo: Repository<ChatMessage>,
-    @InjectRepository(ArrivalObservation)
-    private readonly observationsRepo: Repository<ArrivalObservation>,
+    @InjectRepository(ArrivalReport)
+    private readonly arrivalReportsRepo: Repository<ArrivalReport>,
+    @InjectRepository(ContentReport)
+    private readonly reportsRepo: Repository<ContentReport>,
+    @InjectRepository(UserBlock)
+    private readonly blocksRepo: Repository<UserBlock>,
     private readonly favouriteStations: FavouriteStationsService,
     private readonly favouriteLines: FavouriteLinesService,
     private readonly favouriteRoutes: FavouriteRoutesService,
@@ -144,8 +190,11 @@ export class UserDataExportService {
       favouriteLines,
       favouriteRoutes,
       incidents,
+      votes,
       messages,
-      observations,
+      arrivalReports,
+      reports,
+      blocks,
     ] = await Promise.all([
       this.settingsRepo.findOneBy({ userId }),
       this.avatarsRepo.findOneBy({ userId }),
@@ -165,13 +214,23 @@ export class UserDataExportService {
         where: { userId },
         order: { createdAt: 'ASC' },
       }),
+      this.votesRepo.find({ where: { userId }, order: { createdAt: 'ASC' } }),
       this.messagesRepo.find({
         where: { userId },
         order: { createdAt: 'ASC' },
       }),
-      this.observationsRepo.find({
+      this.arrivalReportsRepo.find({
         where: { userId },
         order: { observedAt: 'ASC' },
+      }),
+      this.reportsRepo.find({
+        where: { reporterId: userId },
+        order: { createdAt: 'ASC' },
+      }),
+      this.blocksRepo.find({
+        where: { userId },
+        relations: { appeals: true },
+        order: { blockedAt: 'ASC' },
       }),
     ]);
     return {
@@ -186,8 +245,11 @@ export class UserDataExportService {
       favouriteLines,
       favouriteRoutes,
       incidents: incidents.map(toIncident),
+      incidentVotes: votes.map(toIncidentVote),
       chatMessages: messages.map(toChatMessage),
-      arrivalObservations: observations.map(toArrivalObservation),
+      arrivalReports: arrivalReports.map(toArrivalReport),
+      contentReports: reports.map(toContentReport),
+      blocks: blocks.map(toBlock),
     };
   }
 }

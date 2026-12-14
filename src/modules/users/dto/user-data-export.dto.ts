@@ -1,15 +1,22 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
+  TArrivalReportStatus,
   TDataSource,
   TIdentityProvider,
   TIncident,
+  TIncidentValidation,
+  TIncidentVote,
   TPlatform,
+  TReportReason,
+  TReportStatus,
+  TReportTarget,
   TSubscription,
 } from '../../../database/enums';
 import { UserResponseDto } from '../../auth/dto/user-response.dto';
 import { FavouriteLineResponseDto } from '../../favourite-lines/dto/favourite-line-response.dto';
 import { FavouriteRouteResponseDto } from '../../favourite-routes/dto/favourite-route-response.dto';
 import { FavouriteStationResponseDto } from '../../favourite-stations/dto/favourite-station-response.dto';
+import { BlockAppealResponseDto } from '../../moderation/dto/moderation-status-response.dto';
 
 export class SettingsExportDto {
   @ApiProperty({ example: 'ca' })
@@ -100,11 +107,25 @@ export class IncidentExportDto {
   @ApiProperty()
   description: string;
 
+  @ApiProperty({ enum: TIncidentValidation, enumName: 'TIncidentValidation' })
+  validation: TIncidentValidation;
+
   @ApiProperty({ format: 'date-time' })
   startsAt: Date;
 
   @ApiProperty({ format: 'date-time', nullable: true, type: Date })
   endsAt: Date | null;
+
+  @ApiProperty({ format: 'date-time' })
+  createdAt: Date;
+}
+
+export class IncidentVoteExportDto {
+  @ApiProperty({ format: 'uuid' })
+  incidentId: string;
+
+  @ApiProperty({ enum: TIncidentVote, enumName: 'TIncidentVote' })
+  vote: TIncidentVote;
 
   @ApiProperty({ format: 'date-time' })
   createdAt: Date;
@@ -124,33 +145,79 @@ export class ChatMessageExportDto {
   createdAt: Date;
 }
 
-export class ArrivalObservationExportDto {
+export class ArrivalReportExportDto {
   @ApiProperty({ format: 'uuid' })
-  observationId: string;
+  reportId: string;
 
   @ApiProperty({ format: 'uuid' })
-  tripId: string;
+  routeId: string;
 
-  @ApiProperty({ type: 'integer' })
-  stopSequence: number;
+  @ApiProperty({ format: 'uuid' })
+  stopId: string;
+
+  @ApiProperty({ type: Boolean, nullable: true })
+  directionId: boolean | null;
+
+  @ApiProperty({ description: 'trip_id of the matched trip in the GTFS feed' })
+  tripSourceId: string;
 
   @ApiProperty({ format: 'date' })
   serviceDate: string;
 
-  @ApiProperty({
-    type: 'integer',
-    description: 'Seconds since the start of the service day',
-  })
-  scheduledTime: number;
+  @ApiProperty({ type: 'integer' })
+  stopSequence: number;
+
+  @ApiProperty({ format: 'date-time' })
+  scheduledAt: Date;
 
   @ApiProperty({ format: 'date-time' })
   observedAt: Date;
 
-  @ApiProperty({ enum: TDataSource, enumName: 'TDataSource' })
-  source: TDataSource;
+  @ApiProperty({ type: String, nullable: true })
+  reportedVehicleLabel: string | null;
 
-  @ApiProperty()
-  isValidated: boolean;
+  @ApiProperty({ enum: TArrivalReportStatus, enumName: 'TArrivalReportStatus' })
+  status: TArrivalReportStatus;
+}
+
+export class ContentReportExportDto {
+  @ApiProperty({ format: 'uuid' })
+  reportId: string;
+
+  @ApiProperty({ enum: TReportTarget, enumName: 'TReportTarget' })
+  targetType: TReportTarget;
+
+  @ApiProperty({ format: 'uuid' })
+  targetId: string;
+
+  @ApiProperty({ enum: TReportReason, enumName: 'TReportReason' })
+  reason: TReportReason;
+
+  @ApiProperty({ type: String, nullable: true })
+  comment: string | null;
+
+  @ApiProperty({ enum: TReportStatus, enumName: 'TReportStatus' })
+  status: TReportStatus;
+
+  @ApiProperty({ format: 'date-time' })
+  createdAt: Date;
+}
+
+export class BlockExportDto {
+  @ApiProperty({ type: String, nullable: true })
+  reason: string | null;
+
+  @ApiProperty({ format: 'date-time' })
+  blockedAt: Date;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  blockedUntil: Date | null;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  liftedAt: Date | null;
+
+  @ApiProperty({ type: BlockAppealResponseDto, isArray: true })
+  appeals: BlockAppealResponseDto[];
 }
 
 /**
@@ -212,6 +279,13 @@ export class UserDataExportDto {
   incidents: IncidentExportDto[];
 
   @ApiProperty({
+    type: IncidentVoteExportDto,
+    isArray: true,
+    description: 'Votes the user gave to incidents of others',
+  })
+  incidentVotes: IncidentVoteExportDto[];
+
+  @ApiProperty({
     type: ChatMessageExportDto,
     isArray: true,
     description: 'Messages the user wrote',
@@ -219,9 +293,23 @@ export class UserDataExportDto {
   chatMessages: ChatMessageExportDto[];
 
   @ApiProperty({
-    type: ArrivalObservationExportDto,
+    type: ArrivalReportExportDto,
     isArray: true,
     description: 'Arrivals the user reported',
   })
-  arrivalObservations: ArrivalObservationExportDto[];
+  arrivalReports: ArrivalReportExportDto[];
+
+  @ApiProperty({
+    type: ContentReportExportDto,
+    isArray: true,
+    description: 'Content of other users that the user reported',
+  })
+  contentReports: ContentReportExportDto[];
+
+  @ApiProperty({
+    type: BlockExportDto,
+    isArray: true,
+    description: 'Blocks of the account, with the requests to lift them',
+  })
+  blocks: BlockExportDto[];
 }

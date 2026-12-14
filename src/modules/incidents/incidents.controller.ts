@@ -8,6 +8,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 import {
@@ -24,10 +25,14 @@ import {
 import { ParseCanonicalUuidPipe } from '../../common/pipes/parse-canonical-uuid.pipe';
 import { Auth } from '../auth/decorators/auth.decorator';
 import { AuthUser } from '../auth/decorators/auth-user.decorator';
+import { AuthParticipant } from '../moderation/decorators/auth-participant.decorator';
 import { CreateIncidentDto } from './dto/create-incident.dto';
 import { IncidentResponseDto } from './dto/incident-response.dto';
+import { IncidentVotesResponseDto } from './dto/incident-votes-response.dto';
 import { ListIncidentsQueryDto } from './dto/list-incidents-query.dto';
 import { UpdateIncidentDto } from './dto/update-incident.dto';
+import { VoteIncidentDto } from './dto/vote-incident.dto';
+import { IncidentVotesService } from './incident-votes.service';
 import { IncidentsService } from './incidents.service';
 
 const ID = 'incidentId';
@@ -35,7 +40,10 @@ const ID = 'incidentId';
 @ApiTags('incidents')
 @Controller()
 export class IncidentsController {
-  constructor(private readonly incidentsService: IncidentsService) {}
+  constructor(
+    private readonly incidentsService: IncidentsService,
+    private readonly votesService: IncidentVotesService,
+  ) {}
 
   @Get('incidents')
   @Auth({ optional: true })
@@ -44,7 +52,8 @@ export class IncidentsController {
     description:
       'Incidents happening now, or in the state of `status`, the latest ' +
       'first. Filter by line or stop for their sheets. Public: with a ' +
-      'token, `isMine` marks the ones of the caller.',
+      'token, `isMine` marks the ones of the caller and `votes.myVote` is ' +
+      'its vote.',
   })
   @ApiOkResponse({ type: IncidentResponseDto, isArray: true })
   @ApiBadRequestResponse({ description: 'Invalid filters' })
@@ -80,7 +89,7 @@ export class IncidentsController {
   }
 
   @Post('incidents')
-  @Auth()
+  @AuthParticipant()
   @ApiOperation({
     summary: 'Report an incident',
     description:
@@ -102,14 +111,16 @@ export class IncidentsController {
   }
 
   @Patch(`incidents/:${ID}`)
-  @Auth()
+  @AuthParticipant()
   @ApiOperation({
     summary: 'Edit my incident',
     description: 'Changes its type, description and/or end, before it ends.',
   })
   @ApiOkResponse({ type: IncidentResponseDto })
   @ApiBadRequestResponse({ description: 'Invalid id, body or end' })
-  @ApiForbiddenResponse({ description: 'Not reported by the caller' })
+  @ApiForbiddenResponse({
+    description: 'Not reported by the caller, or blocked account',
+  })
   @ApiNotFoundResponse({ description: 'No incident with that id' })
   @ApiConflictResponse({ description: 'The incident has already ended' })
   update(
@@ -138,5 +149,43 @@ export class IncidentsController {
     @Param(ID, ParseCanonicalUuidPipe) incidentId: string,
   ): Promise<void> {
     return this.incidentsService.close(userId, incidentId);
+  }
+
+  @Put(`incidents/:${ID}/vote`)
+  @AuthParticipant()
+  @ApiOperation({
+    summary: 'Vote an incident',
+    description:
+      'Says whether an incident someone else reported is useful. Each user ' +
+      'has one vote: voting again changes it. Returns the new count.',
+  })
+  @ApiOkResponse({ type: IncidentVotesResponseDto })
+  @ApiBadRequestResponse({ description: 'Invalid id or vote' })
+  @ApiForbiddenResponse({
+    description: 'Reported by the caller, official, or blocked account',
+  })
+  @ApiNotFoundResponse({ description: 'No incident with that id' })
+  vote(
+    @AuthUser('userId') userId: string,
+    @Param(ID, ParseCanonicalUuidPipe) incidentId: string,
+    @Body() dto: VoteIncidentDto,
+  ): Promise<IncidentVotesResponseDto> {
+    return this.votesService.vote(userId, incidentId, dto.vote);
+  }
+
+  @Delete(`incidents/:${ID}/vote`)
+  @Auth()
+  @ApiOperation({
+    summary: 'Remove my vote',
+    description: 'Returns the new count. Also a 200 if there was no vote.',
+  })
+  @ApiOkResponse({ type: IncidentVotesResponseDto })
+  @ApiBadRequestResponse({ description: 'Invalid id' })
+  @ApiNotFoundResponse({ description: 'No incident with that id' })
+  removeVote(
+    @AuthUser('userId') userId: string,
+    @Param(ID, ParseCanonicalUuidPipe) incidentId: string,
+  ): Promise<IncidentVotesResponseDto> {
+    return this.votesService.remove(userId, incidentId);
   }
 }

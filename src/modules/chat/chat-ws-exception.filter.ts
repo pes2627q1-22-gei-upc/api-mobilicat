@@ -8,6 +8,8 @@ import {
 } from '@nestjs/common';
 import { WsException } from '@nestjs/websockets';
 import type { Socket } from 'socket.io';
+import { AccountBlockedException } from '../moderation/account-blocked.exception';
+import type { RestrictionResponseDto } from '../moderation/dto/moderation-status-response.dto';
 import { ChatErrorCode } from './enums/chat-error-code.enum';
 
 /** What a chat event that fails answers. */
@@ -18,6 +20,8 @@ export interface ChatError {
   message: string | string[];
   /** Only with rate_limited: when the user can send again. */
   retryAfterMs?: number;
+  /** Only with account_blocked: why, and until when. */
+  restriction?: RestrictionResponseDto;
 }
 
 /** How @nestjs/authentication refuses a ws message (in a WsException). */
@@ -59,6 +63,9 @@ export function toChatError(exception: unknown): ChatError {
       errorCode: errorCodeOf(statusCode, exception.errorCode),
       message,
       ...(typeof retryAfterMs === 'number' && { retryAfterMs }),
+      ...(exception instanceof AccountBlockedException && {
+        restriction: exception.restriction,
+      }),
     };
   }
   if (exception instanceof WsException) {

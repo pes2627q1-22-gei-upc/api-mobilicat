@@ -8,6 +8,7 @@ import {
   OneToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+import { TRole } from '../../enums';
 import { UserIdentity } from '../auth/user-identity.entity';
 import { DeviceToken } from './device-token.entity';
 import { FavouriteLine } from './favourite-line.entity';
@@ -64,6 +65,15 @@ export class User {
 
   @Column('boolean', { default: false })
   isPremium: boolean;
+
+  /** Changed only with the user:role script, never through the API. */
+  @Column({
+    type: 'enum',
+    enum: TRole,
+    enumName: 't_role',
+    default: TRole.USER,
+  })
+  role: TRole;
 
   /** m/s */
   @Column('real', { default: 1.4 })

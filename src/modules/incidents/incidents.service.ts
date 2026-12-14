@@ -6,13 +6,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { type FindOptionsWhere, Repository } from 'typeorm';
+import { type FindOptionsWhere, Not, Repository } from 'typeorm';
 import { Incident } from '../../database/entities/community/incident.entity';
 import { Route } from '../../database/entities/gtfs/route.entity';
 import { Stop } from '../../database/entities/gtfs/stop.entity';
-import { TDataSource } from '../../database/enums';
+import { TDataSource, TIncidentValidation } from '../../database/enums';
 import { CreateIncidentDto } from './dto/create-incident.dto';
 import { IncidentResponseDto } from './dto/incident-response.dto';
+import { IncidentVotesResponseDto } from './dto/incident-votes-response.dto';
 import { ListIncidentsQueryDto } from './dto/list-incidents-query.dto';
 import { UpdateIncidentDto } from './dto/update-incident.dto';
 import { IncidentStatus } from './enums/incident-status.enum';
@@ -22,11 +23,12 @@ import {
   resolveValidity,
   statusWhere,
 } from './helpers/incident-validity.helper';
+import { IncidentVotesService } from './incident-votes.service';
 import { MAX_INCIDENTS_PER_LIST } from './incidents.constants';
 
-/** The fields of an incident that its author can change. */
+/** What changes in an incident when its author edits it. */
 type IncidentChanges = Partial<
-  Pick<Incident, 'type' | 'description' | 'endsAt'>
+  Pick<Incident, 'type' | 'description' | 'endsAt' | 'validation'>
 >;
 
 /**
@@ -35,6 +37,7 @@ type IncidentChanges = Partial<
  */
 function toResponse(
   incident: Incident,
+  votes: IncidentVotesResponseDto,
   userId: string | null,
   now: Date,
 ): IncidentResponseDto {
@@ -43,6 +46,7 @@ function toResponse(
     type: incident.type,
     source: incident.source,
     status: incidentStatus(incident, now),
+    validation: incident.validation,
     agencyId: incident.agencyId,
     routeId: incident.routeId,
     // In the API a stop is identified by the location_id it shares
@@ -61,6 +65,7 @@ function toResponse(
     endsAt: incident.endsAt,
     createdAt: incident.createdAt,
     isMine: userId !== null && incident.userId === userId,
+    votes,
   };
 }
 
@@ -71,15 +76,21 @@ export class IncidentsService {
     private readonly incidentsRepo: Repository<Incident>,
     @InjectRepository(Route) private readonly routesRepo: Repository<Route>,
     @InjectRepository(Stop) private readonly stopsRepo: Repository<Stop>,
+    private readonly votesService: IncidentVotesService,
   ) {}
 
-  /** Incidents in a state (ACTIVE by default), the latest first. */
+  /**
+   * Incidents in a state (ACTIVE by default), the latest first. Without the
+   * ones an administrator dismissed.
+   */
   async findAll(
     query: ListIncidentsQueryDto,
     userId: string | null,
   ): Promise<IncidentResponseDto[]> {
     const now = new Date();
-    const filters: FindOptionsWhere<Incident> = {};
+    const filters: FindOptionsWhere<Incident> = {
+      validation: Not(TIncidentValidation.DISMISSED),
+    };
     if (query.routeId) filters.routeId = query.routeId;
     if (query.stopId) filters.locationId = query.stopId;
     if (query.type) filters.type = query.type;
@@ -93,7 +104,7 @@ export class IncidentsService {
       order: { startsAt: 'DESC' },
       take: MAX_INCIDENTS_PER_LIST,
     });
-    return incidents.map((incident) => toResponse(incident, userId, now));
+    return this.toResponses(incidents, userId, now);
   }
 
   /** Incidents the user reported, in any state, the latest first. */
@@ -105,9 +116,10 @@ export class IncidentsService {
       order: { startsAt: 'DESC' },
       take: MAX_INCIDENTS_PER_LIST,
     });
-    return incidents.map((incident) => toResponse(incident, userId, now));
+    return this.toResponses(incidents, userId, now);
   }
 
+  /** An incident. A dismissed one is only found by its author. */
   async findOne(
     incidentId: string,
     userId: string | null,
@@ -116,10 +128,15 @@ export class IncidentsService {
       where: { incidentId },
       relations: { location: true },
     });
-    if (!incident) {
+    if (
+      !incident ||
+      (incident.validation === TIncidentValidation.DISMISSED &&
+        incident.userId !== userId)
+    ) {
       throw notFound(incidentId);
     }
-    return toResponse(incident, userId, new Date());
+    const [response] = await this.toResponses([incident], userId, new Date());
+    return response;
   }
 
   /**
@@ -161,6 +178,14 @@ export class IncidentsService {
     const changes: IncidentChanges = {};
     if (dto.type !== undefined) changes.type = dto.type;
     if (dto.description !== undefined) changes.description = dto.description;
+    if (
+      incident.validation === TIncidentValidation.CONFIRMED &&
+      ((dto.type ?? incident.type) !== incident.type ||
+        (dto.description ?? incident.description) !== incident.description)
+    ) {
+      // What the administrator confirmed is not what it says now
+      changes.validation = TIncidentValidation.UNCONFIRMED;
+    }
     if (dto.endsAt !== undefined) {
       changes.endsAt = new Date(dto.endsAt);
       // The start does not change, so the same limits as when it was created
@@ -187,6 +212,21 @@ export class IncidentsService {
     } else {
       await this.incidentsRepo.update({ incidentId, userId }, { endsAt: now });
     }
+  }
+
+  /** The incidents as the API returns them, with their votes. */
+  private async toResponses(
+    incidents: Incident[],
+    userId: string | null,
+    now: Date,
+  ): Promise<IncidentResponseDto[]> {
+    const votes = await this.votesService.findFor(
+      incidents.map(({ incidentId }) => incidentId),
+      userId,
+    );
+    return incidents.map((incident, i) =>
+      toResponse(incident, votes[i], userId, now),
+    );
   }
 
   /**

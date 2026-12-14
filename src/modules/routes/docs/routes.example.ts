@@ -1,3 +1,4 @@
+import { DelayBasis } from '../../delays/enums/delay-basis.enum';
 import { TRoute } from '../../../database/enums';
 import { AlertResponseDto } from '../dto/alert-response.dto';
 import { PlaceResponseDto } from '../dto/place-response.dto';
@@ -6,6 +7,7 @@ import { AlertCause } from '../enums/alert-cause.enum';
 import { AlertEffect } from '../enums/alert-effect.enum';
 import { CongestionLevel } from '../../aprop/enums/congestion-level.enum';
 import { AlertSeverity } from '../enums/alert-severity.enum';
+import { ReliabilityFactor, ReliabilityLevel } from '../enums/reliability.enum';
 import { StretchMode } from '../enums/stretch-mode.enum';
 
 // Example answers of GET /routes for the Swagger docs. Request:
@@ -138,6 +140,7 @@ export const ROUTES_EXAMPLE: RoutesResponseDto = {
       distanceMeters: 3100,
       walkDistanceMeters: 0,
       transfers: 0,
+      reliability: null,
       stretches: [
         {
           sequence: 0,
@@ -168,6 +171,17 @@ export const ROUTES_EXAMPLE: RoutesResponseDto = {
       distanceMeters: 4140,
       walkDistanceMeters: 730,
       transfers: 1,
+      reliability: {
+        score: 66,
+        level: ReliabilityLevel.MEDIUM,
+        factors: [
+          { factor: ReliabilityFactor.PUNCTUALITY, value: 90, penalty: 4 },
+          { factor: ReliabilityFactor.TRANSFERS, value: 1, penalty: 5 },
+          { factor: ReliabilityFactor.TRANSFER_MARGIN, value: 150, penalty: 5 },
+          // The strike. The lift does not make the trip slower
+          { factor: ReliabilityFactor.INCIDENTS, value: 1, penalty: 20 },
+        ],
+      },
       congestionLevel: CongestionLevel.MEDIUM,
       congestionPenaltyMin: 0.5,
       stretches: [
@@ -191,6 +205,7 @@ export const ROUTES_EXAMPLE: RoutesResponseDto = {
           scheduledStartTime: '2026-11-12T07:36:30Z',
           scheduledEndTime: '2026-11-12T07:42:30Z',
           realtime: true,
+          expectedDelay: null,
           durationSeconds: 360,
           distanceMeters: 2650,
           from: jaumeI,
@@ -265,6 +280,11 @@ export const ROUTES_EXAMPLE: RoutesResponseDto = {
           scheduledStartTime: '2026-11-12T07:50:00Z',
           scheduledEndTime: '2026-11-12T07:51:30Z',
           realtime: false,
+          expectedDelay: {
+            seconds: 70,
+            sampleSize: 30,
+            basis: DelayBasis.WEEKDAY_AND_TIME,
+          },
           durationSeconds: 90,
           distanceMeters: 760,
           from: verdaguerL5,
@@ -314,6 +334,7 @@ export const ROUTES_EXAMPLE: RoutesResponseDto = {
       distanceMeters: 3230,
       walkDistanceMeters: 330,
       transfers: 0,
+      reliability: null,
       stretches: [
         {
           sequence: 0,

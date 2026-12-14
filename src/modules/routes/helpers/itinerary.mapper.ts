@@ -174,6 +174,8 @@ function toTransitStretch(
     realtime: leg.start.estimated !== null || leg.end.estimated !== null,
     scheduledStartTime: toUtcIso(leg.start.scheduledTime),
     scheduledEndTime: toUtcIso(leg.end.scheduledTime),
+    // Filled in by RoutesService, all the routes at once
+    expectedDelay: null,
     intermediateStops: toIntermediateStops(leg, lookup, agencyId),
     alerts: toAlerts(leg.alerts, lookup, Date.parse(startTime)),
   };
@@ -223,6 +225,8 @@ export function toRouteResponse(
       .filter((stretch) => stretch.mode === StretchMode.WALK)
       .reduce((total, stretch) => total + stretch.distanceMeters, 0),
     transfers: Math.max(0, transit - 1),
+    // Added later: it needs the database
+    reliability: null,
     stretches,
   };
 }

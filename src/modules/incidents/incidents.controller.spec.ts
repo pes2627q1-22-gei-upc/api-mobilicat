@@ -14,6 +14,9 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import type { User } from '../../database/entities/user/user.entity';
+import { AccountBlockedException } from '../moderation/account-blocked.exception';
+import { BlocksService } from '../moderation/blocks.service';
+import { IncidentVotesService } from './incident-votes.service';
 import { IncidentsController } from './incidents.controller';
 import { IncidentsService } from './incidents.service';
 
@@ -48,6 +51,9 @@ describe('IncidentsController', () => {
     update: jest.fn(),
     close: jest.fn(),
   };
+  const votesService = { vote: jest.fn(), remove: jest.fn() };
+
+  const blocks = { assertNotBlocked: jest.fn() };
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -62,6 +68,8 @@ describe('IncidentsController', () => {
       providers: [
         TestJwtAuth,
         { provide: IncidentsService, useValue: service },
+        { provide: IncidentVotesService, useValue: votesService },
+        { provide: BlocksService, useValue: blocks },
       ],
     }).compile();
 
@@ -184,5 +192,108 @@ describe('IncidentsController', () => {
   it('closes an incident of the caller', async () => {
     await http().delete(`/incidents/${INCIDENT}`).set(auth()).expect(204);
     expect(service.close).toHaveBeenCalledWith(marta.userId, INCIDENT);
+  });
+
+  describe('votes', () => {
+    const path = `/incidents/${INCIDENT}/vote`;
+
+    it.each(['put', 'delete'] as const)(
+      'answers 401 to %s without a token',
+      async (method) => {
+        await http()[method](path).expect(401);
+        expect(votesService.vote).not.toHaveBeenCalled();
+        expect(votesService.remove).not.toHaveBeenCalled();
+      },
+    );
+
+    it('votes as the caller', async () => {
+      const votes = { useful: 1, notUseful: 0, myVote: 'USEFUL' };
+      votesService.vote.mockResolvedValue(votes);
+
+      await http()
+        .put(path)
+        .set(auth())
+        .send({ vote: 'USEFUL' })
+        .expect(200, votes);
+      expect(votesService.vote).toHaveBeenCalledWith(
+        marta.userId,
+        INCIDENT,
+        'USEFUL',
+      );
+    });
+
+    it.each([{}, { vote: null }, { vote: 'MAYBE' }])(
+      'answers 400 to %j',
+      async (body) => {
+        await http().put(path).set(auth()).send(body).expect(400);
+        expect(votesService.vote).not.toHaveBeenCalled();
+      },
+    );
+
+    it('removes the vote of the caller', async () => {
+      const votes = { useful: 0, notUseful: 0, myVote: null };
+      votesService.remove.mockResolvedValue(votes);
+
+      await http().delete(path).set(auth()).expect(200, votes);
+      expect(votesService.remove).toHaveBeenCalledWith(marta.userId, INCIDENT);
+    });
+  });
+
+  describe('with a blocked account', () => {
+    const restriction = {
+      reason: 'Spam',
+      blockedAt: new Date('2026-12-12T08:00:00Z'),
+      blockedUntil: null,
+    };
+
+    beforeEach(() => {
+      blocks.assertNotBlocked.mockRejectedValue(
+        new AccountBlockedException(restriction),
+      );
+    });
+
+    it.each([
+      ['post', '/incidents', 'create'],
+      ['patch', `/incidents/${INCIDENT}`, 'update'],
+    ] as const)(
+      'answers 403 account_blocked to %s %s',
+      async (method, path, handler) => {
+        const { body } = await http()
+          [method](path)
+          .set(auth())
+          .send({ type: 'DELAY', description: 'Retraso', routeId: LINE })
+          .expect(403);
+        expect(body).toMatchObject({
+          statusCode: 403,
+          errorCode: 'account_blocked',
+          restriction: {
+            reason: 'Spam',
+            blockedAt: '2026-12-12T08:00:00.000Z',
+            blockedUntil: null,
+          },
+        });
+        expect(blocks.assertNotBlocked).toHaveBeenCalledWith(marta.userId);
+        expect(service[handler]).not.toHaveBeenCalled();
+      },
+    );
+
+    it('cannot vote, but can remove its vote', async () => {
+      const path = `/incidents/${INCIDENT}/vote`;
+
+      const { body } = await http()
+        .put(path)
+        .set(auth())
+        .send({ vote: 'USEFUL' })
+        .expect(403);
+      expect(body).toMatchObject({ errorCode: 'account_blocked' });
+      expect(votesService.vote).not.toHaveBeenCalled();
+      await http().delete(path).set(auth()).expect(200);
+    });
+
+    it('can still read, and close what it reported', async () => {
+      service.findMine.mockResolvedValue([]);
+      await http().get('/me/incidents').set(auth()).expect(200);
+      await http().delete(`/incidents/${INCIDENT}`).set(auth()).expect(204);
+    });
   });
 });

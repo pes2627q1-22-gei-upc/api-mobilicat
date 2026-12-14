@@ -7,6 +7,7 @@ import {
   STRETCH_MODE_DESCRIPTIONS,
   TRANSIT_MODE_DOC,
 } from '../docs/enum-descriptions';
+import { ExpectedDelayResponseDto } from '../../delays/dto/expected-delay-response.dto';
 import { StretchMode } from '../enums/stretch-mode.enum';
 import { AlertResponseDto } from './alert-response.dto';
 import { CongestionResponseDto } from './congestion-response.dto';
@@ -337,6 +338,18 @@ export class TransitStretchResponseDto extends StretchBaseResponseDto {
       'minus this is the delay (negative when the vehicle is early)',
   })
   scheduledEndTime: string;
+
+  @Expose()
+  @Type(() => ExpectedDelayResponseDto)
+  @ApiProperty({
+    type: ExpectedDelayResponseDto,
+    nullable: true,
+    description:
+      'Usual delay of the line at the boarding stop, only for stretches ' +
+      'without realtime. Null when there are too few past departures to tell. ' +
+      'The times do not include it',
+  })
+  expectedDelay: ExpectedDelayResponseDto | null;
 
   @Expose()
   @Type(() => IntermediateStopResponseDto)

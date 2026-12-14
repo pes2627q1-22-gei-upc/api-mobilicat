@@ -8,6 +8,8 @@ import {
 } from '../../common/helpers/journey-id.helper';
 import { Route } from '../../database/entities/gtfs/route.entity';
 import { Stop } from '../../database/entities/gtfs/stop.entity';
+import { DelayPredictionService } from '../delays/delay-prediction.service';
+import { DelayBasis } from '../delays/enums/delay-basis.enum';
 import { OtpService } from '../otp/otp.service';
 import { ProvidersService } from '../providers/providers.service';
 import { DeparturesService } from './departures.service';
@@ -81,6 +83,7 @@ describe('DeparturesService', () => {
   const routesRepo = { find: jest.fn() };
   const findOneOrFail = jest.fn();
   const graphql = jest.fn();
+  const predict = jest.fn();
 
   /** OTP answers with these patterns at the stop. */
   function otpReturns(...patterns: unknown[]): void {
@@ -92,6 +95,9 @@ describe('DeparturesService', () => {
     findOneOrFail.mockResolvedValue(tmb);
     stopsRepo.findOneBy.mockResolvedValue(stop);
     routesRepo.find.mockResolvedValue(routes);
+    predict.mockImplementation((calls: unknown[]) =>
+      Promise.resolve(calls.map(() => null)),
+    );
 
     const moduleRef = await Test.createTestingModule({
       providers: [
@@ -100,6 +106,7 @@ describe('DeparturesService', () => {
         { provide: getRepositoryToken(Route), useValue: routesRepo },
         { provide: ProvidersService, useValue: { findOneOrFail } },
         { provide: OtpService, useValue: { graphql } },
+        { provide: DelayPredictionService, useValue: { predict } },
       ],
     }).compile();
 
@@ -166,6 +173,7 @@ describe('DeparturesService', () => {
       status: DepartureStatus.SCHEDULED,
       vehicleIds: [],
       predictionUpdatedAt: null,
+      expectedDelay: null,
     });
     expect(decodeJourneyId(board.departures[0].journeyId)).toEqual({
       tripSourceId: '2.47.55.3387271.3083',
@@ -362,5 +370,32 @@ describe('DeparturesService', () => {
       service.getBoard(TMB, STOP, departuresQuery()),
     ).rejects.toThrow(NotFoundException);
     expect(graphql).not.toHaveBeenCalled();
+  });
+
+  it('predicts the delay only of the departures without realtime', async () => {
+    const usual = { seconds: 90, sampleSize: 30, basis: DelayBasis.TIME };
+    predict.mockResolvedValue([usual]);
+    otpReturns(
+      pattern('tmb:2.47.3083', [
+        stoptime('live', 80200, { realtime: true, realtimeState: 'UPDATED' }),
+        stoptime('cancelled', 80300, { realtimeState: 'CANCELED' }),
+        stoptime('scheduled', 80400),
+      ]),
+    );
+
+    const { departures } = await service.getBoard(TMB, STOP, departuresQuery());
+
+    expect(predict).toHaveBeenCalledWith([
+      {
+        routeId: L47,
+        stopId: STOP,
+        scheduledAt: departures[2].scheduledDeparture,
+      },
+    ]);
+    expect(departures.map(({ expectedDelay }) => expectedDelay)).toEqual([
+      null,
+      null,
+      usual,
+    ]);
   });
 });

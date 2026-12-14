@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { Expose } from 'class-transformer';
+import { Expose, Type } from 'class-transformer';
+import { ExpectedDelayResponseDto } from '../../delays/dto/expected-delay-response.dto';
 import { DepartureStatus } from '../enums/departure-status.enum';
 import { TimeSource } from '../enums/time-source.enum';
 
@@ -100,4 +101,16 @@ export class DepartureEventResponseDto {
   @Expose()
   @ApiProperty({ type: Date, nullable: true })
   predictionUpdatedAt: Date | null;
+
+  @Expose()
+  @Type(() => ExpectedDelayResponseDto)
+  @ApiProperty({
+    type: ExpectedDelayResponseDto,
+    nullable: true,
+    description:
+      'Usual delay of the line at this stop, only for departures ' +
+      'without realtime. Null when there are too few past departures to tell. ' +
+      'The times do not include it',
+  })
+  expectedDelay: ExpectedDelayResponseDto | null;
 }

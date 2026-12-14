@@ -6,12 +6,19 @@ import {
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { Not } from 'typeorm';
 import { Incident } from '../../database/entities/community/incident.entity';
 import { Route } from '../../database/entities/gtfs/route.entity';
 import { Stop } from '../../database/entities/gtfs/stop.entity';
-import { TDataSource, TIncident } from '../../database/enums';
+import {
+  TDataSource,
+  TIncident,
+  TIncidentValidation,
+  TIncidentVote,
+} from '../../database/enums';
 import { IncidentStatus } from './enums/incident-status.enum';
 import { statusWhere } from './helpers/incident-validity.helper';
+import { IncidentVotesService } from './incident-votes.service';
 import { IncidentsService } from './incidents.service';
 
 const NOW = new Date('2026-11-27T12:00:00Z');
@@ -22,6 +29,8 @@ const FGC = '7d1f8a52-3c4e-4b8e-9a51-0f6f2c1d9e02';
 const V15 = 'a1b2c3d4-0000-4000-8000-000000000001';
 const STOP = 'b2c3d4e5-0000-4000-8000-000000000002';
 const INCIDENT = 'c3d4e5f6-0000-4000-8000-000000000003';
+
+const NO_VOTES = { useful: 0, notUseful: 0, myVote: null };
 
 const v15 = { routeId: V15, agencyId: TMB };
 const stop = { locationId: STOP, agencyId: TMB };
@@ -41,6 +50,7 @@ function incident(fields: Partial<Incident> = {}): Incident {
     },
     userId: MARTA,
     description: 'Retraso de 15 minutos',
+    validation: TIncidentValidation.UNCONFIRMED,
     startsAt: new Date('2026-11-27T11:30:00Z'),
     endsAt: new Date('2026-11-27T13:30:00Z'),
     createdAt: new Date('2026-11-27T11:30:05Z'),
@@ -61,11 +71,15 @@ describe('IncidentsService', () => {
   };
   const routesRepo = { findOneBy: jest.fn() };
   const stopsRepo = { findOneBy: jest.fn() };
+  const votesService = { findFor: jest.fn() };
 
   beforeEach(async () => {
     jest.resetAllMocks();
     // Only Date: the testing module and the promises keep real timers
     jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate'] });
+    votesService.findFor.mockImplementation((ids: string[]) =>
+      Promise.resolve(ids.map(() => NO_VOTES)),
+    );
     incidentsRepo.create.mockImplementation((fields: Partial<Incident>) => ({
       ...fields,
     }));
@@ -79,6 +93,7 @@ describe('IncidentsService', () => {
         { provide: getRepositoryToken(Incident), useValue: incidentsRepo },
         { provide: getRepositoryToken(Route), useValue: routesRepo },
         { provide: getRepositoryToken(Stop), useValue: stopsRepo },
+        { provide: IncidentVotesService, useValue: votesService },
       ],
     }).compile();
 
@@ -96,7 +111,11 @@ describe('IncidentsService', () => {
       const result = await service.findAll({}, null);
 
       expect(incidentsRepo.find).toHaveBeenCalledWith({
-        where: statusWhere(IncidentStatus.ACTIVE, NOW),
+        // Never the ones an administrator dismissed
+        where: statusWhere(IncidentStatus.ACTIVE, NOW).map((condition) => ({
+          ...condition,
+          validation: Not(TIncidentValidation.DISMISSED),
+        })),
         relations: { location: true },
         order: { startsAt: 'DESC' },
         take: 100,
@@ -107,6 +126,7 @@ describe('IncidentsService', () => {
           type: TIncident.DELAY,
           source: TDataSource.COMMUNITY,
           status: IncidentStatus.ACTIVE,
+          validation: TIncidentValidation.UNCONFIRMED,
           agencyId: TMB,
           routeId: V15,
           stopId: STOP,
@@ -116,6 +136,7 @@ describe('IncidentsService', () => {
           endsAt: new Date('2026-11-27T13:30:00Z'),
           createdAt: new Date('2026-11-27T11:30:05Z'),
           isMine: false,
+          votes: NO_VOTES,
         },
       ]);
     });
@@ -133,7 +154,12 @@ describe('IncidentsService', () => {
         null,
       );
 
-      const filters = { routeId: V15, locationId: STOP, type: 'DETOUR' };
+      const filters = {
+        routeId: V15,
+        locationId: STOP,
+        type: 'DETOUR',
+        validation: Not(TIncidentValidation.DISMISSED),
+      };
       expect(incidentsRepo.find).toHaveBeenCalledWith(
         expect.objectContaining({
           where: statusWhere(IncidentStatus.ACTIVE, NOW).map((condition) => ({
@@ -154,6 +180,21 @@ describe('IncidentsService', () => {
       const result = await service.findAll({}, MARTA);
 
       expect(result.map((item) => item.isMine)).toEqual([true, false, false]);
+    });
+
+    it('gives each incident its votes, reading them once', async () => {
+      const voted = { useful: 2, notUseful: 1, myVote: TIncidentVote.USEFUL };
+      incidentsRepo.find.mockResolvedValue([
+        incident({ incidentId: V15 }),
+        incident(),
+      ]);
+      votesService.findFor.mockResolvedValue([NO_VOTES, voted]);
+
+      const result = await service.findAll({}, JORDI);
+
+      expect(result.map((item) => item.votes)).toEqual([NO_VOTES, voted]);
+      expect(votesService.findFor).toHaveBeenCalledTimes(1);
+      expect(votesService.findFor).toHaveBeenCalledWith([V15, INCIDENT], JORDI);
     });
 
     it('has no location without a stop', async () => {
@@ -192,6 +233,20 @@ describe('IncidentsService', () => {
       await expect(service.findOne(INCIDENT, null)).resolves.toMatchObject({
         incidentId: INCIDENT,
       });
+    });
+
+    it('returns a dismissed one only to its author', async () => {
+      const dismissed = incident({ validation: TIncidentValidation.DISMISSED });
+      incidentsRepo.findOne.mockResolvedValue(dismissed);
+
+      await expect(service.findOne(INCIDENT, MARTA)).resolves.toMatchObject({
+        validation: 'DISMISSED',
+      });
+      for (const other of [JORDI, null]) {
+        await expect(service.findOne(INCIDENT, other)).rejects.toThrow(
+          NotFoundException,
+        );
+      }
     });
 
     it('throws NotFound for an unknown id', async () => {
@@ -315,6 +370,22 @@ describe('IncidentsService', () => {
           description: 'Retraso de 30 minutos',
           endsAt: new Date('2026-11-27T15:00:00Z'),
         },
+      );
+    });
+
+    it.each([
+      ['a new text', { description: 'Cortada' }, { validation: 'UNCONFIRMED' }],
+      ['the same text', { description: 'Retraso de 15 minutos' }, {}],
+    ])('a confirmed one, with %s', async (_, body, reset) => {
+      const confirmed = incident({ validation: TIncidentValidation.CONFIRMED });
+      incidentsRepo.findOneBy.mockResolvedValue(confirmed);
+      incidentsRepo.findOne.mockResolvedValue(confirmed);
+
+      await service.update(MARTA, INCIDENT, body);
+
+      expect(incidentsRepo.update).toHaveBeenCalledWith(
+        { incidentId: INCIDENT, userId: MARTA },
+        { ...body, ...reset },
       );
     });
 

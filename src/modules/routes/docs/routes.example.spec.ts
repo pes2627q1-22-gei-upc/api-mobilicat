@@ -1,6 +1,7 @@
 import { type RouteResponseDto } from '../dto/route-response.dto';
 import { type TransitStretchResponseDto } from '../dto/stretch-response.dto';
 import { StretchMode } from '../enums/stretch-mode.enum';
+import { reliabilityOf } from '../helpers/reliability.helper';
 import { ROUTES_EXAMPLE } from './routes.example';
 
 // The example is the first thing a reader of the docs sees, so it must obey
@@ -75,6 +76,14 @@ describe('ROUTES_EXAMPLE', () => {
           ),
         );
         expect(route.transfers).toBe(Math.max(transitOf(route).length - 1, 0));
+      });
+
+      it('has the reliability that its stretches give', () => {
+        // 9 of every 10 departures on time, 70 seconds late as usual
+        const delays = [...Array<number>(9).fill(70), 600];
+        expect(route.reliability).toEqual(
+          reliabilityOf(stretches, () => delays, []),
+        );
       });
 
       it('chains its stretches in order without overlapping', () => {

@@ -1,9 +1,10 @@
 import { ApiExtraModels, ApiProperty, getSchemaPath } from '@nestjs/swagger';
-import { Expose } from 'class-transformer';
+import { Expose, Type } from 'class-transformer';
 import { describeEnum } from '../../../common/helpers/enum-description.helper';
 import { CongestionLevel } from '../../aprop/enums/congestion-level.enum';
 import { CONGESTION_LEVEL_DESCRIPTIONS } from '../docs/enum-descriptions';
 import { StretchMode } from '../enums/stretch-mode.enum';
+import { ReliabilityResponseDto } from './reliability-response.dto';
 import {
   NON_TRANSIT_MODES,
   NonTransitStretchResponseDto,
@@ -82,6 +83,17 @@ export class RouteResponseDto {
       'stretches minus 1, or 0 if there are none or only one',
   })
   transfers: number;
+
+  @Expose()
+  @Type(() => ReliabilityResponseDto)
+  @ApiProperty({
+    type: ReliabilityResponseDto,
+    nullable: true,
+    description:
+      'How likely it is that the route goes as planned. It does not change ' +
+      'the order of the routes. Null if the route has no public transport',
+  })
+  reliability: ReliabilityResponseDto | null;
 
   @Expose()
   @ApiProperty({

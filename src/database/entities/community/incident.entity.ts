@@ -8,7 +8,7 @@ import {
   ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
-import { TDataSource, TIncident } from '../../enums';
+import { TDataSource, TIncident, TIncidentValidation } from '../../enums';
 import { Agency } from '../gtfs/agency.entity';
 import { Route } from '../gtfs/route.entity';
 import { Location } from '../location/location.entity';
@@ -18,6 +18,7 @@ import { User } from '../user/user.entity';
 @Index('idx_incidents_route_id', ['routeId'])
 @Index('idx_incidents_location_id', ['locationId'])
 @Index('idx_incidents_starts_at', ['startsAt'])
+@Index('idx_incidents_user_id', ['userId'])
 @Check(
   'chk_incidents_time_order',
   '"ends_at" IS NULL OR "ends_at" >= "starts_at"',
@@ -69,6 +70,15 @@ export class Incident {
 
   @Column('timestamptz', { nullable: true })
   endsAt: Date | null;
+
+  /** Decided by an administrator. Official incidents stay UNCONFIRMED. */
+  @Column({
+    type: 'enum',
+    enum: TIncidentValidation,
+    enumName: 't_incident_validation',
+    default: TIncidentValidation.UNCONFIRMED,
+  })
+  validation: TIncidentValidation;
 
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
