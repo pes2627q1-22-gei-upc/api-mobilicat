@@ -12,10 +12,18 @@ import type {
   OtpPlanRequest,
   PlanConnectionQueryResult,
 } from './interfaces/otp-plan.interface';
+import type {
+  OtpRentalStation,
+  OtpRentalStationStatus,
+} from './interfaces/otp-rental-station.interface';
 import type { OtpRoute } from './interfaces/otp-route.interface';
 import { AGENCIES_QUERY } from './queries/agencies.query';
 import { AGENCY_ROUTES_QUERY } from './queries/agency-routes.query';
 import { PLAN_CONNECTION_QUERY } from './queries/plan-connection.query';
+import {
+  RENTAL_STATION_STATUSES_QUERY,
+  RENTAL_STATIONS_QUERY,
+} from './queries/rental-stations.query';
 
 export const OTP_GRAPHQL_PATH = '/otp/gtfs/v1';
 /** Needs the ActuatorAPI feature enabled in otp-config.json. */
@@ -109,6 +117,32 @@ export class OtpService {
   }
 
   /**
+   * Every vehicle rental (bike sharing) station of every GBFS network loaded
+   * in OTP, with its fixed data.
+   */
+  async getRentalStations(): Promise<OtpRentalStation[]> {
+    const { vehicleRentalStations } = await this.graphql<{
+      vehicleRentalStations: OtpRentalStation[] | null;
+    }>(RENTAL_STATIONS_QUERY);
+    return vehicleRentalStations ?? [];
+  }
+
+  /**
+   * Live status of the given rental stations (OTP ids, `bicing:1`), or of
+   * every station when `ids` is omitted. Unknown ids are left out.
+   */
+  async getRentalStationStatuses(
+    ids?: string[],
+  ): Promise<OtpRentalStationStatus[]> {
+    const { vehicleRentalStations } = await this.graphql<{
+      vehicleRentalStations: (OtpRentalStationStatus | null)[] | null;
+    }>(RENTAL_STATION_STATUSES_QUERY, { ids: ids ?? null });
+    return (vehicleRentalStations ?? []).filter(
+      (station): station is OtpRentalStationStatus => station !== null,
+    );
+  }
+
+  /**
    * Itineraries from `origin` to `destination`, in OTP's order. Empty when
    * OTP finds none (also outside the map, which OTP reports as a routing
    * error, not as a GraphQL error).
@@ -123,6 +157,7 @@ export class OtpService {
         },
         dateTime: request.dateTime,
         modes: request.modes,
+        preferences: request.preferences,
         first: request.first,
       },
     );

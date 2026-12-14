@@ -43,14 +43,14 @@ export class Transfer {
   fromStopId: string;
 
   @ManyToOne(() => Stop, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'from_stop_id', referencedColumnName: 'locationId' })
+  @JoinColumn({ name: 'from_stop_id', referencedColumnName: 'stopId' })
   fromStop: Stop;
 
   @Column('uuid')
   toStopId: string;
 
   @ManyToOne(() => Stop, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'to_stop_id', referencedColumnName: 'locationId' })
+  @JoinColumn({ name: 'to_stop_id', referencedColumnName: 'stopId' })
   toStop: Stop;
 
   @Column('uuid', { nullable: true })

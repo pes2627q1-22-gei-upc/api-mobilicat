@@ -9,4 +9,12 @@ export class AuthResponseDto extends TokensResponseDto {
   @Type(() => UserResponseDto)
   @ApiProperty({ type: UserResponseDto })
   user: UserResponseDto;
+
+  @Expose()
+  @ApiProperty({
+    description:
+      'False for an account created with Google that has no password yet: ' +
+      'the app then asks for one (POST /auth/password)',
+  })
+  hasPassword: boolean;
 }

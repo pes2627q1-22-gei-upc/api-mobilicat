@@ -98,27 +98,46 @@ El port només està publicat a `127.0.0.1`, així que la BD no és accessible d
 
 Es defineixen a `.env` (que no es puja mai a git). La plantilla és [`.env.example`](.env.example). En arrencar, l'API les valida (`src/config/env.validation.ts`): si en falta alguna o té un format incorrecte, no arrenca i mostra un missatge amb tots els errors.
 
-| Variable                  | Obligatòria | Per defecte | Descripció                                                                 |
-| ------------------------- | ----------- | ----------- | -------------------------------------------------------------------------- |
-| `NODE_ENV`                | Sí          | —           | `development`, `production` o `test`                                       |
-| `PORT`                    | No          | `3000`      | Port HTTP de l'API                                                         |
-| `DATABASE_HOST`           | Sí          | —           | Host de PostgreSQL (`localhost` fora de Docker, `db` dins)                 |
-| `DATABASE_PORT`           | Sí          | —           | Port de PostgreSQL                                                         |
-| `DATABASE_USER`           | Sí          | —           | Usuari de PostgreSQL                                                       |
-| `DATABASE_PASSWORD`       | Sí          | —           | Contrasenya de PostgreSQL                                                  |
-| `DATABASE_NAME`           | Sí          | —           | Nom de la base de dades                                                    |
-| `DATABASE_RUN_MIGRATIONS` | No          | `true`      | Executa les migracions pendents en arrencar                                |
-| `CORS_ORIGINS`            | Sí          | —           | Orígens permesos, separats per comes (`http://localhost:5173,...`)         |
-| `SWAGGER_ENABLED`         | No          | `false`     | Serveix Swagger a `/docs`                                                  |
-| `TMB_APP_ID`              | No          | —           | Credencials de l'API de TMB. Sense elles, el temps real de TMB no s'activa |
-| `TMB_APP_KEY`             | No          | —           | Clau de l'API de TMB (no la pugis mai a git)                               |
-| `OTP_URL`                 | Sí          | —           | URL base d'OpenTripPlanner, sense `/otp` (`http://localhost:8080`)         |
-| `OTP_TIMEOUT_MS`          | No          | `10000`     | Temps màxim de cada petició a OTP, en mil·lisegons                         |
-| `OTP_SYNC_ENABLED`        | No          | `true`      | Sincronitza les dades estàtiques d'OTP a la BD (03:00 i 15:00)             |
-| `JWT_ACCESS_SECRET`       | Sí          | —           | Clau que signa els access tokens, de 32 caràcters o més (no la pugis mai)  |
-| `JWT_ACCESS_EXPIRES_IN`   | No          | `15m`       | Durada dels access tokens (`30s`, `15m`, `6h`, `30d`...)                   |
-| `JWT_REFRESH_EXPIRES_IN`  | No          | `30d`       | Durada de cada refresh token; cada refresh en dona un de nou               |
-| `GOOGLE_CLIENT_IDS`       | No          | —           | Client IDs de Google (per comes). Sense ells, no hi ha login amb Google    |
+| Variable                          | Obligatòria | Per defecte                           | Descripció                                                                                                     |
+| --------------------------------- | ----------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                        | Sí          | —                                     | `development`, `production` o `test`                                                                           |
+| `PORT`                            | No          | `3000`                                | Port HTTP de l'API                                                                                             |
+| `DATABASE_HOST`                   | Sí          | —                                     | Host de PostgreSQL (`localhost` fora de Docker, `db` dins)                                                     |
+| `DATABASE_PORT`                   | Sí          | —                                     | Port de PostgreSQL                                                                                             |
+| `DATABASE_USER`                   | Sí          | —                                     | Usuari de PostgreSQL                                                                                           |
+| `DATABASE_PASSWORD`               | Sí          | —                                     | Contrasenya de PostgreSQL                                                                                      |
+| `DATABASE_NAME`                   | Sí          | —                                     | Nom de la base de dades                                                                                        |
+| `DATABASE_RUN_MIGRATIONS`         | No          | `true`                                | Executa les migracions pendents en arrencar                                                                    |
+| `CORS_ORIGINS`                    | Sí          | —                                     | Orígens permesos, separats per comes (`http://localhost:5173,...`)                                             |
+| `SWAGGER_ENABLED`                 | No          | `false`                               | Serveix Swagger a `/docs`                                                                                      |
+| `TMB_APP_ID`                      | No          | —                                     | Credencials de l'API de TMB. Sense elles, el temps real de TMB no s'activa                                     |
+| `TMB_APP_KEY`                     | No          | —                                     | Clau de l'API de TMB (no la pugis mai a git)                                                                   |
+| `OTP_URL`                         | Sí          | —                                     | URL base d'OpenTripPlanner, sense `/otp` (`http://localhost:8080`)                                             |
+| `OTP_TIMEOUT_MS`                  | No          | `10000`                               | Temps màxim de cada petició a OTP, en mil·lisegons                                                             |
+| `OTP_SYNC_ENABLED`                | No          | `true`                                | Sincronitza les dades estàtiques d'OTP a la BD (03:00 i 15:00)                                                 |
+| `DELAY_HISTORY_ENABLED`           | No          | `true`                                | Desa cada 2 minuts el retard real de les sortides amb temps real                                               |
+| `ARRIVAL_REPORTS_MIN_REPORTS`     | No          | `1`                                   | Avisos d'arribada que necessita una parada d'un viatge per enviar-la a OTP                                     |
+| `GEOCODING_PROVIDER`              | No          | `icgc`                                | Geocodificador de `/geocoding`; de moment només `icgc`                                                         |
+| `GEOCODING_URL`                   | No          | ICGC                                  | URL base del geocodificador (`https://eines.icgc.cat/geocodificador`)                                          |
+| `GEOCODING_TIMEOUT_MS`            | No          | `3000`                                | Temps màxim de cada petició al geocodificador, en mil·lisegons                                                 |
+| `JWT_ACCESS_SECRET`               | Sí          | —                                     | Clau que signa els access tokens, de 32 caràcters o més (no la pugis mai)                                      |
+| `JWT_ACCESS_EXPIRES_IN`           | No          | `15m`                                 | Durada dels access tokens (`30s`, `15m`, `6h`, `30d`...)                                                       |
+| `JWT_REFRESH_EXPIRES_IN`          | No          | `30d`                                 | Durada de cada refresh token; cada refresh en dona un de nou                                                   |
+| `GOOGLE_CLIENT_IDS`               | No          | —                                     | Client IDs de Google (per comes). Sense ells, no hi ha login amb Google                                        |
+| `GOOGLE_CLIENT_SECRET`            | No          | —                                     | Secret del client ID **Web**, el primer de `GOOGLE_CLIENT_IDS`. Només per a Google Calendar                    |
+| `GOOGLE_TOKENS_KEY`               | No          | —                                     | Clau (32 bytes en hexadecimal) que xifra els permisos de Google Calendar. Sense ella, no hi ha Google Calendar |
+| `FIREBASE_SERVICE_ACCOUNT_BASE64` | No          | —                                     | Clau del compte de servei de Firebase, en base64 (no la pugis mai). Sense ella, no s'envien notificacions push |
+| `RESEND_API_KEY`                  | No          | —                                     | Clau de Resend. Sense ella, no s'envien correus (recuperar la contrasenya)                                     |
+| `EMAIL_FROM`                      | No          | mobili.cat                            | Remitent dels correus (`MobiliCat <no-reply@mobili.cat>`)                                                      |
+| `APP_URL`                         | No          | mobili.cat                            | Web on apunten els enllaços dels correus (`https://mobili.cat`)                                                |
+| `APROP_BASE_URL`                  | No          | `https://api-aprop-prod.onrender.com` | URL base de l'API de congestió d'AProp!                                                                        |
+| `APROP_API_KEY`                   | No          | —                                     | Clau d'AProp! (no la pugis mai). Sense ella, `/routes` no consulta la congestió                                |
+| `APROP_TIMEOUT_MS`                | No          | `2000`                                | Temps màxim de cada petició a AProp!, en mil·lisegons                                                          |
+| `APROP_CACHE_TTL_S`               | No          | `600`                                 | Segons que es reutilitza una resposta d'AProp! (`0` desactiva la caché)                                        |
+| `CONGESTION_PENALTY_TRANSFER_MIN` | No          | `6`                                   | Minuts (només per ordenar) d'un transbord amb congestió màxima                                                 |
+| `CONGESTION_PENALTY_BOARD_MIN`    | No          | `4`                                   | Minuts (només per ordenar) de la parada de pujada amb congestió màxima                                         |
+| `CONGESTION_PENALTY_ALIGHT_MIN`   | No          | `2`                                   | Minuts (només per ordenar) de la parada de baixada amb congestió màxima                                        |
+| `CONGESTION_PENALTY_MAX_MIN`      | No          | `10`                                  | Màxim de minuts de penalització per ruta                                                                       |
 
 Les variables definides a l'entorn tenen prioritat sobre les del fitxer `.env`.
 
@@ -127,7 +146,7 @@ Les variables definides a l'entorn tenen prioritat sobre les del fitxer `.env`.
 L'API fa servir una instància d'[OpenTripPlanner](https://www.opentripplanner.org/) (OTP) a `OTP_URL`, amb la seva API GraphQL (`/otp/gtfs/v1`). Per no carregar OTP a cada petició, les dades estàtiques es copien a la BD amb una tasca programada (`src/modules/sync/`), i endpoints com `/providers` i `/stops` només llegeixen de la BD:
 
 - La tasca s'executa cada dia a les 03:00 i a les 15:00 (hora d'Europe/Madrid), amb el decorador `@Cron` de `SyncService`. Les dades només canvien quan es reconstrueix el graf d'OTP; l'execució de la tarda recupera la de la nit si OTP no responia.
-- Primer copia les agències i després, agència per agència, les seves línies (`routes`), les parades (`stops` i `locations`) i quines línies passen per cada parada (`stop_routes`). Cada agència es fa amb una consulta petita a OTP i una transacció pròpia.
+- Primer copia les agències i després, agència per agència, les seves línies (`routes`), les parades (`stops`) i quines línies passen per cada parada (`stop_routes`). Cada agència es fa amb una consulta petita a OTP i una transacció pròpia.
 - En arrencar, només s'executa si la taula `agencies` o la taula `stops` és buida, en segon pla i sense endarrerir l'arrencada.
 - Les agències s'identifiquen pel `sourceId`, que és el `gtfsId` d'OTP (`feed:agency_id`, p. ex. `2:2`), i guarden el feed a `otpFeedId`. Les línies i parades guarden com a `sourceId` l'id del GTFS sense el feed (p. ex. `L6`).
 - Una parada per on passen línies de diverses agències té una fila per a cada agència.
@@ -135,12 +154,71 @@ L'API fa servir una instància d'[OpenTripPlanner](https://www.opentripplanner.o
 
 Dins de Docker, `compose.yml` apunta `OTP_URL` a `http://host.docker.internal:8080`, és a dir, a l'OTP que corre a l'ordinador.
 
+### Històric de retards
+
+El mòdul `src/modules/delays/` (US #33) desa els retards reals a `delay_history` per preveure els de les sortides sense temps real:
+
+- Cada 2 minuts, `DelayCollectorService` demana a OTP les sortides dels 5 minuts següents dels operadors amb temps real (Renfe, FGC, AMB i TMB). Els operadors només publiquen previsions: com a retard real es pren l'última d'abans que marxi, de 2 minuts abans com a molt.
+- Dels operadors sense temps real, `CommunityDelaysService` hi afegeix els avisos d'arribada dels usuaris (US #37). Quan fa 5 minuts que un viatge no rep avisos en una parada, es compara la mediana de les hores avisades amb l'horari i s'hi desa un sol retard. Cal el mínim d'`ARRIVAL_REPORTS_MIN_REPORTS` avisos, i es descarten els viatges amb avisos ambigus. `in_delay_history` marca els avisos ja tractats.
+- Hi ha una fila per línia, parada, dia de la setmana i franja de 2 hores, amb els últims 30 retards en segons. Així la taula no creix sense límit i la previsió segueix com va la línia ara.
+- No es desen els retards de més d'una hora (són errors del feed) ni les sortides cancel·lades.
+- El retard previst (`DelayPredictionService`) és la mediana dels retards del grup més concret amb 10 sortides o més: mateixa línia, parada, dia i franja; si no, qualsevol dia a la mateixa franja; si no, qualsevol hora. Si no n'hi ha prou, no hi ha previsió.
+- `GET /delays/:agencyId/:routeId` retorna el percentatge de sortides puntuals d'una línia per dia de la setmana.
+- `GET /delays/:agencyId/:routeId/:stopId?at=` retorna el retard previst d'una línia en una parada. `GET /departures` i `GET /routes` ja el porten a `expectedDelay` (`seconds`, `sampleSize` i `basis`) quan no hi ha temps real, i les hores no l'inclouen.
+- L'històric comença quan es desplega: no hi ha dades anteriors. Els valors són a `delays.constants.ts`.
+- Com els límits del xat, compta que l'API és una sola instància. Amb més d'una, només una hauria de tenir `DELAY_HISTORY_ENABLED=true`.
+
+### Índex de fiabilitat
+
+Cada ruta de `GET /routes` amb transport públic porta un índex de fiabilitat (US #34). Comença a 100 i perd punts per cada factor:
+
+| Factor            | Què es mira                                                                                                                                                                                         | Màxim |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| `PUNCTUALITY`     | % de sortides a l'hora (de 2 min abans a 5 min tard) de la línia amb pitjor històric                                                                                                                | 40    |
+| `TRANSFERS`       | 5 punts per transbord                                                                                                                                                                               | 15    |
+| `TRANSFER_MARGIN` | Temps de sobres a cada transbord, descomptant el retard habitual: 10 punts si és de menys de 5 min i 20 si és de menys de 2. La meitat si es puja al metro                                          | 30    |
+| `INCIDENTS`       | Alertes de l'operador (20 les greus, 10 la resta i 5 si no diuen quin efecte tenen; les d'altres parades de la línia no compten) i incidències de l'app (15 les oficials o confirmades, 5 la resta) | 40    |
+
+El nivell és `HIGH` a partir de 80, `MEDIUM` a partir de 50 i `LOW` per sota. Sense prou històric, la puntualitat no resta punts i el seu `value` és null. Els valors són a `src/modules/routes/reliability.constants.ts`.
+
+### Ruta activa
+
+El mòdul `src/modules/active-route/` segueix la ruta que l'usuari està fent (US #50). Cada usuari en té com a màxim una:
+
+- `PUT /me/active-route` la inicia, amb els trams de transport públic d'una ruta de `GET /routes`, i substitueix la que hi hagués.
+- `GET /me/active-route` la retorna amb el que l'afecta ara (`affectations`), o 404 si no n'hi ha cap.
+- `DELETE /me/active-route` la finalitza. Una ruta oblidada deixa de seguir-se una hora després de l'arribada prevista.
+
+Cada minut, `ActiveRouteMonitor` mira què afecta els trams que encara no s'han acabat:
+
+| Tipus          | Què es mira                                                                                                          |
+| -------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `CANCELLATION` | El viatge concret que agafa l'usuari s'ha cancel·lat o no para a la seva parada, segons OTP                          |
+| `DELAY`        | El viatge porta més de 5 minuts de retard: a la parada de pujada fins que surt i, després, a la de baixada           |
+| `ALERT`        | Alertes vigents de l'operador a la línia o a les parades on es puja o es baixa                                       |
+| `INCIDENT`     | Incidències actives de l'app a la línia o a les parades del trajecte, sense les descartades ni les del mateix usuari |
+
+El viatge es busca a OTP per la línia, la parada de pujada i l'hora de sortida. Si OTP no respon, es conserva el que havia dit l'última vegada. Com l'històric de retards, compta que l'API és una sola instància.
+
+Quan troba alguna cosa nova, envia una notificació push amb l'afectació més greu i quantes més n'hi ha. El camp `data` porta `type: "ACTIVE_ROUTE_AFFECTED"` i `activeRouteId`. No es notifica el que ja passava en iniciar la ruta, perquè l'app ho mostra en aquell moment, i un retard es torna a notificar si arriba als 15 o als 30 minuts.
+
+### Geocodificació
+
+`/geocoding` (`src/modules/geocoding/`) cerca adreces i llocs a partir d'un text (`/search`, i `/autocomplete` mentre l'usuari escriu) i fa la cerca inversa, de coordenades a adreça o lloc (`/reverse`). Cal haver iniciat sessió (`@Auth()`), i hi ha un límit de peticions per usuari (10 per segon i 300 per minut, `429` si se supera).
+
+- Les peticions es reenvien al [geocodificador de l'ICGC](https://eines.icgc.cat/geocodificador/api-docs/), que cobreix Catalunya, no necessita clau i respon en català. No es desa res en memòria cau.
+- El proveïdor és darrere de la interfície `GeocodingProvider`: un altre proveïdor (Nominatim, Photon...) seria una classe nova i un valor nou de `GEOCODING_PROVIDER`, sense canviar els endpoints.
+- Si l'ICGC no respon, triga més de `GEOCODING_TIMEOUT_MS` o retorna un error, l'API respon `503`.
+- Cada resposta porta el text `attribution`, que l'app ha de mostrar sota els resultats.
+
 ### Autenticació
 
 El mòdul `src/modules/auth/` fa servir [`@nestjs/authentication`](https://github.com/nestjs/authentication):
 
-- `POST /auth/register` i `POST /auth/login` (amb el `nickname` o l'`email`) retornen un access token (JWT, `JWT_ACCESS_EXPIRES_IN`), un refresh token i l'usuari. `POST /auth/refresh` canvia el refresh token per tokens nous, `POST /auth/logout` el revoca i `GET /auth/me` retorna l'usuari.
+- `POST /auth/register` i `POST /auth/login` (amb el `nickname` o l'`email`) retornen un access token (JWT, `JWT_ACCESS_EXPIRES_IN`), un refresh token i l'usuari. `POST /auth/refresh` canvia el refresh token per tokens nous, `POST /auth/logout` el revoca.
 - `POST /auth/google` rep l'ID token que l'app obté de Google (`{ "idToken": "..." }`) i retorna el mateix que `/auth/login`. El primer cop crea el compte, sense contrasenya: el `nickname` surt de l'email (amb 4 xifres al final si ja està agafat) i el `preferredName`, del nom de Google. Si l'email ja té un compte, respon 409 i cal entrar amb la contrasenya. No es vinculen sols perquè el registre no verifica l'email: algú podria haver registrat abans l'email d'una altra persona i conservar-hi l'accés.
+- La resposta d'un login porta `hasPassword`. És `false` als comptes creats amb Google que encara no tenen contrasenya: l'app en demana una i la desa amb `POST /auth/password` (`@Auth()`, `{ "password": "..." }`), i des d'aleshores també es pot entrar amb `/auth/login`. Si el compte ja en té, respon 409: un access token sol no pot canviar una contrasenya.
+- `POST /auth/password/forgot` (`{ "email": "...", "language": "ca" }`) envia un correu amb un enllaç per posar una contrasenya nova, i `POST /auth/password/reset` (`{ "token": "...", "password": "..." }`) la canvia (vegeu [Recuperar la contrasenya](#recuperar-la-contrasenya)).
 - Cada refresh token només serveix un cop. Si se'n presenta un de ja usat, es revoquen tots els tokens d'aquell login. Es guarden hashejats a `refresh_tokens` i `refresh_token_families`.
 - Les contrasenyes es guarden amb scrypt a `password_seed` i `password_hash`, que són nul·les als comptes que només entren amb Google. Els comptes externs es guarden a `user_identities`, identificats pel proveïdor i el `subject` (l'identificador estable del compte de Google, el `sub` del token), mai per l'email, que pot canviar.
 - Les rutes són públiques si no porten `@Auth()`. Amb `@Auth()`, sense un access token vàlid (`Authorization: Bearer <token>`) responen 401. `@Auth({ optional: true })` deixa passar els anònims.
@@ -152,7 +230,40 @@ El mòdul `src/modules/auth/` fa servir [`@nestjs/authentication`](https://githu
 findFavourites(@AuthUser('userId') userId: string) { ... }
 ```
 
+Cada compte té un rol (`users.role`): `USER` (per defecte) o `ADMIN`. `@AuthRoles(TRole.ADMIN)` és com `@Auth()` però només deixa passar aquest rol: sense token respon 401 i amb el token d'un altre rol, 403. El rol es llegeix de la BD a cada petició, així que treure'l té efecte a l'instant.
+
+El rol no es pot canviar per l'API, ni s'assigna per l'email en registrar-se (el registre no el verifica). Es dona a un compte que ja existeix, des del servidor:
+
+```bash
+npm run user:role -- <nickname o email> ADMIN                                # o USER, per treure'l
+docker compose exec api npm run user:role -- <nickname o email> ADMIN        # amb Docker
+node dist/scripts/set-role.js <nickname o email> ADMIN                       # a producció
+```
+
+El compte propi és a `/me` (mòdul `src/modules/users/`):
+
+- `GET /me` el retorna, amb la reputació (vegeu més avall). `PATCH /me` canvia només els camps enviats: `nickname`, `email`, `preferredName`, `bio` (fins a 160 caràcters) i `birthDate` (`YYYY-MM-DD`, de l'1-1-1900 fins avui). Amb `null`, la `bio` i la `birthDate` s'esborren. Un `nickname` o un `email` que ja té un altre compte respon 409. Les velocitats (`walkingSpeed`, `bikingSpeed`) també es retornen, però es canvien amb `PATCH /me/preferences`.
+- `PUT /me/avatar` desa la foto de perfil. El cos és la imatge mateixa, no un formulari, amb `Content-Type` `image/jpeg`, `image/png` o `image/webp` i fins a 1 MiB. L'API en comprova els primers bytes: si no és una imatge d'aquest tipus respon 400, si és un altre tipus 415 i si és massa gran 413. `DELETE /me/avatar` l'esborra. Qualsevol usuari identificat la veu a `GET /users/{userId}/avatar` (404 si no en té). Es guarda a `user_avatars` i no a `users`, perquè carregar un usuari no llegeixi mai la imatge.
+- `DELETE /me` el dona de baixa. És un soft delete (`users.deleted_at`): esborra les identitats externes, els device tokens i la foto, revoca els refresh tokens i deixa lliures el `nickname` i l'`email`.
+- `GET /me/export-data` retorna en JSON totes les seves dades personals, amb la foto en base64 i sense contrasenyes ni tokens.
+
+La reputació (`reputation`, a `GET /me` i `PATCH /me`) surt dels vots que han rebut les incidències de l'usuari: 2 punts per cada vot útil i -1 per cada vot no útil, mai per sota de 0. Els vots de les incidències que un administrador ha descartat no compten. Els valors són a `src/modules/users/users.constants.ts`. No es desa enlloc: es calcula a cada petició.
+
+Els vots es fan amb `PUT /incidents/{incidentId}/vote` (`{"vote": "USEFUL"}` o `"NOT_USEFUL"`; tornar a votar canvia el vot) i es treuen amb `DELETE` a la mateixa ruta. Totes dues responen el recompte nou (`useful`, `notUseful`, `myVote`), que també és al camp `votes` de cada incidència. No es poden votar ni les incidències pròpies ni les oficials (403).
+
+`GET /users/{userId}` retorna el perfil públic d'un altre usuari (`userId`, `nickname` i `preferredName`, mai l'email).
+
 Tots els mètodes de login acaben a `AuthService.signIn(user, method)`. Per afegir-ne un altre d'extern (p. ex. Apple), cal un valor nou a `AuthMethod` i a `TIdentityProvider`, un servei que verifiqui els seus tokens (com `GoogleIdTokenService`) i una ruta que trobi o creï l'usuari i cridi `signIn()` (com `AuthService.loginWithGoogle()`).
+
+#### Recuperar la contrasenya
+
+1. L'app crida `POST /auth/password/forgot`. Sempre respon 204, tingui compte o no aquell email, i el correu s'envia en segon pla, perquè ni la resposta ni el temps que triga no revelin qui té compte. Si el correu no es pot enviar, només surt un error al log. Hi ha un límit per email d'1 petició per minut i 5 per hora (`429`).
+2. El correu porta l'enllaç `APP_URL/reset-password?token=...`. A Android obre l'app; a la resta, la web. Caduca al cap d'1 hora.
+3. L'app crida `POST /auth/password/reset`. Si l'enllaç no és vàlid, ha caducat o ja s'ha fet servir, respon 401. Si va bé, tanca la sessió a tots els dispositius i cal entrar amb la contrasenya nova.
+
+El token no es guarda enlloc: va signat (HMAC, amb una clau derivada de `JWT_ACCESS_SECRET`) juntament amb l'email i el hash de la contrasenya actual. Per això, en canviar la contrasenya o l'email, tots els enllaços anteriors deixen de funcionar. També serveix per als comptes que només entren amb Google.
+
+Els correus s'envien amb [Resend](https://resend.com/) (`src/modules/mail/`). El domini d'`EMAIL_FROM` ha d'estar verificat a Resend. A producció, afegeix `RESEND_API_KEY=...` al secret `ENV_FILE` del repositori. Sense la clau, `POST /auth/password/forgot` respon 503.
 
 #### Configurar el login amb Google
 
@@ -183,6 +294,123 @@ Per provar-ho sense l'app:
 2. A l'[OAuth 2.0 Playground](https://developers.google.com/oauthplayground), obre ⚙ → _Use your own OAuth credentials_ i posa-hi el client ID i el secret del client web. El secret només serveix per al Playground: l'API no el fa servir.
 3. Demana els scopes `openid email profile`, intercanvia el codi per tokens i envia l'`id_token` a `POST /auth/google` des de Swagger.
 
+### Xat de les línies
+
+Cada línia té un xat públic (`src/modules/chat/`). L'historial es llegeix per REST i els missatges nous arriben per [socket.io](https://socket.io/), al namespace `/chat` del mateix port que l'API. Qualsevol el pot llegir; per escriure-hi cal haver iniciat sessió. Les parades no tenen xat.
+
+- `GET /chat/messages?routeId=<uuid>` retorna els últims missatges (30, o `limit` fins a 100), del més nou al més antic, i un `nextCursor`. Per carregar els anteriors, s'envia `nextCursor` com a `before`; és `null` quan no n'hi ha més. Els missatges no caduquen.
+- `DELETE /chat/messages/:messageId` (`@Auth()`) esborra un missatge propi i respon 204, o 403 si és d'un altre usuari. És un soft delete: el missatge desapareix del xat, però la fila es queda a la BD amb `deleted_at` per a la moderació i l'exportació de dades.
+- L'autor d'un missatge només mostra `userId` i `preferredName`, mai el `nickname` ni l'email. És `null` si el compte s'ha esborrat.
+
+Cada event del socket s'envia amb ack, que respon `{ ok: true, ... }` o `{ ok: false, error: { statusCode, errorCode, message } }`:
+
+| Event          | Payload                                  | Ack                     |
+| -------------- | ---------------------------------------- | ----------------------- |
+| `room:join`    | `{ routeId }`                            | `{ ok: true, room }`    |
+| `room:leave`   | `{ routeId }`                            | `{ ok: true }`          |
+| `message:send` | `{ routeId, content }` (1–500 caràcters) | `{ ok: true, message }` |
+
+El servidor emet `message:new` amb el missatge a la resta de la sala (qui l'envia el rep a l'ack) i `message:deleted` amb `{ messageId, routeId }` a tota la sala.
+
+| statusCode | errorCode           | Quan                                                                                  |
+| ---------- | ------------------- | ------------------------------------------------------------------------------------- |
+| 400        | `invalid_payload`   | El payload no és vàlid (`message` és la llista d'errors, com per HTTP)                |
+| 401        | (de l'autenticació) | `message:send` sense token o amb un token caducat                                     |
+| 403        | `not_in_room`       | `message:send` a un xat on el socket no ha fet `room:join`                            |
+| 403        | `account_blocked`   | El compte està bloquejat. L'error porta la `restriction` (motiu i dates)              |
+| 404        | `chat_not_found`    | La línia no existeix                                                                  |
+| 409        | `duplicate_message` | El mateix text que l'últim missatge de l'usuari en aquest xat, fa menys de 60 s       |
+| 429        | `rate_limited`      | Més de 5 missatges en 10 s o de 20 en un minut. `retryAfterMs` diu quan es pot tornar |
+| 429        | `too_many_rooms`    | El socket ja és a 5 xats                                                              |
+
+```dart
+final socket = io('$apiUrl/chat', OptionBuilder()
+    .setTransports(['websocket'])
+    .setAuth({'token': accessToken}) // opcional: sense token, només lectura
+    .build());
+```
+
+- El token es comprova en connectar i a cada `message:send`. Quan caduca (`JWT_ACCESS_EXPIRES_IN`), `message:send` respon 401: l'app ha de fer `POST /auth/refresh`, posar el token nou a `socket.auth`, reconnectar, tornar a fer `room:join` i reenviar el missatge.
+- Els límits es compten en memòria, que n'hi ha prou mentre l'API sigui una sola instància. Amb més d'una, els comptadors haurien d'anar a Redis i socket.io hauria de fer servir `@socket.io/redis-adapter`.
+- El socket accepta els mateixos orígens que la resta de l'API (`CORS_ORIGINS`).
+
+### Denúncies i comptes bloquejats
+
+El mòdul `src/modules/moderation/` (US #276):
+
+- `POST /reports` (`{ targetType, targetId, reason, comment? }`) denuncia un missatge del xat (`CHAT_MESSAGE`) o una incidència (`INCIDENT`). Respon 404 si el contingut no existeix, 403 si és propi i 409 si ja l'havia denunciat. La denúncia guarda una còpia del text, per si l'autor l'esborra abans que algú la revisi.
+- `GET /me/moderation` diu si el compte està bloquejat (`restriction`: motiu, des de quan i fins quan) i la darrera sol·licitud per treure el bloqueig (`blockAppeal`).
+- `POST /me/block-appeal` (`{ message }`) demana que el treguin. Només n'hi pot haver una de pendent.
+
+Un compte bloquejat no pot publicar res: ni missatges al xat, ni incidències, ni denúncies, i tampoc no pot votar incidències. La resta de l'API li funciona igual, i pot esborrar el que havia escrit. Aquestes rutes porten `@AuthParticipant()` en lloc de `@Auth()` i responen 403 amb `errorCode: "account_blocked"` i la `restriction`; `message:send` respon el mateix a l'ack. El bloqueig es comprova a cada petició i a cada missatge, també als sockets que ja eren oberts.
+
+### Notificacions push
+
+El mòdul `src/modules/notifications/` les envia amb Firebase Cloud Messaging (FCM):
+
+- `PUT /me/devices/{token}` (`{ platform }`: `ANDROID`, `IOS` o `WEB`) registra el token FCM del dispositiu. L'app l'ha de cridar en iniciar sessió i cada cop que Firebase el canviï. Un dispositiu és de l'últim compte que l'ha registrat.
+- `DELETE /me/devices/{token}` l'esborra. L'app l'ha de cridar abans de tancar la sessió.
+
+Els tokens de les apps desinstal·lades s'esborren sols quan Firebase ho diu. Per enviar-ne des d'un altre mòdul, importa `NotificationsModule` i crida `PushService.send()`, que tradueix el text a l'idioma de cada usuari.
+
+Quan es denuncia un contingut, s'avisa l'autor i tots els administradors, en segon pla: si falla, la denúncia es desa igual. Només avisa la primera denúncia pendent de cada contingut, i l'avís no diu ni qui l'ha denunciat ni què hi deia. El camp `data` porta `type` (`CONTENT_REPORTED` per a l'autor i `REPORT_TO_REVIEW` per als administradors), `targetType`, `targetId` i `routeId`, la línia del xat o de la incidència. Si el contingut no té línia, `routeId` no hi és.
+
+Per activar-les, a la [consola de Firebase](https://console.firebase.google.com/), al mateix projecte que l'app: **Configuració del projecte → Comptes de servei → Genera una clau privada nova**. Passa el fitxer a base64 i posa'l a `FIREBASE_SERVICE_ACCOUNT_BASE64`:
+
+```bash
+node -p "fs.readFileSync('key.json').toString('base64')"
+```
+
+La clau dona accés al projecte de Firebase: no la pugis mai a git i esborra el fitxer quan l'hagis copiat.
+
+### Trajectes programats
+
+El mòdul `src/modules/scheduled-trips/` (US #269) desa el calendari de trajectes de cada usuari. Cadascú només veu i canvia els seus: amb els dels altres respon 404.
+
+- `GET /me/scheduled-trips` els retorna per data d'inici i hora.
+- `POST /me/scheduled-trips` en crea un. `recurrence` és `ONCE` (només el dia `startDate`) o `WEEKLY` (cada setmana els `weekdays`, a partir de `startDate`; en cal almenys un).
+- `PATCH /me/scheduled-trips/{id}` canvia només els camps enviats. Amb `null`, s'esborren `alertMinutesBefore`, `durationMinutes` i `favouriteRouteId`.
+- `DELETE /me/scheduled-trips/{id}` l'esborra.
+
+L'API desa la regla, no els dies: els calcula l'app, que també programa els avisos. Les dates i hores són locals (Europe/Madrid). Si s'esborra la ruta desada d'on ve un trajecte, el trajecte es manté amb `favouriteRouteId` a `null`.
+
+#### Google Calendar
+
+El mòdul `src/modules/google-calendar/` copia els trajectes amb `syncToGoogle: true` al calendari principal del compte de Google de l'usuari. Només en aquest sentit: el que es canvia a Google no arriba a MobiliCat.
+
+- `GET /me/google-calendar` diu si el servidor ho té configurat (`available`), si l'usuari hi està connectat (`connected`) i amb quin compte (`account`).
+- `PUT /me/google-calendar` el connecta amb `{ code, platform }`: el codi d'autorització que Google dona a l'app i on s'ha demanat (`ANDROID`, `IOS` o `WEB`). També copia els trajectes que ja esperaven.
+- `DELETE /me/google-calendar` el desconnecta: esborra el permís, aquí i a Google, i posa `syncToGoogle` a `false` a tots els trajectes. Els esdeveniments que ja són a Google s'hi queden.
+
+Cada trajecte és un sol esdeveniment, que es repeteix si és `WEEKLY`, i es crea, s'edita i s'esborra amb el trajecte. Sense `durationMinutes` dura 30 minuts. Si Google falla, el trajecte es desa igualment i queda amb `googleEventId` a `null`; es torna a provar quan s'edita el trajecte o es torna a connectar el compte. Si l'usuari ens treu el permís des de Google, `connected` torna a ser `false`.
+
+Per activar-ho:
+
+1. Al projecte de [Google Cloud](https://console.cloud.google.com/), activa la **Google Calendar API** i afegeix l'scope `https://www.googleapis.com/auth/calendar.events` a la pantalla de consentiment. Mentre l'app estigui en mode _Testing_, només hi poden entrar els _test users_ i el permís caduca al cap de 7 dies.
+2. Posa a `GOOGLE_CLIENT_SECRET` el secret del client **Web**, que ha de ser el primer de `GOOGLE_CLIENT_IDS`.
+3. Genera `GOOGLE_TOKENS_KEY` amb `openssl rand -hex 32`. Xifra els permisos a la base de dades: si canvia, tothom s'ha de tornar a connectar.
+
+### Panell d'administració
+
+El mòdul `src/modules/admin/` (US #283) és l'API del panell web de l'app (`/admin`). Totes les rutes porten `@AuthRoles(TRole.ADMIN)`: vegeu [Autenticació](#autenticació) per donar el rol a un compte. Les llistes es paginen amb `page` i `limit` (20 per defecte, fins a 100) i retornen `{ items, total }`.
+
+| Ruta                                               | Què fa                                                                                                    |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `GET /admin/summary`                               | Quantes denúncies i sol·licituds hi ha pendents, comptes bloquejats i incidències actives                 |
+| `GET /admin/reports?status=`                       | Continguts denunciats (`PENDING` per defecte). Cada contingut surt un cop, amb totes les seves denúncies  |
+| `POST /admin/reports/resolve`                      | Decideix totes les denúncies pendents d'un contingut: `REMOVE` l'esborra i `KEEP` el deixa                |
+| `GET /admin/users?search=&blocked=`                | Comptes, amb el bloqueig vigent i quants continguts se'ls han esborrat                                    |
+| `POST /admin/users/:userId/block`                  | Bloqueja un compte, amb `reason` i `blockedUntil` opcionals. 403 si és administrador, 409 si ja ho estava |
+| `DELETE /admin/users/:userId/block`                | El desbloqueja i accepta la sol·licitud pendent, si en té                                                 |
+| `GET /admin/appeals?status=`                       | Sol·licituds per treure un bloqueig (`PENDING` per defecte, les més antigues primer)                      |
+| `POST /admin/appeals/:id/resolve`                  | Les respon (`{ accept, resolution? }`). Acceptar-la desbloqueja el compte                                 |
+| `GET /admin/incidents?status=&validation=&search=` | Incidències (`ACTIVE` per defecte) amb qui les ha informat                                                |
+| `POST /admin/incidents/:id/close`                  | Acaba ara una incidència activa; queda a l'historial                                                      |
+| `POST /admin/incidents/:id/validation`             | Confirma (`CONFIRMED`) o descarta (`DISMISSED`) la d'un usuari i decideix les seves denúncies             |
+| `DELETE /admin/incidents/:id`                      | L'esborra del tot i tanca les seves denúncies                                                             |
+
+Quan s'esborra un missatge del xat, desapareix també de les pantalles que el tenen obert (`message:deleted`).
+
 ## Scripts disponibles
 
 | Script                       | Què fa                                                                           |
@@ -202,6 +430,7 @@ Per provar-ho sense l'app:
 | `npm run test:cov`           | Tests unitaris amb informe de cobertura (`coverage/`)                            |
 | `npm run test:debug`         | Tests unitaris amb el depurador activat                                          |
 | `npm run test:e2e`           | Tests end-to-end contra la BD real                                               |
+| `npm run user:role`          | Canvia el rol d'un compte (`-- <nickname o email> ADMIN`); cal haver compilat    |
 | `npm run typeorm`            | CLI de TypeORM amb el `data-source` del projecte                                 |
 | `npm run migration:generate` | Genera una migració a partir dels canvis a les entitats                          |
 | `npm run migration:create`   | Crea una migració buida                                                          |
@@ -270,9 +499,13 @@ src/
 ├── database/                # connexió TypeORM, data-source.ts (CLI) i migrations/
 ├── common/                  # codi compartit (configuració global de l'app: CORS, validació, Swagger...)
 └── modules/
+    ├── admin/               # API del panell d'administració (/admin)
+    ├── chat/                # xat de les línies (GET i DELETE /chat/messages, socket.io a /chat)
     ├── health/              # GET /health (PostgreSQL + PostGIS)
+    ├── moderation/          # denúncies i comptes bloquejats
     ├── otp/                 # client HTTP d'OpenTripPlanner (GraphQL)
     ├── providers/           # GET /providers (agències)
+    ├── scheduled-trips/     # calendari de trajectes programats (/me/scheduled-trips)
     ├── stops/               # GET /stops (parades, amb filtre per proximitat)
     └── sync/                # tasques programades que copien dades d'OTP a la BD
 test/                        # tests end-to-end

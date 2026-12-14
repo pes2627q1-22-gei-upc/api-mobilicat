@@ -1,10 +1,13 @@
+import { DelayBasis } from '../../delays/enums/delay-basis.enum';
 import { TRoute } from '../../../database/enums';
 import { AlertResponseDto } from '../dto/alert-response.dto';
 import { PlaceResponseDto } from '../dto/place-response.dto';
 import { RoutesResponseDto } from '../dto/routes-response.dto';
 import { AlertCause } from '../enums/alert-cause.enum';
 import { AlertEffect } from '../enums/alert-effect.enum';
+import { CongestionLevel } from '../../aprop/enums/congestion-level.enum';
 import { AlertSeverity } from '../enums/alert-severity.enum';
+import { ReliabilityFactor, ReliabilityLevel } from '../enums/reliability.enum';
 import { StretchMode } from '../enums/stretch-mode.enum';
 
 // Example answers of GET /routes for the Swagger docs. Request:
@@ -120,6 +123,13 @@ const liftAlert: AlertResponseDto = {
   stopIds: [STOP_IDS.sagradaFamiliaL5],
 };
 
+// A fair at Verdaguer: the crowd where the user changes from L4 to L5
+const transferCongestion = {
+  level: CongestionLevel.MEDIUM,
+  factor: 0.45,
+  eventsCount: 3,
+};
+
 export const ROUTES_EXAMPLE: RoutesResponseDto = {
   routes: [
     {
@@ -130,6 +140,7 @@ export const ROUTES_EXAMPLE: RoutesResponseDto = {
       distanceMeters: 3100,
       walkDistanceMeters: 0,
       transfers: 0,
+      reliability: null,
       stretches: [
         {
           sequence: 0,
@@ -152,13 +163,27 @@ export const ROUTES_EXAMPLE: RoutesResponseDto = {
     },
     {
       // Walk, L4 (running 2 minutes late), change platforms, L5 (no live
-      // data), walk
+      // data), walk. Some crowd at the transfer: 0.5 minutes of penalty
+      // (07:54:00 to sort), still before the shared bike
       startTime: '2026-11-12T07:31:00Z',
       endTime: '2026-11-12T07:53:30Z',
       durationSeconds: 1350,
       distanceMeters: 4140,
       walkDistanceMeters: 730,
       transfers: 1,
+      reliability: {
+        score: 66,
+        level: ReliabilityLevel.MEDIUM,
+        factors: [
+          { factor: ReliabilityFactor.PUNCTUALITY, value: 90, penalty: 4 },
+          { factor: ReliabilityFactor.TRANSFERS, value: 1, penalty: 5 },
+          { factor: ReliabilityFactor.TRANSFER_MARGIN, value: 150, penalty: 5 },
+          // The strike. The lift does not make the trip slower
+          { factor: ReliabilityFactor.INCIDENTS, value: 1, penalty: 20 },
+        ],
+      },
+      congestionLevel: CongestionLevel.MEDIUM,
+      congestionPenaltyMin: 0.5,
       stretches: [
         {
           sequence: 0,
@@ -180,6 +205,7 @@ export const ROUTES_EXAMPLE: RoutesResponseDto = {
           scheduledStartTime: '2026-11-12T07:36:30Z',
           scheduledEndTime: '2026-11-12T07:42:30Z',
           realtime: true,
+          expectedDelay: null,
           durationSeconds: 360,
           distanceMeters: 2650,
           from: jaumeI,
@@ -225,6 +251,12 @@ export const ROUTES_EXAMPLE: RoutesResponseDto = {
             },
           ],
           alerts: [strikeAlert],
+          boardingCongestion: {
+            level: CongestionLevel.LOW,
+            factor: 0.25,
+            eventsCount: 1,
+          },
+          alightingCongestion: transferCongestion,
         },
         {
           // Change of platform inside the station: same name, other stop
@@ -248,6 +280,11 @@ export const ROUTES_EXAMPLE: RoutesResponseDto = {
           scheduledStartTime: '2026-11-12T07:50:00Z',
           scheduledEndTime: '2026-11-12T07:51:30Z',
           realtime: false,
+          expectedDelay: {
+            seconds: 70,
+            sampleSize: 30,
+            basis: DelayBasis.WEEKDAY_AND_TIME,
+          },
           durationSeconds: 90,
           distanceMeters: 760,
           from: verdaguerL5,
@@ -268,6 +305,12 @@ export const ROUTES_EXAMPLE: RoutesResponseDto = {
           numStops: 1,
           intermediateStops: [],
           alerts: [strikeAlert, liftAlert],
+          boardingCongestion: transferCongestion,
+          alightingCongestion: {
+            level: CongestionLevel.LOW,
+            factor: 0.3,
+            eventsCount: 2,
+          },
         },
         {
           sequence: 4,
@@ -291,6 +334,7 @@ export const ROUTES_EXAMPLE: RoutesResponseDto = {
       distanceMeters: 3230,
       walkDistanceMeters: 330,
       transfers: 0,
+      reliability: null,
       stretches: [
         {
           sequence: 0,

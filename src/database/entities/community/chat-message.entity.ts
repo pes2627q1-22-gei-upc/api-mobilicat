@@ -1,7 +1,7 @@
 import {
-  Check,
   Column,
   CreateDateColumn,
+  DeleteDateColumn,
   Entity,
   Index,
   JoinColumn,
@@ -9,14 +9,11 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import { Route } from '../gtfs/route.entity';
-import { Stop } from '../gtfs/stop.entity';
 import { User } from '../user/user.entity';
 
-// A message belongs to exactly one chat: a route's or a stop's.
+// A message of the chat of a line. Stops have no chat.
 @Entity('chat_messages')
 @Index('idx_chat_messages_route_id_created_at', ['routeId', 'createdAt'])
-@Index('idx_chat_messages_stop_id_created_at', ['stopId', 'createdAt'])
-@Check('chk_chat_messages_target', 'num_nonnulls("route_id", "stop_id") = 1')
 export class ChatMessage {
   @PrimaryGeneratedColumn('uuid')
   messageId: string;
@@ -29,23 +26,23 @@ export class ChatMessage {
   @JoinColumn({ name: 'user_id' })
   user: User | null;
 
-  @Column('uuid', { nullable: true })
-  routeId: string | null;
+  @Column('uuid')
+  routeId: string;
 
   @ManyToOne(() => Route, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'route_id' })
-  route: Route | null;
-
-  @Column('uuid', { nullable: true })
-  stopId: string | null;
-
-  @ManyToOne(() => Stop, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'stop_id', referencedColumnName: 'locationId' })
-  stop: Stop | null;
+  route: Route;
 
   @Column('text')
   content: string;
 
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
+
+  /**
+   * Set when its author deletes it. Queries leave it out from then on, but
+   * the row stays for moderation and for the export of the user's data.
+   */
+  @DeleteDateColumn({ type: 'timestamptz' })
+  deletedAt: Date | null;
 }

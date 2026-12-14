@@ -4,6 +4,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { In } from 'typeorm';
 import { Route } from '../../database/entities/gtfs/route.entity';
 import { Stop } from '../../database/entities/gtfs/stop.entity';
+import { encodePolyline, winding } from '../../common/helpers/polyline.testing';
 import { TRoute } from '../../database/enums';
 import { OtpService } from '../otp/otp.service';
 import { ProvidersService } from '../providers/providers.service';
@@ -49,19 +50,15 @@ const l6Response = {
 };
 
 function stopRow(agencyId: string, sourceId: string, n: number): Stop {
-  const locationId = `a1b2c3d4-0000-4000-8000-00000000000${n}`;
   return {
-    locationId,
+    stopId: `a1b2c3d4-0000-4000-8000-00000000000${n}`,
     agencyId,
     sourceId,
     stopCode: null,
     stopName: sourceId,
     stopDesc: null,
     isWheelchairBoarding: null,
-    location: {
-      locationId,
-      geom: { type: 'Point', coordinates: [2.1 + n / 100, 41.4] },
-    },
+    geom: { type: 'Point', coordinates: [2.1 + n / 100, 41.4] },
   } as unknown as Stop;
 }
 
@@ -188,7 +185,6 @@ describe('LinesService', () => {
         id: 'tmb:2.215.3079',
       });
       expect(stopsRepo.find).toHaveBeenCalledWith({
-        relations: { location: true },
         where: { agencyId: TMB, sourceId: In(['A', 'B', 'C']) },
       });
       expect(line.directions).toHaveLength(2);
@@ -204,9 +200,9 @@ describe('LinesService', () => {
       ]);
       expect(line.directions[1].directionId).toBe(true);
       expect(line.directions[1].stops.map((s) => s.stopId)).toEqual([
-        c.locationId,
-        b.locationId,
-        a.locationId,
+        c.stopId,
+        b.stopId,
+        a.stopId,
       ]);
     });
 
@@ -267,6 +263,190 @@ describe('LinesService', () => {
 
       expect(line.directions).toEqual([]);
       expect(stopsRepo.find).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findGeometry', () => {
+    const path = (positions: [number, number][]) => ({
+      points: encodePolyline(positions),
+    });
+
+    it('throws NotFoundException if the agency does not exist', async () => {
+      findOneOrFail.mockRejectedValue(new NotFoundException());
+
+      await expect(service.findGeometry(FGC, l6.routeId)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(routesRepo.findOneBy).not.toHaveBeenCalled();
+    });
+
+    it('throws NotFoundException if the line is not in the agency', async () => {
+      findOneOrFail.mockResolvedValue({ agencyId: FGC, otpFeedId: 'fgc' });
+      routesRepo.findOneBy.mockResolvedValue(null);
+
+      await expect(service.findGeometry(FGC, l6.routeId)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(routesRepo.findOneBy).toHaveBeenCalledWith({
+        agencyId: FGC,
+        routeId: l6.routeId,
+      });
+      expect(graphql).not.toHaveBeenCalled();
+    });
+
+    it('has no features if the agency is not in OTP', async () => {
+      findOneOrFail.mockResolvedValue({ agencyId: FGC, otpFeedId: null });
+      routesRepo.findOneBy.mockResolvedValue(l6);
+
+      await expect(service.findGeometry(FGC, l6.routeId)).resolves.toEqual({
+        type: 'FeatureCollection',
+        features: [],
+      });
+      expect(graphql).not.toHaveBeenCalled();
+    });
+
+    it('has no features if OTP does not know the route', async () => {
+      findOneOrFail.mockResolvedValue({ agencyId: FGC, otpFeedId: 'fgc' });
+      routesRepo.findOneBy.mockResolvedValue(l6);
+      graphql.mockResolvedValue({ route: null });
+
+      const geometry = await service.findGeometry(FGC, l6.routeId);
+
+      expect(geometry.features).toEqual([]);
+    });
+
+    it('returns the path of the longest pattern of each direction', async () => {
+      findOneOrFail.mockResolvedValue({ agencyId: TMB, otpFeedId: 'tmb' });
+      routesRepo.findOneBy.mockResolvedValue(v15);
+      graphql.mockResolvedValue({
+        route: {
+          patterns: [
+            {
+              ...pattern(1, 'Barceloneta', ['tmb:C', 'tmb:B', 'tmb:A']),
+              patternGeometry: path([
+                [2.15, 41.4],
+                [2.18, 41.38],
+              ]),
+            },
+            {
+              ...pattern(0, 'Av. Tibidabo', ['tmb:B', 'tmb:C']),
+              patternGeometry: path([
+                [2.17, 41.39],
+                [2.15, 41.4],
+              ]),
+            },
+            {
+              ...pattern(0, 'Av. Tibidabo', ['tmb:A', 'tmb:B', 'tmb:C']),
+              patternGeometry: path([
+                [2.18, 41.38],
+                [2.17, 41.39],
+                [2.15, 41.4],
+              ]),
+            },
+          ],
+        },
+      });
+
+      const geometry = await service.findGeometry(TMB, v15.routeId);
+
+      expect(graphql).toHaveBeenCalledWith(
+        expect.stringContaining('patternGeometry { points }'),
+        { id: 'tmb:2.215.3079' },
+      );
+      expect(stopsRepo.find).not.toHaveBeenCalled();
+      expect(geometry.type).toBe('FeatureCollection');
+      expect(geometry.features).toEqual([
+        {
+          type: 'Feature',
+          geometry: {
+            type: 'LineString',
+            coordinates: [
+              [2.18, 41.38],
+              [2.17, 41.39],
+              [2.15, 41.4],
+            ],
+          },
+          properties: {
+            directionId: false,
+            tripHeadsign: 'Av. Tibidabo',
+            approximate: false,
+          },
+        },
+        {
+          type: 'Feature',
+          geometry: {
+            type: 'LineString',
+            coordinates: [
+              [2.15, 41.4],
+              [2.18, 41.38],
+            ],
+          },
+          properties: {
+            directionId: true,
+            tripHeadsign: 'Barceloneta',
+            approximate: false,
+          },
+        },
+      ]);
+    });
+
+    it('joins the stops of a direction without a path', async () => {
+      findOneOrFail.mockResolvedValue({ agencyId: FGC, otpFeedId: 'fgc' });
+      routesRepo.findOneBy.mockResolvedValue(l6);
+      graphql.mockResolvedValue({
+        route: {
+          patterns: [
+            {
+              ...pattern(-1, 'Sarrià', []),
+              stops: [
+                { gtfsId: 'fgc:RE', lat: 41.399, lon: 2.118 },
+                { gtfsId: 'fgc:SR', lat: 41.399, lon: 2.121 },
+              ],
+              patternGeometry: null,
+            },
+          ],
+        },
+      });
+
+      const geometry = await service.findGeometry(FGC, l6.routeId);
+
+      expect(geometry.features).toHaveLength(1);
+      expect(geometry.features[0].geometry.coordinates).toEqual([
+        [2.118, 41.399],
+        [2.121, 41.399],
+      ]);
+      expect(geometry.features[0].properties.approximate).toBe(true);
+    });
+
+    it('answers in less than 200 KB for a long bus line', async () => {
+      const outward = winding(12000);
+      const back = [...outward].reverse();
+      findOneOrFail.mockResolvedValue({ agencyId: TMB, otpFeedId: 'tmb' });
+      routesRepo.findOneBy.mockResolvedValue(v15);
+      graphql.mockResolvedValue({
+        route: {
+          patterns: [
+            {
+              ...pattern(0, 'Av. Tibidabo', ['tmb:A']),
+              patternGeometry: path(outward),
+            },
+            {
+              ...pattern(1, 'Barceloneta', ['tmb:A']),
+              patternGeometry: path(back),
+            },
+          ],
+        },
+      });
+
+      const geometry = await service.findGeometry(TMB, v15.routeId);
+
+      const bytes = Buffer.byteLength(JSON.stringify(geometry));
+      const unsimplified = Buffer.byteLength(JSON.stringify([outward, back]));
+      expect(unsimplified).toBeGreaterThan(200 * 1024);
+      expect(bytes).toBeLessThan(200 * 1024);
+      const [first] = geometry.features;
+      expect(first.geometry.coordinates[0]).toEqual([2.05, 41.35]);
+      expect(first.geometry.coordinates.length).toBeGreaterThan(50);
     });
   });
 

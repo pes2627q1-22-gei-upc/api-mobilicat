@@ -7,8 +7,10 @@ import {
   STRETCH_MODE_DESCRIPTIONS,
   TRANSIT_MODE_DOC,
 } from '../docs/enum-descriptions';
+import { ExpectedDelayResponseDto } from '../../delays/dto/expected-delay-response.dto';
 import { StretchMode } from '../enums/stretch-mode.enum';
 import { AlertResponseDto } from './alert-response.dto';
+import { CongestionResponseDto } from './congestion-response.dto';
 import { IntermediateStopResponseDto } from './intermediate-stop-response.dto';
 import { PlaceResponseDto } from './place-response.dto';
 
@@ -338,6 +340,18 @@ export class TransitStretchResponseDto extends StretchBaseResponseDto {
   scheduledEndTime: string;
 
   @Expose()
+  @Type(() => ExpectedDelayResponseDto)
+  @ApiProperty({
+    type: ExpectedDelayResponseDto,
+    nullable: true,
+    description:
+      'Usual delay of the line at the boarding stop, only for stretches ' +
+      'without realtime. Null when there are too few past departures to tell. ' +
+      'The times do not include it',
+  })
+  expectedDelay: ExpectedDelayResponseDto | null;
+
+  @Expose()
   @Type(() => IntermediateStopResponseDto)
   @ApiProperty({
     type: IntermediateStopResponseDto,
@@ -365,6 +379,32 @@ export class TransitStretchResponseDto extends StretchBaseResponseDto {
       'have no alerts',
   })
   alerts: AlertResponseDto[];
+
+  @Expose()
+  @Type(() => CongestionResponseDto)
+  @ApiProperty({
+    type: CongestionResponseDto,
+    required: false,
+    description:
+      'Expected crowd around the boarding stop (`from`). Only on the first ' +
+      'public transport stretch of the route and after a transfer (then it ' +
+      'is the same as the `alightingCongestion` of the previous public ' +
+      'transport stretch, the transfer counts as one place). Missing when ' +
+      'there is no congestion data',
+  })
+  boardingCongestion?: CongestionResponseDto;
+
+  @Expose()
+  @Type(() => CongestionResponseDto)
+  @ApiProperty({
+    type: CongestionResponseDto,
+    required: false,
+    description:
+      'Expected crowd around the alighting stop (`to`). Only on the last ' +
+      'public transport stretch of the route and before a transfer. ' +
+      'Missing when there is no congestion data',
+  })
+  alightingCongestion?: CongestionResponseDto;
 }
 
 /** Any stretch of a route; `mode` says which one. */

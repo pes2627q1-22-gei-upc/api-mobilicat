@@ -1,22 +1,43 @@
+import type { Point } from 'geojson';
 import {
   Check,
   Column,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
   Unique,
 } from 'typeorm';
-import { TStretchMode } from '../../enums';
+import { TPlace, TStretchMode } from '../../enums';
+import { DockingStation } from '../gbfs/docking-station.entity';
+import { Stop } from '../gtfs/stop.entity';
 import { StopTime } from '../gtfs/stop-time.entity';
-import { Location } from '../location/location.entity';
 import { PersonalizedRoute } from './personalized-route.entity';
 
 // One table for every kind of stretch, with `mode` as the discriminator.
-// PUBLIC_TRANSPORT stretches go between two stop times of the same trip; the
-// others go between two locations (docking stations for BIKE are checked by
-// the service layer).
+// PUBLIC_TRANSPORT stretches go between two stop times of the same trip. The
+// others go between two places: each end has its type, the point it had when
+// the route was saved and, for a stop or docking station, a link to it.
+// PARKING ends only keep their point: there are no parking features yet.
+//
+// Deleting a stop or docking station deletes every personalized route with a
+// stretch that starts or ends there (and so the favourite routes). A foreign key can only delete the stretch, so the triggers of
+// migration MakePlacesSelfContained do it; the foreign keys (NO ACTION) only
+// make sure no stretch is left pointing at nothing.
 @Entity('stretches')
+@Index('idx_stretches_from_stop_id', ['fromStopId'], {
+  where: '"from_stop_id" IS NOT NULL',
+})
+@Index('idx_stretches_to_stop_id', ['toStopId'], {
+  where: '"to_stop_id" IS NOT NULL',
+})
+@Index('idx_stretches_from_station_id', ['fromStationId'], {
+  where: '"from_station_id" IS NOT NULL',
+})
+@Index('idx_stretches_to_station_id', ['toStationId'], {
+  where: '"to_station_id" IS NOT NULL',
+})
 @Unique('uq_stretches_personalized_route_id_sequence', [
   'personalizedRouteId',
   'sequence',
@@ -29,10 +50,24 @@ import { PersonalizedRoute } from './personalized-route.entity';
 @Check(
   'chk_stretches_mode_fields',
   `("mode" = 'PUBLIC_TRANSPORT' AND "trip_id" IS NOT NULL AND "from_stop_sequence" IS NOT NULL
-     AND "to_stop_sequence" IS NOT NULL AND "from_location_id" IS NULL AND "to_location_id" IS NULL)
+     AND "to_stop_sequence" IS NOT NULL AND "from_type" IS NULL AND "to_type" IS NULL
+     AND "from_geom" IS NULL AND "to_geom" IS NULL)
    OR
    ("mode" <> 'PUBLIC_TRANSPORT' AND "trip_id" IS NULL AND "from_stop_sequence" IS NULL
-     AND "to_stop_sequence" IS NULL AND "from_location_id" IS NOT NULL AND "to_location_id" IS NOT NULL)`,
+     AND "to_stop_sequence" IS NULL AND "from_type" IS NOT NULL AND "to_type" IS NOT NULL
+     AND "from_geom" IS NOT NULL AND "to_geom" IS NOT NULL)`,
+)
+// Exactly the link its type asks for: none for PARKING and LOCATION (and for
+// public transport, whose type is null)
+@Check(
+  'chk_stretches_from_place',
+  `("from_stop_id" IS NOT NULL) = COALESCE("from_type" = 'STOP', false)
+   AND ("from_station_id" IS NOT NULL) = COALESCE("from_type" = 'STATION', false)`,
+)
+@Check(
+  'chk_stretches_to_place',
+  `("to_stop_id" IS NOT NULL) = COALESCE("to_type" = 'STOP', false)
+   AND ("to_station_id" IS NOT NULL) = COALESCE("to_type" = 'STATION', false)`,
 )
 @Check(
   'chk_stretches_stop_order',
@@ -72,19 +107,65 @@ export class Stretch {
   @Column('real')
   fiability: number;
 
+  @Column({
+    type: 'enum',
+    enum: TPlace,
+    enumName: 't_place',
+    nullable: true,
+  })
+  fromType: TPlace | null;
+
+  @Column({
+    type: 'geography',
+    spatialFeatureType: 'Point',
+    srid: 4326,
+    nullable: true,
+  })
+  fromGeom: Point | null;
+
   @Column('uuid', { nullable: true })
-  fromLocationId: string | null;
+  fromStopId: string | null;
 
-  @ManyToOne(() => Location, { onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'from_location_id' })
-  fromLocation: Location | null;
+  @ManyToOne(() => Stop, { onDelete: 'NO ACTION' })
+  @JoinColumn({ name: 'from_stop_id' })
+  fromStop: Stop | null;
 
   @Column('uuid', { nullable: true })
-  toLocationId: string | null;
+  fromStationId: string | null;
 
-  @ManyToOne(() => Location, { onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'to_location_id' })
-  toLocation: Location | null;
+  @ManyToOne(() => DockingStation, { onDelete: 'NO ACTION' })
+  @JoinColumn({ name: 'from_station_id' })
+  fromStation: DockingStation | null;
+
+  @Column({
+    type: 'enum',
+    enum: TPlace,
+    enumName: 't_place',
+    nullable: true,
+  })
+  toType: TPlace | null;
+
+  @Column({
+    type: 'geography',
+    spatialFeatureType: 'Point',
+    srid: 4326,
+    nullable: true,
+  })
+  toGeom: Point | null;
+
+  @Column('uuid', { nullable: true })
+  toStopId: string | null;
+
+  @ManyToOne(() => Stop, { onDelete: 'NO ACTION' })
+  @JoinColumn({ name: 'to_stop_id' })
+  toStop: Stop | null;
+
+  @Column('uuid', { nullable: true })
+  toStationId: string | null;
+
+  @ManyToOne(() => DockingStation, { onDelete: 'NO ACTION' })
+  @JoinColumn({ name: 'to_station_id' })
+  toStation: DockingStation | null;
 
   // fromStopTime and toStopTime share trip_id, so write these scalar columns
   // instead of assigning the relations.

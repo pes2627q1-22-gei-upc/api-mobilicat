@@ -71,6 +71,13 @@
       "feedId": "tmb",
       "frequency": "30s",
       "url": "https://api.mobili.cat/gtfs-rt/tmb/trip-updates.pb"
+    },
+
+    {
+      "type": "stop-time-updater",
+      "feedId": "generalitat",
+      "frequency": "10s",
+      "url": "https://api.mobili.cat/gtfs-rt/generalitat/trip-updates.pb"
     }
   ]
 }

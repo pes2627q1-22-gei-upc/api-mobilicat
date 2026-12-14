@@ -1,18 +1,32 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Expose, Type } from 'class-transformer';
 import { GeoPointDto } from '../../../common/dto/geo-point.dto';
-import { TStretchMode } from '../../../database/enums';
+import { TPlace, TStretchMode } from '../../../database/enums';
 
 export class StretchPlaceDto {
   @Expose()
-  @ApiProperty({ format: 'uuid' })
-  locationId: string;
+  @ApiProperty({
+    enum: TPlace,
+    enumName: 'TPlace',
+    description: 'What the place is; LOCATION for a plain point',
+  })
+  type: TPlace;
+
+  @Expose()
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'Id of the stop or docking station, or null (parking, plain point)',
+  })
+  id: string | null;
 
   @Expose()
   @ApiProperty({
     type: String,
     nullable: true,
-    description: 'Stop name, or null for a plain point',
+    description: 'Name of the stop or station, or null',
   })
   name: string | null;
 

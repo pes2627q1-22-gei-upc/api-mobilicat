@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { plainToInstance } from 'class-transformer';
-import { QueryFailedError, Repository } from 'typeorm';
+import { IsNull, Not, QueryFailedError, Repository } from 'typeorm';
 import { UserIdentity } from '../../database/entities/auth/user-identity.entity';
 import { User } from '../../database/entities/user/user.entity';
 import { TIdentityProvider } from '../../database/enums';
@@ -51,7 +51,7 @@ function toTokensResponse(tokens: TokenPair): TokensResponseDto {
 }
 
 /** A 409 for a nickname or email already in use, else undefined. */
-function conflictOf(error: unknown): ConflictException | undefined {
+export function conflictOf(error: unknown): ConflictException | undefined {
   if (!(error instanceof QueryFailedError)) {
     return undefined;
   }
@@ -118,6 +118,21 @@ export class AuthService {
   }
 
   /**
+   * Gives a password to an account created with Google, so it can also sign
+   * in with it. 409 if it has one already: an access token alone never
+   * replaces a password.
+   */
+  async createPassword(userId: string, password: string): Promise<void> {
+    const { affected } = await this.usersRepo.update(
+      { userId, passwordHash: IsNull(), deletedAt: IsNull() },
+      await this.passwords.hash(password),
+    );
+    if (affected !== 1) {
+      throw new ConflictException('The account already has a password');
+    }
+  }
+
+  /**
    * Exchanges a refresh token for new tokens. An invalid, expired or reused
    * one is a 401; reusing one also signs that device out.
    */
@@ -141,6 +156,12 @@ export class AuthService {
     const tokens = await this.tokens.issue(user.userId, { method });
     return Object.assign(toTokensResponse(tokens), {
       user: toUserResponse(user),
+      hasPassword:
+        method === AuthMethod.PASSWORD ||
+        (await this.usersRepo.existsBy({
+          userId: user.userId,
+          passwordHash: Not(IsNull()),
+        })),
     });
   }
 

@@ -1,6 +1,7 @@
 import { type RouteResponseDto } from '../dto/route-response.dto';
 import { type TransitStretchResponseDto } from '../dto/stretch-response.dto';
 import { StretchMode } from '../enums/stretch-mode.enum';
+import { reliabilityOf } from '../helpers/reliability.helper';
 import { ROUTES_EXAMPLE } from './routes.example';
 
 // The example is the first thing a reader of the docs sees, so it must obey
@@ -39,10 +40,12 @@ describe('ROUTES_EXAMPLE', () => {
     );
   });
 
-  it('orders the routes by arrival, then transfers, then walking (DEPART_AT)', () => {
+  it('orders the routes by arrival plus congestion penalty, then transfers, then walking (DEPART_AT)', () => {
+    const arrival = (route: RouteResponseDto) =>
+      Date.parse(route.endTime) + (route.congestionPenaltyMin ?? 0) * 60_000;
     const sorted = [...routes].sort(
       (a, b) =>
-        Date.parse(a.endTime) - Date.parse(b.endTime) ||
+        arrival(a) - arrival(b) ||
         a.transfers - b.transfers ||
         a.walkDistanceMeters - b.walkDistanceMeters,
     );
@@ -73,6 +76,14 @@ describe('ROUTES_EXAMPLE', () => {
           ),
         );
         expect(route.transfers).toBe(Math.max(transitOf(route).length - 1, 0));
+      });
+
+      it('has the reliability that its stretches give', () => {
+        // 9 of every 10 departures on time, 70 seconds late as usual
+        const delays = [...Array<number>(9).fill(70), 600];
+        expect(route.reliability).toEqual(
+          reliabilityOf(stretches, () => delays, []),
+        );
       });
 
       it('chains its stretches in order without overlapping', () => {
@@ -132,6 +143,20 @@ describe('ROUTES_EXAMPLE', () => {
             expect(stretch.scheduledEndTime).toBe(stretch.endTime);
           }
         }
+      });
+
+      it('shows congestion only around public transport', () => {
+        const transit = transitOf(route);
+        if (transit.length === 0) {
+          expect(route.congestionLevel).toBeUndefined();
+          expect(route.congestionPenaltyMin).toBeUndefined();
+        }
+        // A transfer is one place: both sides show the same congestion
+        transit.slice(1).forEach((stretch, k) => {
+          expect(stretch.boardingCongestion).toEqual(
+            transit[k].alightingCongestion,
+          );
+        });
       });
 
       it('lists each alert once per stretch, about lines and stops', () => {

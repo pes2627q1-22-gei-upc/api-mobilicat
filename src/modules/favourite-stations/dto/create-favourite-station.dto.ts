@@ -1,14 +1,15 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsInt, IsString, IsUUID, Length, Max, Min } from 'class-validator';
+import {
+  FAVOURITE_NAME_MAX_LENGTH,
+  MAX_COLOR,
+} from '../../../common/validation/favourite-fields';
 import { SanitizeText } from '../../../common/validation/sanitize-text';
-
-export const FAVOURITE_NAME_MAX_LENGTH = 50;
-export const MAX_COLOR = 0xffffffff;
 
 export class CreateFavouriteStationDto {
   @ApiProperty({
     format: 'uuid',
-    description: 'location_id of a stop or of a bike sharing station',
+    description: 'Id of a stop or of a bike sharing station',
   })
   @IsUUID()
   stationId: string;

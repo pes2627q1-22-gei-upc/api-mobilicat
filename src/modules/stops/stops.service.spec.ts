@@ -14,36 +14,30 @@ const FGC = '7d1f8a52-3c4e-4b8e-9a51-0f6f2c1d9e01';
 const TMB = '0b7c4e1a-5d2f-4a3b-8c9d-1e2f3a4b5c6d';
 
 const catalunyaRow = {
-  locationId: 'a1b2c3d4-0000-4000-8000-000000000001',
+  stopId: 'a1b2c3d4-0000-4000-8000-000000000001',
   agencyId: FGC,
   sourceId: 'PC',
   stopCode: '101',
   stopName: 'Catalunya',
   stopDesc: null,
   isWheelchairBoarding: true,
-  location: {
-    locationId: 'a1b2c3d4-0000-4000-8000-000000000001',
-    geom: { type: 'Point', coordinates: [2.1689, 41.3866] },
-  },
+  geom: { type: 'Point', coordinates: [2.1689, 41.3866] },
 };
 const catalunya = catalunyaRow as unknown as Stop;
 
 const diagonal = {
   ...catalunyaRow,
-  locationId: 'a1b2c3d4-0000-4000-8000-000000000002',
+  stopId: 'a1b2c3d4-0000-4000-8000-000000000002',
   agencyId: TMB,
   sourceId: '1.326',
   stopCode: null,
   stopName: 'Diagonal',
   isWheelchairBoarding: null,
-  location: {
-    locationId: 'a1b2c3d4-0000-4000-8000-000000000002',
-    geom: { type: 'Point', coordinates: [2.1611, 41.3959] },
-  },
+  geom: { type: 'Point', coordinates: [2.1611, 41.3959] },
 } as unknown as Stop;
 
 const catalunyaResponse = {
-  stopId: catalunya.locationId,
+  stopId: catalunya.stopId,
   agencyId: FGC,
   sourceId: 'PC',
   stopCode: '101',
@@ -124,13 +118,13 @@ describe('StopsService', () => {
       expect(qb.andWhere).not.toHaveBeenCalled();
       expect(Object.keys(stops)).toEqual([FGC, TMB]);
       expect(stops[FGC]).toEqual([catalunyaResponse]);
-      expect(stops[TMB][0].stopId).toBe(diagonal.locationId);
+      expect(stops[TMB][0].stopId).toBe(diagonal.stopId);
     });
 
     it('with lat and lon, only returns the stops within the radius', async () => {
       qb.getRawAndEntities.mockResolvedValue({
         entities: [catalunya],
-        raw: [{ stop_location_id: catalunya.locationId, distance: 152.7 }],
+        raw: [{ stop_stop_id: catalunya.stopId, distance: 152.7 }],
       });
 
       const stops = await service.findAll(
@@ -138,7 +132,7 @@ describe('StopsService', () => {
       );
 
       expect(qb.andWhere).toHaveBeenCalledWith(
-        expect.stringContaining('ST_DWithin(location.geom'),
+        expect.stringContaining('ST_DWithin(stop.geom'),
       );
       expect(qb.setParameters).toHaveBeenCalledWith({
         lat: 41.3851,
@@ -177,17 +171,16 @@ describe('StopsService', () => {
     it('returns the stop with the lines that call at it', async () => {
       stopsRepo.findOne.mockResolvedValue(catalunya);
       stopRoutesRepo.find.mockResolvedValue([
-        { stopId: catalunya.locationId, routeId: l6.routeId, route: l6 },
+        { stopId: catalunya.stopId, routeId: l6.routeId, route: l6 },
       ]);
 
-      const stop = await service.findOne(FGC, catalunya.locationId);
+      const stop = await service.findOne(FGC, catalunya.stopId);
 
       expect(stopsRepo.findOne).toHaveBeenCalledWith({
-        relations: { location: true },
-        where: { agencyId: FGC, locationId: catalunya.locationId },
+        where: { agencyId: FGC, stopId: catalunya.stopId },
       });
       expect(stopRoutesRepo.find).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { stopId: catalunya.locationId } }),
+        expect.objectContaining({ where: { stopId: catalunya.stopId } }),
       );
       expect(stop).toEqual({
         ...catalunyaResponse,
@@ -211,7 +204,7 @@ describe('StopsService', () => {
     it('throws NotFoundException when the stop does not exist', async () => {
       stopsRepo.findOne.mockResolvedValue(null);
 
-      await expect(service.findOne(FGC, catalunya.locationId)).rejects.toThrow(
+      await expect(service.findOne(FGC, catalunya.stopId)).rejects.toThrow(
         NotFoundException,
       );
       expect(stopRoutesRepo.find).not.toHaveBeenCalled();
@@ -222,12 +215,11 @@ describe('StopsService', () => {
     it('returns the summaries of the given stops', async () => {
       stopsRepo.find.mockResolvedValue([catalunya]);
 
-      await expect(service.findByIds([catalunya.locationId])).resolves.toEqual([
+      await expect(service.findByIds([catalunya.stopId])).resolves.toEqual([
         catalunyaResponse,
       ]);
       expect(stopsRepo.find).toHaveBeenCalledWith({
-        relations: { location: true },
-        where: { locationId: In([catalunya.locationId]) },
+        where: { stopId: In([catalunya.stopId]) },
       });
     });
 

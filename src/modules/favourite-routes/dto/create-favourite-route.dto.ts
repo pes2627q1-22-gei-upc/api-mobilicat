@@ -11,14 +11,13 @@ import {
   Matches,
   ValidateNested,
 } from 'class-validator';
+import { FAVOURITE_NAME_MAX_LENGTH } from '../../../common/validation/favourite-fields';
 import { SanitizeText } from '../../../common/validation/sanitize-text';
 import { TimePreference } from '../../../database/enums';
 import { Weekday } from '../enums/weekday.enum';
 import { OtpItineraryDto } from './otp-itinerary.dto';
 
 export const TARGET_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
-
-export const FAVOURITE_NAME_MAX_LENGTH = 50;
 
 export class CreateFavouriteRouteDto {
   @ApiProperty({

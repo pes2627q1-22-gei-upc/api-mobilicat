@@ -11,13 +11,13 @@ import { ProvidersService } from '../providers/providers.service';
 import { StopDetailResponseDto } from './dto/stop-detail-response.dto';
 import { StopResponseDto } from './dto/stop-response.dto';
 
-// The requested point, as a geography to compare with locations.geom
+// The requested point, as a geography to compare with stops.geom
 const POINT = 'ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography';
 
-/** A stop (loaded with its location) in our format. */
+/** A stop in our format. */
 export function toStopResponse(stop: Stop, distance?: number): StopResponseDto {
   return {
-    stopId: stop.locationId,
+    stopId: stop.stopId,
     agencyId: stop.agencyId,
     sourceId: stop.sourceId,
     stopCode: stop.stopCode,
@@ -26,10 +26,7 @@ export function toStopResponse(stop: Stop, distance?: number): StopResponseDto {
     isWheelchairBoarding: stop.isWheelchairBoarding,
     geom: {
       type: 'Point',
-      coordinates: [
-        stop.location.geom.coordinates[0],
-        stop.location.geom.coordinates[1],
-      ],
+      coordinates: [stop.geom.coordinates[0], stop.geom.coordinates[1]],
     },
     ...(distance === undefined ? {} : { distance }),
   };
@@ -70,8 +67,7 @@ export class StopsService {
   ): Promise<StopDetailResponseDto> {
     await this.providersService.findOneOrFail(agencyId);
     const stop = await this.stopsRepo.findOne({
-      relations: { location: true },
-      where: { agencyId, locationId: stopId },
+      where: { agencyId, stopId },
     });
     if (!stop) throw new NotFoundException(`Stop ${stopId} not found`);
 
@@ -94,23 +90,20 @@ export class StopsService {
     if (stopIds.length === 0) return [];
 
     const stops = await this.stopsRepo.find({
-      relations: { location: true },
-      where: { locationId: In(stopIds) },
+      where: { stopId: In(stopIds) },
     });
     return stops.map((stop) => toStopResponse(stop));
   }
 
   /**
    * Stops of every agency, or of one. With lat and lon, ST_DWithin on the
-   * GiST index of locations.geom keeps those within the radius, nearest first.
+   * GiST index of stops.geom keeps those within the radius, nearest first.
    */
   private async findStops(
     query: NearbyQueryDto,
     agencyId?: string,
   ): Promise<StopResponseDto[]> {
-    const qb = this.stopsRepo
-      .createQueryBuilder('stop')
-      .innerJoinAndSelect('stop.location', 'location');
+    const qb = this.stopsRepo.createQueryBuilder('stop');
     if (agencyId) qb.andWhere('stop.agencyId = :agencyId', { agencyId });
 
     const { lat, lon, radius } = query;
@@ -120,17 +113,17 @@ export class StopsService {
     }
 
     const { entities, raw } = await qb
-      .addSelect(`ST_Distance(location.geom, ${POINT})`, 'distance')
-      .andWhere(`ST_DWithin(location.geom, ${POINT}, :radius)`)
+      .addSelect(`ST_Distance(stop.geom, ${POINT})`, 'distance')
+      .andWhere(`ST_DWithin(stop.geom, ${POINT}, :radius)`)
       .setParameters({ lat, lon, radius })
       .orderBy('distance', 'ASC')
-      .getRawAndEntities<{ stop_location_id: string; distance: number }>();
+      .getRawAndEntities<{ stop_stop_id: string; distance: number }>();
 
     const distanceOf = new Map(
-      raw.map((row) => [row.stop_location_id, Math.round(row.distance)]),
+      raw.map((row) => [row.stop_stop_id, Math.round(row.distance)]),
     );
     return entities.map((stop) =>
-      toStopResponse(stop, distanceOf.get(stop.locationId)),
+      toStopResponse(stop, distanceOf.get(stop.stopId)),
     );
   }
 }

@@ -20,5 +20,6 @@ import { FavouriteRoutesService } from './favourite-routes.service';
   ],
   controllers: [FavouriteRoutesController],
   providers: [FavouriteRoutesService],
+  exports: [FavouriteRoutesService],
 })
 export class FavouriteRoutesModule {}

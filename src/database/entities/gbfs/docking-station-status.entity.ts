@@ -28,7 +28,7 @@ import { DockingStation } from './docking-station.entity';
 )
 export class DockingStationStatus {
   @PrimaryColumn('uuid')
-  locationId: string;
+  stationId: string;
 
   @PrimaryColumn('timestamptz')
   lastReported: Date;
@@ -36,7 +36,7 @@ export class DockingStationStatus {
   @ManyToOne(() => DockingStation, (station) => station.statuses, {
     onDelete: 'CASCADE',
   })
-  @JoinColumn({ name: 'location_id' })
+  @JoinColumn({ name: 'station_id' })
   dockingStation: DockingStation;
 
   @Column('integer')

@@ -10,7 +10,9 @@ import { ProvidersService } from '../providers/providers.service';
 import { toStopResponse } from '../stops/stops.service';
 import { LineDetailResponseDto } from './dto/line-detail-response.dto';
 import { LineDirectionResponseDto } from './dto/line-direction-response.dto';
+import { LineGeometryResponseDto } from './dto/line-geometry-response.dto';
 import { LineResponseDto } from './dto/line-response.dto';
+import { toLineGeometryFeature } from './helpers/line-geometry.helper';
 import { toLineResponse } from './helpers/line-response.helper';
 import {
   directionOf,
@@ -33,6 +35,20 @@ const ROUTE_PATTERNS_QUERY = `
         headsign
         trips { gtfsId }
         stops { gtfsId }
+      }
+    }
+  }
+`;
+
+const ROUTE_GEOMETRY_QUERY = `
+  query RouteGeometry($id: String!) {
+    route(id: $id) {
+      patterns {
+        directionId
+        headsign
+        trips { gtfsId }
+        stops { gtfsId lat lon }
+        patternGeometry { points }
       }
     }
   }
@@ -94,7 +110,6 @@ export class LinesService {
       stopSourceIds.length === 0
         ? []
         : await this.stopsRepo.find({
-            relations: { location: true },
             where: { agencyId, sourceId: In(stopSourceIds) },
           });
     const stopBySourceId = new Map(stops.map((stop) => [stop.sourceId, stop]));
@@ -114,6 +129,33 @@ export class LinesService {
       };
     });
     return line;
+  }
+
+  async findGeometry(
+    agencyId: string,
+    routeId: string,
+  ): Promise<LineGeometryResponseDto> {
+    const agency = await this.providersService.findOneOrFail(agencyId);
+    const route = await this.routesRepo.findOneBy({ agencyId, routeId });
+    if (!route) throw new NotFoundException(`Line ${routeId} not found`);
+
+    const geometry: LineGeometryResponseDto = {
+      type: 'FeatureCollection',
+      features: [],
+    };
+    if (!agency.otpFeedId) return geometry;
+
+    const data = await this.otpService.graphql<RoutePatternsQueryResult>(
+      ROUTE_GEOMETRY_QUERY,
+      { id: toOtpId(agency.otpFeedId, route.sourceId) },
+    );
+    geometry.features = pickDirections(data.route?.patterns ?? []).flatMap(
+      (pattern) => {
+        const feature = toLineGeometryFeature(pattern);
+        return feature ? [feature] : [];
+      },
+    );
+    return geometry;
   }
 
   /** Summaries of the given lines, for /live/full. */

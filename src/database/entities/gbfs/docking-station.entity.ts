@@ -1,29 +1,28 @@
+import type { Point } from 'geojson';
 import {
   Check,
   Column,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   OneToMany,
-  OneToOne,
-  PrimaryColumn,
+  PrimaryGeneratedColumn,
   Unique,
 } from 'typeorm';
 import { Agency } from '../gtfs/agency.entity';
-import { Location } from '../location/location.entity';
 import { DockingStationStatus } from './docking-station-status.entity';
 
 @Entity('docking_stations')
 @Unique('uq_docking_stations_agency_id_source_id', ['agencyId', 'sourceId'])
 @Check('chk_docking_stations_capacity_nonneg', '"capacity" >= 0')
 export class DockingStation {
-  @PrimaryColumn('uuid')
-  locationId: string;
+  @PrimaryGeneratedColumn('uuid')
+  stationId: string;
 
-  /** Saving a new DockingStation with a new `location` inserts both rows. */
-  @OneToOne(() => Location, { onDelete: 'CASCADE', cascade: ['insert'] })
-  @JoinColumn({ name: 'location_id' })
-  location: Location;
+  @Index('idx_docking_stations_geom', { spatial: true })
+  @Column({ type: 'geography', spatialFeatureType: 'Point', srid: 4326 })
+  geom: Point;
 
   @Column('uuid')
   agencyId: string;

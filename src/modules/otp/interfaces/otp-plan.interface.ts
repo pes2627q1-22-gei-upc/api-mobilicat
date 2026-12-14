@@ -11,6 +11,20 @@ export interface OtpCoordinate {
 /** OTP PlanDirectMode, PlanAccessMode and PlanEgressMode values we use. */
 export type OtpStreetMode = 'WALK' | 'BICYCLE' | 'BICYCLE_RENTAL' | 'CAR';
 
+/** OTP TransitMode values with a route type of ours (ROUTE_TYPE_BY_MODE). */
+export type OtpTransitMode =
+  | 'BUS'
+  | 'CABLE_CAR'
+  | 'COACH'
+  | 'FERRY'
+  | 'FUNICULAR'
+  | 'GONDOLA'
+  | 'MONORAIL'
+  | 'RAIL'
+  | 'SUBWAY'
+  | 'TRAM'
+  | 'TROLLEYBUS';
+
 /** PlanModesInput. Fields left out keep the OTP defaults. */
 export interface OtpPlanModes {
   directOnly?: boolean;
@@ -20,7 +34,22 @@ export interface OtpPlanModes {
     access?: OtpStreetMode[];
     egress?: OtpStreetMode[];
     transfer?: 'WALK'[];
+    /** The only transit modes allowed. Every mode if left out. */
+    transit?: { mode: OtpTransitMode }[];
   };
+}
+
+/** PlanPreferencesInput. Fields left out keep the OTP defaults. */
+export interface OtpPlanPreferences {
+  street?: {
+    /** How bad walking is compared to riding for the same time. */
+    walk: { reluctance: number };
+  };
+  transit?: {
+    /** Cost added per transfer, in seconds of riding. */
+    transfer: { cost: number };
+  };
+  accessibility?: { wheelchair: { enabled: boolean } };
 }
 
 /** One planConnection search. */
@@ -30,6 +59,7 @@ export interface OtpPlanRequest {
   /** One of the two, OffsetDateTime with an offset (`...Z` is fine). */
   dateTime: { earliestDeparture: string } | { latestArrival: string };
   modes: OtpPlanModes;
+  preferences?: OtpPlanPreferences;
   /** Most itineraries to return. */
   first: number;
 }

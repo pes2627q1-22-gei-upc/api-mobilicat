@@ -6,7 +6,6 @@ import { Agency } from '../../../database/entities/gtfs/agency.entity';
 import { Route } from '../../../database/entities/gtfs/route.entity';
 import { StopRoute } from '../../../database/entities/gtfs/stop-route.entity';
 import { Stop } from '../../../database/entities/gtfs/stop.entity';
-import { Location } from '../../../database/entities/location/location.entity';
 import { TRoute } from '../../../database/enums';
 import type { OtpRoute } from '../../otp/interfaces/otp-route.interface';
 import type { OtpStop } from '../../otp/interfaces/otp-stop.interface';
@@ -159,7 +158,7 @@ describe('NetworkSyncService', () => {
     manager.find.mockImplementation((entity: unknown) =>
       Promise.resolve(
         entity === Stop
-          ? [{ locationId: 'location-pc', sourceId: 'PC' }]
+          ? [{ stopId: 'stop-pc', sourceId: 'PC' }]
           : [
               { routeId: 'route-l6', sourceId: 'L6' },
               { routeId: 'route-s5', sourceId: 'S5' },
@@ -197,42 +196,30 @@ describe('NetworkSyncService', () => {
       expect(getAgencyRoutes).toHaveBeenCalledWith('2:2');
     });
 
-    it('upserts the locations and stops, keeping their location_id', async () => {
+    it('upserts the stops with their point, keeping their stop_id', async () => {
       getAgencyRoutes.mockResolvedValue([l6, s5]);
 
       await service.sync();
 
-      const [, locations] = manager.upsert.mock.calls.find(
-        ([entity]) => entity === Location,
-      ) as [unknown, { locationId: string }[]];
-      const newLocationId = locations[1].locationId;
-      expect(newLocationId).not.toBe('location-pc');
-      expect(manager.upsert).toHaveBeenCalledWith(
-        Location,
-        [
-          {
-            locationId: 'location-pc',
-            geom: { type: 'Point', coordinates: [2.1689, 41.3866] },
-          },
-          {
-            locationId: newLocationId,
-            geom: { type: 'Point', coordinates: [2.157, 41.393] },
-          },
-        ],
-        { conflictPaths: ['locationId'], skipUpdateIfNoValuesChanged: true },
-      );
+      const [, stops] = manager.upsert.mock.calls.find(
+        ([entity]) => entity === Stop,
+      ) as [unknown, { stopId: string }[]];
+      const newStopId = stops[1].stopId;
+      expect(newStopId).not.toBe('stop-pc');
       expect(manager.upsert).toHaveBeenCalledWith(
         Stop,
         [
           expect.objectContaining({
-            locationId: 'location-pc',
+            stopId: 'stop-pc',
             agencyId: 'agency-fgc',
             sourceId: 'PC',
+            geom: { type: 'Point', coordinates: [2.1689, 41.3866] },
           }),
           expect.objectContaining({
-            locationId: newLocationId,
+            stopId: newStopId,
             agencyId: 'agency-fgc',
             sourceId: 'PR',
+            geom: { type: 'Point', coordinates: [2.157, 41.393] },
           }),
         ],
         {
@@ -275,10 +262,10 @@ describe('NetworkSyncService', () => {
       ];
       expect(manager.insert).toHaveBeenCalledWith(StopRoute, links);
       expect(links).toEqual([
-        { stopId: 'location-pc', routeId: 'route-l6' },
-        { stopId: 'location-pc', routeId: 'route-s5' },
+        { stopId: 'stop-pc', routeId: 'route-l6' },
+        { stopId: 'stop-pc', routeId: 'route-s5' },
         {
-          stopId: expect.not.stringMatching('location-pc'),
+          stopId: expect.not.stringMatching('stop-pc'),
           routeId: 'route-l6',
         },
       ]);
