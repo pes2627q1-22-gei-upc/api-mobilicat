@@ -6,16 +6,26 @@ import { StretchMode } from '../enums/stretch-mode.enum';
  * Our order, not OTP's (which puts street only routes first and breaks ties
  * by generalized cost): earliest arrival with DEPART_AT, latest departure
  * with ARRIVE_BY; then fewer transfers, then less walking.
+ *
+ * `penaltyMinOf` adds minutes to a route only to sort it (crowds at its key
+ * stops): its arrival counts as later with DEPART_AT and its departure as
+ * earlier with ARRIVE_BY. The times of the route do not change.
  */
 export function compareRoutes(
   timePreference: TimePreference,
+  penaltyMinOf: (route: RouteResponseDto) => number = () => 0,
 ): (a: RouteResponseDto, b: RouteResponseDto) => number {
+  const penalty = (route: RouteResponseDto) => penaltyMinOf(route) * 60_000;
   const byTime =
     timePreference === TimePreference.ARRIVE_BY
       ? (a: RouteResponseDto, b: RouteResponseDto) =>
-          Date.parse(b.startTime) - Date.parse(a.startTime)
+          Date.parse(b.startTime) -
+          penalty(b) -
+          (Date.parse(a.startTime) - penalty(a))
       : (a: RouteResponseDto, b: RouteResponseDto) =>
-          Date.parse(a.endTime) - Date.parse(b.endTime);
+          Date.parse(a.endTime) +
+          penalty(a) -
+          (Date.parse(b.endTime) + penalty(b));
   return (a, b) =>
     byTime(a, b) ||
     a.transfers - b.transfers ||
