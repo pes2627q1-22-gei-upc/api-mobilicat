@@ -20,6 +20,7 @@ import { FavouriteRoutesModule } from '../favourite-routes/favourite-routes.modu
 import { FavouriteStationsModule } from '../favourite-stations/favourite-stations.module';
 import { GoogleCalendarModule } from '../google-calendar/google-calendar.module';
 import { ScheduledTripsModule } from '../scheduled-trips/scheduled-trips.module';
+import { TripHistoryModule } from '../trip-history/trip-history.module';
 import { MeController } from './me.controller';
 import { ReputationService } from './reputation.service';
 import { UserAvatarService } from './user-avatar.service';
@@ -51,6 +52,7 @@ import { UsersService } from './users.service';
     FavouriteLinesModule,
     FavouriteRoutesModule,
     ScheduledTripsModule,
+    TripHistoryModule,
     GoogleCalendarModule,
   ],
   controllers: [MeController, UsersController],

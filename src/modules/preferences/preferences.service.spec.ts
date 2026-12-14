@@ -15,6 +15,7 @@ const settings = {
   notifyIncidents: false,
   notifyDeparture: true,
   departureNotice: 5,
+  recommendationsEnabled: false,
 } as UserSettings;
 
 function userWith(settings: UserSettings | null): User {
@@ -60,6 +61,7 @@ describe('PreferencesService', () => {
         notifyIncidents: false,
         notifyDeparture: true,
         departureNotice: 5,
+        recommendationsEnabled: false,
         walkingSpeed: 1.2,
         bikingSpeed: 5,
       });

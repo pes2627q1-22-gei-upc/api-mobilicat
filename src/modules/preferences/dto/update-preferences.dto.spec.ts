@@ -12,6 +12,7 @@ describe('UpdatePreferencesDto', () => {
     notifyIncidents: false,
     notifyDeparture: false,
     departureNotice: 15,
+    recommendationsEnabled: false,
     walkingSpeed: 1.2,
     bikingSpeed: 5,
   };
@@ -53,13 +54,15 @@ describe('UpdatePreferencesDto', () => {
     },
   );
 
-  it.each([['vibrateOnArrival'], ['notifyIncidents'], ['notifyDeparture']])(
-    'rejects a %s that is not a boolean',
-    async (field) => {
-      expect((await validate({ [field]: 'true' })).errors).toBeDefined();
-      expect((await validate({ [field]: 1 })).errors).toBeDefined();
-    },
-  );
+  it.each([
+    ['vibrateOnArrival'],
+    ['notifyIncidents'],
+    ['notifyDeparture'],
+    ['recommendationsEnabled'],
+  ])('rejects a %s that is not a boolean', async (field) => {
+    expect((await validate({ [field]: 'true' })).errors).toBeDefined();
+    expect((await validate({ [field]: 1 })).errors).toBeDefined();
+  });
 
   it.each([[0], [120]])('accepts the departure notice %p', async (minutes) => {
     expect(

@@ -18,6 +18,7 @@ type Settings = Pick<
   | 'notifyIncidents'
   | 'notifyDeparture'
   | 'departureNotice'
+  | 'recommendationsEnabled'
 >;
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -26,6 +27,7 @@ export const DEFAULT_SETTINGS: Settings = {
   notifyIncidents: true,
   notifyDeparture: true,
   departureNotice: 10,
+  recommendationsEnabled: true,
 };
 
 const SETTINGS_FIELDS = Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[];
@@ -65,6 +67,7 @@ export class PreferencesService {
       notifyIncidents: settings.notifyIncidents,
       notifyDeparture: settings.notifyDeparture,
       departureNotice: settings.departureNotice,
+      recommendationsEnabled: settings.recommendationsEnabled,
       walkingSpeed: user.walkingSpeed,
       bikingSpeed: user.bikingSpeed,
     };
