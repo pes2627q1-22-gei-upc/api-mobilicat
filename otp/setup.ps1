@@ -66,6 +66,13 @@ try {
 
   Invoke-Native { curl.exe -fL https://territori.gencat.cat/web/.content/home/serveis/visors-cartografia/bases-cartografiques/infraestructures-mobilitat/autobusos-interurbans/busos-interurbans-GTFS.zip -o catalonia/generalitat_gtfs.zip }
 
+  ## TRAM (Trambaix and Trambesòs, one feed each). Each file only covers the
+  ## next 30 days: run this script at least once a month, or TRAM disappears
+  ## from the routes.
+
+  Invoke-Native { curl.exe -fL https://opendata.tram.cat/GTFS/zip/TBX.zip -o catalonia/tram_tbx_gtfs.zip }
+  Invoke-Native { curl.exe -fL https://opendata.tram.cat/GTFS/zip/TBS.zip -o catalonia/tram_tbs_gtfs.zip }
+
   # Pull new image if it exists.
 
   Invoke-Native { docker compose pull }
