@@ -128,12 +128,12 @@ describe('/me/scheduled-trips (e2e)', () => {
     const second = await create(weekly);
     const first = await create(once);
 
-    const { syncToGoogle: _, ...sent } = weekly;
     expect(second).toEqual({
-      ...sent,
+      ...weekly,
       id: second.id,
       destination: { name: 'Campus Nord', lat: null, lon: null },
       favouriteRouteId: null,
+      googleEventId: null,
     });
     expect(first).toMatchObject({
       time: '00:05',

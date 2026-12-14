@@ -124,6 +124,8 @@ Es defineixen a `.env` (que no es puja mai a git). La plantilla és [`.env.examp
 | `JWT_ACCESS_EXPIRES_IN`           | No          | `15m`                                 | Durada dels access tokens (`30s`, `15m`, `6h`, `30d`...)                                                       |
 | `JWT_REFRESH_EXPIRES_IN`          | No          | `30d`                                 | Durada de cada refresh token; cada refresh en dona un de nou                                                   |
 | `GOOGLE_CLIENT_IDS`               | No          | —                                     | Client IDs de Google (per comes). Sense ells, no hi ha login amb Google                                        |
+| `GOOGLE_CLIENT_SECRET`            | No          | —                                     | Secret del client ID **Web**, el primer de `GOOGLE_CLIENT_IDS`. Només per a Google Calendar                    |
+| `GOOGLE_TOKENS_KEY`               | No          | —                                     | Clau (32 bytes en hexadecimal) que xifra els permisos de Google Calendar. Sense ella, no hi ha Google Calendar |
 | `FIREBASE_SERVICE_ACCOUNT_BASE64` | No          | —                                     | Clau del compte de servei de Firebase, en base64 (no la pugis mai). Sense ella, no s'envien notificacions push |
 | `RESEND_API_KEY`                  | No          | —                                     | Clau de Resend. Sense ella, no s'envien correus (recuperar la contrasenya)                                     |
 | `EMAIL_FROM`                      | No          | mobili.cat                            | Remitent dels correus (`MobiliCat <no-reply@mobili.cat>`)                                                      |
@@ -349,6 +351,22 @@ El mòdul `src/modules/scheduled-trips/` (US #269) desa el calendari de trajecte
 - `DELETE /me/scheduled-trips/{id}` l'esborra.
 
 L'API desa la regla, no els dies: els calcula l'app, que també programa els avisos. Les dates i hores són locals (Europe/Madrid). Si s'esborra la ruta desada d'on ve un trajecte, el trajecte es manté amb `favouriteRouteId` a `null`.
+
+#### Google Calendar
+
+El mòdul `src/modules/google-calendar/` copia els trajectes amb `syncToGoogle: true` al calendari principal del compte de Google de l'usuari. Només en aquest sentit: el que es canvia a Google no arriba a MobiliCat.
+
+- `GET /me/google-calendar` diu si el servidor ho té configurat (`available`), si l'usuari hi està connectat (`connected`) i amb quin compte (`account`).
+- `PUT /me/google-calendar` el connecta amb `{ code, platform }`: el codi d'autorització que Google dona a l'app i on s'ha demanat (`ANDROID`, `IOS` o `WEB`). També copia els trajectes que ja esperaven.
+- `DELETE /me/google-calendar` el desconnecta: esborra el permís, aquí i a Google, i posa `syncToGoogle` a `false` a tots els trajectes. Els esdeveniments que ja són a Google s'hi queden.
+
+Cada trajecte és un sol esdeveniment, que es repeteix si és `WEEKLY`, i es crea, s'edita i s'esborra amb el trajecte. Sense `durationMinutes` dura 30 minuts. Si Google falla, el trajecte es desa igualment i queda amb `googleEventId` a `null`; es torna a provar quan s'edita el trajecte o es torna a connectar el compte. Si l'usuari ens treu el permís des de Google, `connected` torna a ser `false`.
+
+Per activar-ho:
+
+1. Al projecte de [Google Cloud](https://console.cloud.google.com/), activa la **Google Calendar API** i afegeix l'scope `https://www.googleapis.com/auth/calendar.events` a la pantalla de consentiment. Mentre l'app estigui en mode _Testing_, només hi poden entrar els _test users_ i el permís caduca al cap de 7 dies.
+2. Posa a `GOOGLE_CLIENT_SECRET` el secret del client **Web**, que ha de ser el primer de `GOOGLE_CLIENT_IDS`.
+3. Genera `GOOGLE_TOKENS_KEY` amb `openssl rand -hex 32`. Xifra els permisos a la base de dades: si canvia, tothom s'ha de tornar a connectar.
 
 ### Panell d'administració
 

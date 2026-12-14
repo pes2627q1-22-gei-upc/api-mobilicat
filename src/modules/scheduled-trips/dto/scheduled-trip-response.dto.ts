@@ -59,4 +59,16 @@ export class ScheduledTripResponseDto {
 
   @ApiProperty({ type: 'integer', nullable: true, example: 35 })
   durationMinutes: number | null;
+
+  @ApiProperty({ description: 'Whether the user wants it in Google Calendar' })
+  syncToGoogle: boolean;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Event in Google Calendar. Null with `syncToGoogle` means that it ' +
+      'has not been copied yet',
+  })
+  googleEventId: string | null;
 }

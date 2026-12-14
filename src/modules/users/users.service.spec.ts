@@ -7,6 +7,7 @@ import { UserIdentity } from '../../database/entities/auth/user-identity.entity'
 import { DeviceToken } from '../../database/entities/user/device-token.entity';
 import { UserAvatar } from '../../database/entities/user/user-avatar.entity';
 import { User } from '../../database/entities/user/user.entity';
+import { GoogleCalendarService } from '../google-calendar/google-calendar.service';
 import type { UpdateMeDto } from './dto/update-me.dto';
 import { UsersService } from './users.service';
 
@@ -53,6 +54,7 @@ describe('UsersService', () => {
     manager: { transaction: jest.fn() },
   };
   const tokens = { revokeAll: jest.fn() };
+  const googleCalendar = { forget: jest.fn() };
 
   beforeEach(async () => {
     jest.resetAllMocks();
@@ -66,6 +68,7 @@ describe('UsersService', () => {
         UsersService,
         { provide: getRepositoryToken(User), useValue: usersRepo },
         { provide: TokenService, useValue: tokens },
+        { provide: GoogleCalendarService, useValue: googleCalendar },
       ],
     }).compile();
 
@@ -236,6 +239,12 @@ describe('UsersService', () => {
       );
     });
 
+    it('gives back the access to Google Calendar', async () => {
+      await service.remove(marta.userId);
+
+      expect(googleCalendar.forget).toHaveBeenCalledWith(marta.userId);
+    });
+
     it('revokes nothing if the deletion fails', async () => {
       txManager.softDelete.mockRejectedValue(new Error('connection lost'));
 
@@ -243,6 +252,7 @@ describe('UsersService', () => {
         'connection lost',
       );
       expect(tokens.revokeAll).not.toHaveBeenCalled();
+      expect(googleCalendar.forget).not.toHaveBeenCalled();
     });
   });
 });
