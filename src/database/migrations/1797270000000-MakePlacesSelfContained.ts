@@ -82,8 +82,8 @@ function placeCheck(end: 'from' | 'to'): string {
    AND ("${end}_station_id" IS NOT NULL) = COALESCE("${end}_type" = 'STATION', false)`;
 }
 
-export class MakePlacesSelfContained1797100000000 implements MigrationInterface {
-  name = 'MakePlacesSelfContained1797100000000';
+export class MakePlacesSelfContained1797270000000 implements MigrationInterface {
+  name = 'MakePlacesSelfContained1797270000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     // 1. Stops, docking stations and parkings get their own point and stop

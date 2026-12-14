@@ -190,7 +190,7 @@ export class DelayCollectorService {
       select: {
         stopId: true,
         routeId: true,
-        stop: { locationId: true, sourceId: true },
+        stop: { stopId: true, sourceId: true },
         route: {
           routeId: true,
           sourceId: true,

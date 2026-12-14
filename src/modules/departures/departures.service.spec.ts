@@ -30,7 +30,7 @@ const tmb = {
   otpFeedId: 'tmb',
   agencyTimezone: 'Europe/Madrid',
 };
-const stop = { locationId: STOP, agencyId: TMB, sourceId: '2.955.697006' };
+const stop = { stopId: STOP, agencyId: TMB, sourceId: '2.955.697006' };
 const routes = [
   { routeId: L47, sourceId: '2.47.3083' },
   { routeId: L59, sourceId: '2.59.2860' },

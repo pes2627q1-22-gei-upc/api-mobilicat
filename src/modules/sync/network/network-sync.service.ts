@@ -13,6 +13,7 @@ import { Agency } from '../../../database/entities/gtfs/agency.entity';
 import { Route } from '../../../database/entities/gtfs/route.entity';
 import { StopRoute } from '../../../database/entities/gtfs/stop-route.entity';
 import { Stop } from '../../../database/entities/gtfs/stop.entity';
+import { TAgencyType } from '../../../database/enums';
 import type { OtpRoute } from '../../otp/interfaces/otp-route.interface';
 import type { OtpStop } from '../../otp/interfaces/otp-stop.interface';
 import { fromOtpId } from '../../otp/otp-id.helper';
@@ -183,7 +184,7 @@ export class NetworkSyncService {
     try {
       const agencies = await this.agenciesRepo.find({
         select: { agencyId: true, sourceId: true },
-        where: { otpFeedId: Not(IsNull()) },
+        where: { otpFeedId: Not(IsNull()), agencyType: TAgencyType.TRANSIT },
         order: { agencyName: 'ASC' },
       });
       const total: NetworkCounts = { routes: 0, stops: 0 };

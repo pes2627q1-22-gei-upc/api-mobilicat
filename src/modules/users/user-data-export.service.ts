@@ -7,6 +7,7 @@ import { ChatMessage } from '../../database/entities/community/chat-message.enti
 import { ContentReport } from '../../database/entities/community/content-report.entity';
 import { IncidentVote } from '../../database/entities/community/incident-vote.entity';
 import { Incident } from '../../database/entities/community/incident.entity';
+import { OccupancyReport } from '../../database/entities/community/occupancy-report.entity';
 import { UserBlock } from '../../database/entities/community/user-block.entity';
 import { DeviceToken } from '../../database/entities/user/device-token.entity';
 import { UserAvatar } from '../../database/entities/user/user-avatar.entity';
@@ -19,6 +20,7 @@ import { FavouriteLocationsService } from '../favourite-locations/favourite-loca
 import { FavouriteRoutesService } from '../favourite-routes/favourite-routes.service';
 import { FavouriteStationsService } from '../favourite-stations/favourite-stations.service';
 import { toAppealResponse } from '../moderation/blocks.service';
+import { ScheduledTripsService } from '../scheduled-trips/scheduled-trips.service';
 import {
   ArrivalReportExportDto,
   AvatarExportDto,
@@ -29,6 +31,7 @@ import {
   IncidentExportDto,
   IncidentVoteExportDto,
   LinkedAccountExportDto,
+  OccupancyReportExportDto,
   SettingsExportDto,
   SubscriptionExportDto,
   UserDataExportDto,
@@ -124,6 +127,19 @@ function toArrivalReport(report: ArrivalReport): ArrivalReportExportDto {
   };
 }
 
+function toOccupancyReport(report: OccupancyReport): OccupancyReportExportDto {
+  return {
+    reportId: report.reportId,
+    routeId: report.routeId,
+    tripSourceId: report.tripSourceId,
+    serviceDate: report.serviceDate,
+    vehicleId: report.vehicleId,
+    stopId: report.stopId,
+    level: report.level,
+    reportedAt: report.reportedAt,
+  };
+}
+
 // Without who wrote the content: that is someone else's data
 function toContentReport(report: ContentReport): ContentReportExportDto {
   return {
@@ -169,6 +185,8 @@ export class UserDataExportService {
     private readonly messagesRepo: Repository<ChatMessage>,
     @InjectRepository(ArrivalReport)
     private readonly arrivalReportsRepo: Repository<ArrivalReport>,
+    @InjectRepository(OccupancyReport)
+    private readonly occupancyReportsRepo: Repository<OccupancyReport>,
     @InjectRepository(ContentReport)
     private readonly reportsRepo: Repository<ContentReport>,
     @InjectRepository(UserBlock)
@@ -177,6 +195,7 @@ export class UserDataExportService {
     private readonly favouriteLocations: FavouriteLocationsService,
     private readonly favouriteLines: FavouriteLinesService,
     private readonly favouriteRoutes: FavouriteRoutesService,
+    private readonly scheduledTrips: ScheduledTripsService,
   ) {}
 
   /** `user` as @AuthUser() gives it: without its password. */
@@ -192,10 +211,12 @@ export class UserDataExportService {
       favouriteLocations,
       favouriteLines,
       favouriteRoutes,
+      scheduledTrips,
       incidents,
       votes,
       messages,
       arrivalReports,
+      occupancyReports,
       reports,
       blocks,
     ] = await Promise.all([
@@ -214,6 +235,7 @@ export class UserDataExportService {
       this.favouriteLocations.findAll(userId),
       this.favouriteLines.findAll(userId),
       this.favouriteRoutes.findAll(userId),
+      this.scheduledTrips.findAll(userId),
       this.incidentsRepo.find({
         where: { userId },
         order: { createdAt: 'ASC' },
@@ -226,6 +248,10 @@ export class UserDataExportService {
       this.arrivalReportsRepo.find({
         where: { userId },
         order: { observedAt: 'ASC' },
+      }),
+      this.occupancyReportsRepo.find({
+        where: { userId },
+        order: { reportedAt: 'ASC' },
       }),
       this.reportsRepo.find({
         where: { reporterId: userId },
@@ -249,10 +275,12 @@ export class UserDataExportService {
       favouriteLocations,
       favouriteLines,
       favouriteRoutes,
+      scheduledTrips,
       incidents: incidents.map(toIncident),
       incidentVotes: votes.map(toIncidentVote),
       chatMessages: messages.map(toChatMessage),
       arrivalReports: arrivalReports.map(toArrivalReport),
+      occupancyReports: occupancyReports.map(toOccupancyReport),
       contentReports: reports.map(toContentReport),
       blocks: blocks.map(toBlock),
     };

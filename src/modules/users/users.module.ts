@@ -6,6 +6,7 @@ import { ChatMessage } from '../../database/entities/community/chat-message.enti
 import { ContentReport } from '../../database/entities/community/content-report.entity';
 import { IncidentVote } from '../../database/entities/community/incident-vote.entity';
 import { Incident } from '../../database/entities/community/incident.entity';
+import { OccupancyReport } from '../../database/entities/community/occupancy-report.entity';
 import { UserBlock } from '../../database/entities/community/user-block.entity';
 import { DeviceToken } from '../../database/entities/user/device-token.entity';
 import { UserAvatar } from '../../database/entities/user/user-avatar.entity';
@@ -16,6 +17,7 @@ import { FavouriteLinesModule } from '../favourite-lines/favourite-lines.module'
 import { FavouriteLocationsModule } from '../favourite-locations/favourite-locations.module';
 import { FavouriteRoutesModule } from '../favourite-routes/favourite-routes.module';
 import { FavouriteStationsModule } from '../favourite-stations/favourite-stations.module';
+import { ScheduledTripsModule } from '../scheduled-trips/scheduled-trips.module';
 import { MeController } from './me.controller';
 import { ReputationService } from './reputation.service';
 import { UserAvatarService } from './user-avatar.service';
@@ -36,14 +38,16 @@ import { UsersService } from './users.service';
       IncidentVote,
       ChatMessage,
       ArrivalReport,
+      OccupancyReport,
       ContentReport,
       UserBlock,
     ]),
-    // Their findAll() gives the favourites of the data export
+    // Their findAll() gives the favourites and trips of the data export
     FavouriteStationsModule,
     FavouriteLocationsModule,
     FavouriteLinesModule,
     FavouriteRoutesModule,
+    ScheduledTripsModule,
   ],
   controllers: [MeController, UsersController],
   providers: [

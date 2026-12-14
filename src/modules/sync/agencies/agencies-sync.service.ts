@@ -2,11 +2,12 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Not, Repository } from 'typeorm';
 import { Agency } from '../../../database/entities/gtfs/agency.entity';
+import { TAgencyType } from '../../../database/enums';
 import { fromOtpId } from '../../otp/otp-id.helper';
 import { OtpService } from '../../otp/otp.service';
 
 /**
- * Copies the agencies of OTP to the `agencies` table, so the API reads them
+ * Copies the GTFS agencies of OTP to the `agencies` table, so the API reads them
  * from the database instead of querying OTP on every request. SyncService
  * schedules it.
  */
@@ -48,6 +49,7 @@ export class AgenciesSyncService {
         agencies.map((agency) => ({
           sourceId: agency.gtfsId,
           otpFeedId: fromOtpId(agency.gtfsId)?.feedId ?? null,
+          agencyType: TAgencyType.TRANSIT,
           agencyName: agency.name,
           agencyUrl: agency.url,
           agencyTimezone: agency.timezone,
@@ -59,7 +61,11 @@ export class AgenciesSyncService {
 
       const missing = await this.agenciesRepo.find({
         select: { sourceId: true },
-        where: { sourceId: Not(In(sourceIds)) },
+        // Bike sharing agencies are not OTP agencies: BikeSharingSyncService
+        where: {
+          sourceId: Not(In(sourceIds)),
+          agencyType: TAgencyType.TRANSIT,
+        },
       });
       if (missing.length > 0) {
         this.logger.warn(

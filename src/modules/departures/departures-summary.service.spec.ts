@@ -34,7 +34,7 @@ const renfe = { otpFeedId: 'renfe', agencyTimezone: 'Europe/Madrid' };
 const noOtp = { otpFeedId: null, agencyTimezone: 'Europe/Madrid' };
 
 const stopA = {
-  locationId: STOP_A,
+  stopId: STOP_A,
   agencyId: TMB,
   sourceId: '2.100.1',
   stopName: 'Pl. Catalunya',
@@ -42,7 +42,7 @@ const stopA = {
   agency: tmb,
 };
 const stopB = {
-  locationId: STOP_B,
+  stopId: STOP_B,
   agencyId: RENFE,
   sourceId: '71801',
   stopName: 'Barcelona-Sants',
@@ -50,7 +50,7 @@ const stopB = {
   agency: renfe,
 };
 const stopC = {
-  locationId: STOP_C,
+  stopId: STOP_C,
   agencyId: BICING,
   sourceId: 'x',
   stopName: 'No OTP',
@@ -270,7 +270,7 @@ describe('DeparturesSummaryService', () => {
 
     expect(stopsRepo.find).toHaveBeenCalledWith({
       relations: { agency: true },
-      where: { locationId: In([STOP_B, UNKNOWN, STOP_A]) },
+      where: { stopId: In([STOP_B, UNKNOWN, STOP_A]) },
     });
     expect(summary.stops.map((stop) => stop.stopId)).toEqual([STOP_B, STOP_A]);
   });
@@ -337,7 +337,7 @@ describe('DeparturesSummaryService', () => {
       limit: jest.fn().mockReturnThis(),
       getRawAndEntities: jest.fn().mockResolvedValue({
         entities: [stopA],
-        raw: [{ stop_location_id: STOP_A, distance: 123.4 }],
+        raw: [{ stop_stop_id: STOP_A, distance: 123.4 }],
       }),
     };
     stopsRepo.createQueryBuilder.mockReturnValue(qb);
@@ -361,7 +361,7 @@ describe('DeparturesSummaryService', () => {
     it('asks OTP about 5 stops in one query', async () => {
       const five = [1, 2, 3, 4, 5].map((n) => ({
         ...stopA,
-        locationId: `a1b2c3d4-0000-4000-8000-00000000010${n}`,
+        stopId: `a1b2c3d4-0000-4000-8000-00000000010${n}`,
         sourceId: `2.100.${n}`,
       }));
       stopsRepo.find.mockResolvedValue(five);
@@ -370,7 +370,7 @@ describe('DeparturesSummaryService', () => {
       );
 
       const summary = await service.getSummary(
-        summaryQuery({ stops: five.map((s) => s.locationId) }),
+        summaryQuery({ stops: five.map((s) => s.stopId) }),
       );
 
       expect(graphql).toHaveBeenCalledTimes(1);

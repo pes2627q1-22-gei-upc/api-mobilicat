@@ -37,7 +37,7 @@ const delays = (...values: number[]) => values;
 const incident = (changes: Partial<RouteIncident> = {}): RouteIncident => ({
   incidentId: 'i1',
   routeId: L4.routeId,
-  locationId: null,
+  stopId: null,
   source: TDataSource.COMMUNITY,
   validation: TIncidentValidation.UNCONFIRMED,
   startsAt: new Date('2026-11-12T07:00:00Z'),
@@ -193,10 +193,10 @@ describe('reliabilityOf', () => {
       ['dismissed', { validation: TIncidentValidation.DISMISSED }],
       ['that has ended', { endsAt: new Date('2026-11-12T07:30:00Z') }],
       ['that has not started', { startsAt: new Date('2026-11-12T09:00:00Z') }],
-      ['at a stop of the line out of the route', { locationId: 'other' }],
+      ['at a stop of the line out of the route', { stopId: 'other' }],
       [
         'at a stop the vehicle only passes through',
-        { routeId: null, locationId: L4.intermediateStops[0].stopId },
+        { routeId: null, stopId: L4.intermediateStops[0].stopId },
       ],
     ])('leaves out one %s', (_name, changes) => {
       expect(incidentsOf(CALM, incident(changes))).toEqual([0, 0]);
@@ -206,10 +206,10 @@ describe('reliabilityOf', () => {
       expect(
         incidentsOf(
           CALM,
-          incident({ routeId: null, locationId: L4.from.stopId }),
+          incident({ routeId: null, stopId: L4.from.stopId }),
           incident({
             incidentId: 'i2',
-            locationId: L4.intermediateStops[0].stopId,
+            stopId: L4.intermediateStops[0].stopId,
           }),
         ),
       ).toEqual([2, 10]);

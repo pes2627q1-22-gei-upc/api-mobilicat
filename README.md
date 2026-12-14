@@ -98,36 +98,44 @@ El port només està publicat a `127.0.0.1`, així que la BD no és accessible d
 
 Es defineixen a `.env` (que no es puja mai a git). La plantilla és [`.env.example`](.env.example). En arrencar, l'API les valida (`src/config/env.validation.ts`): si en falta alguna o té un format incorrecte, no arrenca i mostra un missatge amb tots els errors.
 
-| Variable                          | Obligatòria | Per defecte | Descripció                                                                                                     |
-| --------------------------------- | ----------- | ----------- | -------------------------------------------------------------------------------------------------------------- |
-| `NODE_ENV`                        | Sí          | —           | `development`, `production` o `test`                                                                           |
-| `PORT`                            | No          | `3000`      | Port HTTP de l'API                                                                                             |
-| `DATABASE_HOST`                   | Sí          | —           | Host de PostgreSQL (`localhost` fora de Docker, `db` dins)                                                     |
-| `DATABASE_PORT`                   | Sí          | —           | Port de PostgreSQL                                                                                             |
-| `DATABASE_USER`                   | Sí          | —           | Usuari de PostgreSQL                                                                                           |
-| `DATABASE_PASSWORD`               | Sí          | —           | Contrasenya de PostgreSQL                                                                                      |
-| `DATABASE_NAME`                   | Sí          | —           | Nom de la base de dades                                                                                        |
-| `DATABASE_RUN_MIGRATIONS`         | No          | `true`      | Executa les migracions pendents en arrencar                                                                    |
-| `CORS_ORIGINS`                    | Sí          | —           | Orígens permesos, separats per comes (`http://localhost:5173,...`)                                             |
-| `SWAGGER_ENABLED`                 | No          | `false`     | Serveix Swagger a `/docs`                                                                                      |
-| `TMB_APP_ID`                      | No          | —           | Credencials de l'API de TMB. Sense elles, el temps real de TMB no s'activa                                     |
-| `TMB_APP_KEY`                     | No          | —           | Clau de l'API de TMB (no la pugis mai a git)                                                                   |
-| `OTP_URL`                         | Sí          | —           | URL base d'OpenTripPlanner, sense `/otp` (`http://localhost:8080`)                                             |
-| `OTP_TIMEOUT_MS`                  | No          | `10000`     | Temps màxim de cada petició a OTP, en mil·lisegons                                                             |
-| `OTP_SYNC_ENABLED`                | No          | `true`      | Sincronitza les dades estàtiques d'OTP a la BD (03:00 i 15:00)                                                 |
-| `DELAY_HISTORY_ENABLED`           | No          | `true`      | Desa cada 2 minuts el retard real de les sortides amb temps real                                               |
-| `ARRIVAL_REPORTS_MIN_REPORTS`     | No          | `1`         | Avisos d'arribada que necessita una parada d'un viatge per enviar-la a OTP                                     |
-| `GEOCODING_PROVIDER`              | No          | `icgc`      | Geocodificador de `/geocoding`; de moment només `icgc`                                                         |
-| `GEOCODING_URL`                   | No          | ICGC        | URL base del geocodificador (`https://eines.icgc.cat/geocodificador`)                                          |
-| `GEOCODING_TIMEOUT_MS`            | No          | `3000`      | Temps màxim de cada petició al geocodificador, en mil·lisegons                                                 |
-| `JWT_ACCESS_SECRET`               | Sí          | —           | Clau que signa els access tokens, de 32 caràcters o més (no la pugis mai)                                      |
-| `JWT_ACCESS_EXPIRES_IN`           | No          | `15m`       | Durada dels access tokens (`30s`, `15m`, `6h`, `30d`...)                                                       |
-| `JWT_REFRESH_EXPIRES_IN`          | No          | `30d`       | Durada de cada refresh token; cada refresh en dona un de nou                                                   |
-| `GOOGLE_CLIENT_IDS`               | No          | —           | Client IDs de Google (per comes). Sense ells, no hi ha login amb Google                                        |
-| `FIREBASE_SERVICE_ACCOUNT_BASE64` | No          | —           | Clau del compte de servei de Firebase, en base64 (no la pugis mai). Sense ella, no s'envien notificacions push |
-| `RESEND_API_KEY`                  | No          | —           | Clau de Resend. Sense ella, no s'envien correus (recuperar la contrasenya)                                     |
-| `EMAIL_FROM`                      | No          | mobili.cat  | Remitent dels correus (`MobiliCat <no-reply@mobili.cat>`)                                                      |
-| `APP_URL`                         | No          | mobili.cat  | Web on apunten els enllaços dels correus (`https://mobili.cat`)                                                |
+| Variable                          | Obligatòria | Per defecte                           | Descripció                                                                                                     |
+| --------------------------------- | ----------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                        | Sí          | —                                     | `development`, `production` o `test`                                                                           |
+| `PORT`                            | No          | `3000`                                | Port HTTP de l'API                                                                                             |
+| `DATABASE_HOST`                   | Sí          | —                                     | Host de PostgreSQL (`localhost` fora de Docker, `db` dins)                                                     |
+| `DATABASE_PORT`                   | Sí          | —                                     | Port de PostgreSQL                                                                                             |
+| `DATABASE_USER`                   | Sí          | —                                     | Usuari de PostgreSQL                                                                                           |
+| `DATABASE_PASSWORD`               | Sí          | —                                     | Contrasenya de PostgreSQL                                                                                      |
+| `DATABASE_NAME`                   | Sí          | —                                     | Nom de la base de dades                                                                                        |
+| `DATABASE_RUN_MIGRATIONS`         | No          | `true`                                | Executa les migracions pendents en arrencar                                                                    |
+| `CORS_ORIGINS`                    | Sí          | —                                     | Orígens permesos, separats per comes (`http://localhost:5173,...`)                                             |
+| `SWAGGER_ENABLED`                 | No          | `false`                               | Serveix Swagger a `/docs`                                                                                      |
+| `TMB_APP_ID`                      | No          | —                                     | Credencials de l'API de TMB. Sense elles, el temps real de TMB no s'activa                                     |
+| `TMB_APP_KEY`                     | No          | —                                     | Clau de l'API de TMB (no la pugis mai a git)                                                                   |
+| `OTP_URL`                         | Sí          | —                                     | URL base d'OpenTripPlanner, sense `/otp` (`http://localhost:8080`)                                             |
+| `OTP_TIMEOUT_MS`                  | No          | `10000`                               | Temps màxim de cada petició a OTP, en mil·lisegons                                                             |
+| `OTP_SYNC_ENABLED`                | No          | `true`                                | Sincronitza les dades estàtiques d'OTP a la BD (03:00 i 15:00)                                                 |
+| `DELAY_HISTORY_ENABLED`           | No          | `true`                                | Desa cada 2 minuts el retard real de les sortides amb temps real                                               |
+| `ARRIVAL_REPORTS_MIN_REPORTS`     | No          | `1`                                   | Avisos d'arribada que necessita una parada d'un viatge per enviar-la a OTP                                     |
+| `GEOCODING_PROVIDER`              | No          | `icgc`                                | Geocodificador de `/geocoding`; de moment només `icgc`                                                         |
+| `GEOCODING_URL`                   | No          | ICGC                                  | URL base del geocodificador (`https://eines.icgc.cat/geocodificador`)                                          |
+| `GEOCODING_TIMEOUT_MS`            | No          | `3000`                                | Temps màxim de cada petició al geocodificador, en mil·lisegons                                                 |
+| `JWT_ACCESS_SECRET`               | Sí          | —                                     | Clau que signa els access tokens, de 32 caràcters o més (no la pugis mai)                                      |
+| `JWT_ACCESS_EXPIRES_IN`           | No          | `15m`                                 | Durada dels access tokens (`30s`, `15m`, `6h`, `30d`...)                                                       |
+| `JWT_REFRESH_EXPIRES_IN`          | No          | `30d`                                 | Durada de cada refresh token; cada refresh en dona un de nou                                                   |
+| `GOOGLE_CLIENT_IDS`               | No          | —                                     | Client IDs de Google (per comes). Sense ells, no hi ha login amb Google                                        |
+| `FIREBASE_SERVICE_ACCOUNT_BASE64` | No          | —                                     | Clau del compte de servei de Firebase, en base64 (no la pugis mai). Sense ella, no s'envien notificacions push |
+| `RESEND_API_KEY`                  | No          | —                                     | Clau de Resend. Sense ella, no s'envien correus (recuperar la contrasenya)                                     |
+| `EMAIL_FROM`                      | No          | mobili.cat                            | Remitent dels correus (`MobiliCat <no-reply@mobili.cat>`)                                                      |
+| `APP_URL`                         | No          | mobili.cat                            | Web on apunten els enllaços dels correus (`https://mobili.cat`)                                                |
+| `APROP_BASE_URL`                  | No          | `https://api-aprop-prod.onrender.com` | URL base de l'API de congestió d'AProp!                                                                        |
+| `APROP_API_KEY`                   | No          | —                                     | Clau d'AProp! (no la pugis mai). Sense ella, `/routes` no consulta la congestió                                |
+| `APROP_TIMEOUT_MS`                | No          | `2000`                                | Temps màxim de cada petició a AProp!, en mil·lisegons                                                          |
+| `APROP_CACHE_TTL_S`               | No          | `600`                                 | Segons que es reutilitza una resposta d'AProp! (`0` desactiva la caché)                                        |
+| `CONGESTION_PENALTY_TRANSFER_MIN` | No          | `6`                                   | Minuts (només per ordenar) d'un transbord amb congestió màxima                                                 |
+| `CONGESTION_PENALTY_BOARD_MIN`    | No          | `4`                                   | Minuts (només per ordenar) de la parada de pujada amb congestió màxima                                         |
+| `CONGESTION_PENALTY_ALIGHT_MIN`   | No          | `2`                                   | Minuts (només per ordenar) de la parada de baixada amb congestió màxima                                        |
+| `CONGESTION_PENALTY_MAX_MIN`      | No          | `10`                                  | Màxim de minuts de penalització per ruta                                                                       |
 
 Les variables definides a l'entorn tenen prioritat sobre les del fitxer `.env`.
 
@@ -136,7 +144,7 @@ Les variables definides a l'entorn tenen prioritat sobre les del fitxer `.env`.
 L'API fa servir una instància d'[OpenTripPlanner](https://www.opentripplanner.org/) (OTP) a `OTP_URL`, amb la seva API GraphQL (`/otp/gtfs/v1`). Per no carregar OTP a cada petició, les dades estàtiques es copien a la BD amb una tasca programada (`src/modules/sync/`), i endpoints com `/providers` i `/stops` només llegeixen de la BD:
 
 - La tasca s'executa cada dia a les 03:00 i a les 15:00 (hora d'Europe/Madrid), amb el decorador `@Cron` de `SyncService`. Les dades només canvien quan es reconstrueix el graf d'OTP; l'execució de la tarda recupera la de la nit si OTP no responia.
-- Primer copia les agències i després, agència per agència, les seves línies (`routes`), les parades (`stops` i `locations`) i quines línies passen per cada parada (`stop_routes`). Cada agència es fa amb una consulta petita a OTP i una transacció pròpia.
+- Primer copia les agències i després, agència per agència, les seves línies (`routes`), les parades (`stops`) i quines línies passen per cada parada (`stop_routes`). Cada agència es fa amb una consulta petita a OTP i una transacció pròpia.
 - En arrencar, només s'executa si la taula `agencies` o la taula `stops` és buida, en segon pla i sense endarrerir l'arrencada.
 - Les agències s'identifiquen pel `sourceId`, que és el `gtfsId` d'OTP (`feed:agency_id`, p. ex. `2:2`), i guarden el feed a `otpFeedId`. Les línies i parades guarden com a `sourceId` l'id del GTFS sense el feed (p. ex. `L6`).
 - Una parada per on passen línies de diverses agències té una fila per a cada agència.
@@ -331,6 +339,17 @@ node -p "fs.readFileSync('key.json').toString('base64')"
 
 La clau dona accés al projecte de Firebase: no la pugis mai a git i esborra el fitxer quan l'hagis copiat.
 
+### Trajectes programats
+
+El mòdul `src/modules/scheduled-trips/` (US #269) desa el calendari de trajectes de cada usuari. Cadascú només veu i canvia els seus: amb els dels altres respon 404.
+
+- `GET /me/scheduled-trips` els retorna per data d'inici i hora.
+- `POST /me/scheduled-trips` en crea un. `recurrence` és `ONCE` (només el dia `startDate`) o `WEEKLY` (cada setmana els `weekdays`, a partir de `startDate`; en cal almenys un).
+- `PATCH /me/scheduled-trips/{id}` canvia només els camps enviats. Amb `null`, s'esborren `alertMinutesBefore`, `durationMinutes` i `favouriteRouteId`.
+- `DELETE /me/scheduled-trips/{id}` l'esborra.
+
+L'API desa la regla, no els dies: els calcula l'app, que també programa els avisos. Les dates i hores són locals (Europe/Madrid). Si s'esborra la ruta desada d'on ve un trajecte, el trajecte es manté amb `favouriteRouteId` a `null`.
+
 ### Panell d'administració
 
 El mòdul `src/modules/admin/` (US #283) és l'API del panell web de l'app (`/admin`). Totes les rutes porten `@AuthRoles(TRole.ADMIN)`: vegeu [Autenticació](#autenticació) per donar el rol a un compte. Les llistes es paginen amb `page` i `limit` (20 per defecte, fins a 100) i retornen `{ items, total }`.
@@ -446,6 +465,7 @@ src/
     ├── moderation/          # denúncies i comptes bloquejats
     ├── otp/                 # client HTTP d'OpenTripPlanner (GraphQL)
     ├── providers/           # GET /providers (agències)
+    ├── scheduled-trips/     # calendari de trajectes programats (/me/scheduled-trips)
     ├── stops/               # GET /stops (parades, amb filtre per proximitat)
     └── sync/                # tasques programades que copien dades d'OTP a la BD
 test/                        # tests end-to-end

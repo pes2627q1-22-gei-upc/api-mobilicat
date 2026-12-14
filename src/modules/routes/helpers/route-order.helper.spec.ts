@@ -54,6 +54,37 @@ describe('compareRoutes', () => {
       namesOf(routes.sort(compareRoutes(TimePreference.DEPART_AT))),
     ).toEqual(['less walking', 'more walking', 'two transfers']);
   });
+
+  it('adds the congestion penalty to the arrival only to sort (DEPART_AT)', () => {
+    // A: 30 min with a crowded transfer (4.5 min) -> 34.5; B: 33 min
+    const a = route('A', { endTime: '2026-11-19T15:30:00Z' });
+    const b = route('B', { endTime: '2026-11-19T15:33:00Z' });
+    const penalties = new Map<RouteResponseDto, number>([[a, 4.5]]);
+    const sorted = [a, b].sort(
+      compareRoutes(TimePreference.DEPART_AT, (r) => penalties.get(r) ?? 0),
+    );
+    expect(namesOf(sorted)).toEqual(['B', 'A']);
+    expect(a.endTime).toBe('2026-11-19T15:30:00Z');
+  });
+
+  it('takes the penalty from the departure with ARRIVE_BY', () => {
+    const a = route('A', { startTime: '2026-11-19T14:50:00Z' });
+    const b = route('B', { startTime: '2026-11-19T14:47:00Z' });
+    const penalties = new Map<RouteResponseDto, number>([[a, 4.5]]);
+    const sorted = [a, b].sort(
+      compareRoutes(TimePreference.ARRIVE_BY, (r) => penalties.get(r) ?? 0),
+    );
+    expect(namesOf(sorted)).toEqual(['B', 'A']);
+  });
+
+  it('keeps the order when the penalty is not enough', () => {
+    const a = route('A', { endTime: '2026-11-19T15:30:00Z' });
+    const b = route('B', { endTime: '2026-11-19T15:40:00Z' });
+    const sorted = [a, b].sort(
+      compareRoutes(TimePreference.DEPART_AT, (r) => (r === a ? 9 : 0)),
+    );
+    expect(namesOf(sorted)).toEqual(['A', 'B']);
+  });
 });
 
 describe('usesOnly', () => {

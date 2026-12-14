@@ -2,12 +2,11 @@ import { ApiProperty } from '@nestjs/swagger';
 import { Expose } from 'class-transformer';
 import { TStatus } from '../../../database/enums';
 
-/** Latest status reported for a docking station (GBFS station_status). */
+/**
+ * Live status of a docking station (GBFS station_status), as OTP last
+ * fetched it: its feeds are polled every minute.
+ */
 export class StationStatusResponseDto {
-  @Expose()
-  @ApiProperty()
-  lastReported: Date;
-
   @Expose()
   @ApiProperty({ type: 'integer' })
   numBikesAvailable: number;

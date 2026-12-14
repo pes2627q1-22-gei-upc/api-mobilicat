@@ -22,10 +22,12 @@ import { LinesModule } from './modules/lines/lines.module';
 import { LiveModule } from './modules/live/live.module';
 import { ModerationModule } from './modules/moderation/moderation.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { OccupancyModule } from './modules/occupancy/occupancy.module';
 import { PathsModule } from './modules/paths/paths.module';
 import { PreferencesModule } from './modules/preferences/preferences.module';
 import { ProvidersModule } from './modules/providers/providers.module';
 import { RoutesModule } from './modules/routes/routes.module';
+import { ScheduledTripsModule } from './modules/scheduled-trips/scheduled-trips.module';
 import { StationsModule } from './modules/stations/stations.module';
 import { StopsModule } from './modules/stops/stops.module';
 import { SyncModule } from './modules/sync/sync.module';
@@ -57,6 +59,7 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
     StationsModule,
     FavouriteStationsModule,
     FavouriteRoutesModule,
+    ScheduledTripsModule,
     PreferencesModule,
     FavouriteLinesModule,
     FavouriteLocationsModule,
@@ -74,6 +77,7 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
     GeocodingModule,
     TmbRealtimeModule,
     ArrivalReportsModule,
+    OccupancyModule,
     SyncModule,
   ],
 })

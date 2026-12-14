@@ -12,7 +12,6 @@ import { ArrivalReport } from '../src/database/entities/community/arrival-report
 import { Agency } from '../src/database/entities/gtfs/agency.entity';
 import { Route } from '../src/database/entities/gtfs/route.entity';
 import { Stop } from '../src/database/entities/gtfs/stop.entity';
-import { Location } from '../src/database/entities/location/location.entity';
 import {
   TArrivalMatchMethod,
   TArrivalReportStatus,
@@ -93,11 +92,8 @@ describe('Arrival reports feed (e2e)', () => {
       routeType: TRoute.BUS,
     });
     await db.getRepository(Stop).save({
-      locationId: stopId,
-      location: {
-        locationId: stopId,
-        geom: { type: 'Point', coordinates: [2.17, 41.38] },
-      },
+      stopId,
+      geom: { type: 'Point', coordinates: [2.17, 41.38] },
       agencyId,
       sourceId: 'S1',
       stopName: 'Arrival reports E2E',
@@ -108,7 +104,6 @@ describe('Arrival reports feed (e2e)', () => {
     if (db?.isInitialized) {
       // Cascades to the route and its reports
       await db.getRepository(Agency).delete({ agencyId });
-      await db.getRepository(Location).delete({ locationId: stopId });
     }
     await app?.close();
   });

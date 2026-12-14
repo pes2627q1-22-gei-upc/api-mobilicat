@@ -42,7 +42,7 @@ export type RouteIncident = Pick<
   Incident,
   | 'incidentId'
   | 'routeId'
-  | 'locationId'
+  | 'stopId'
   | 'source'
   | 'validation'
   | 'startsAt'
@@ -141,12 +141,12 @@ function affects(
     return false;
   }
   if (incident.routeId && incident.routeId !== stretch.routeId) return false;
-  if (!incident.locationId) return incident.routeId !== null;
+  if (!incident.stopId) return incident.routeId !== null;
   // One of the line at a stop matters even if the user only passes through
   const stopIds = incident.routeId
     ? stopIdsOf(stretch)
     : [stretch.from.stopId, stretch.to.stopId];
-  return stopIds.includes(incident.locationId);
+  return stopIds.includes(incident.stopId);
 }
 
 function alertPenalty(
