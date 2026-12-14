@@ -249,6 +249,8 @@ El compte propi és a `/me` (mòdul `src/modules/users/`):
 
 La reputació (`reputation`, a `GET /me` i `PATCH /me`) surt dels vots que han rebut les incidències de l'usuari: 2 punts per cada vot útil i -1 per cada vot no útil, mai per sota de 0. Els vots de les incidències que un administrador ha descartat no compten. Els valors són a `src/modules/users/users.constants.ts`. No es desa enlloc: es calcula a cada petició.
 
+També suma 1 punt per cada report d'arribada validat (US #261, #348), fins a 5 per dia de servei. Un report es valida quan 2 persones han reportat el mateix vehicle a la mateixa parada: s'entén que és el mateix si cada avís arriba com a molt 3 minuts després de l'anterior (`SAME_BUS_WINDOW_MS`). Si algun dels avisos és ambigu, no es valida cap. Que ningú confirmi un report no resta punts. `arrivalReportsValidated` és el total de validats. No té a veure amb `ARRIVAL_REPORTS_MIN_REPORTS`, que diu quan es publica un avís.
+
 Els vots es fan amb `PUT /incidents/{incidentId}/vote` (`{"vote": "USEFUL"}` o `"NOT_USEFUL"`; tornar a votar canvia el vot) i es treuen amb `DELETE` a la mateixa ruta. Totes dues responen el recompte nou (`useful`, `notUseful`, `myVote`), que també és al camp `votes` de cada incidència. No es poden votar ni les incidències pròpies ni les oficials (403).
 
 `GET /users/{userId}` retorna el perfil públic d'un altre usuari (`userId`, `nickname` i `preferredName`, mai l'email).
