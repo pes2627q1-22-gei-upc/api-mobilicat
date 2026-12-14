@@ -11,6 +11,7 @@ import { OccupancyReport } from '../../database/entities/community/occupancy-rep
 import { UserBlock } from '../../database/entities/community/user-block.entity';
 import { DeviceToken } from '../../database/entities/user/device-token.entity';
 import { GoogleCalendarLink } from '../../database/entities/user/google-calendar-link.entity';
+import { TripRecord } from '../../database/entities/user/trip-record.entity';
 import { UserAvatar } from '../../database/entities/user/user-avatar.entity';
 import { UserSettings } from '../../database/entities/user/user-settings.entity';
 import { UserSubscription } from '../../database/entities/user/user-subscription.entity';
@@ -22,6 +23,7 @@ import { FavouriteRoutesService } from '../favourite-routes/favourite-routes.ser
 import { FavouriteStationsService } from '../favourite-stations/favourite-stations.service';
 import { toAppealResponse } from '../moderation/blocks.service';
 import { ScheduledTripsService } from '../scheduled-trips/scheduled-trips.service';
+import { TripHistoryService } from '../trip-history/trip-history.service';
 import {
   ArrivalReportExportDto,
   AvatarExportDto,
@@ -36,6 +38,7 @@ import {
   OccupancyReportExportDto,
   SettingsExportDto,
   SubscriptionExportDto,
+  TripRecordExportDto,
   UserDataExportDto,
 } from './dto/user-data-export.dto';
 
@@ -46,11 +49,28 @@ function toSettings(settings: UserSettings): SettingsExportDto {
     notifyIncidents: settings.notifyIncidents,
     notifyDeparture: settings.notifyDeparture,
     departureNotice: settings.departureNotice,
+    recommendationsEnabled: settings.recommendationsEnabled,
     routingPreference: settings.routingPreference,
     transitModes: settings.transitModes,
     wheelchair: settings.wheelchair,
     useOwnBike: settings.useOwnBike,
     useBikeShare: settings.useBikeShare,
+  };
+}
+
+function toTripRecord(record: TripRecord): TripRecordExportDto {
+  return {
+    kind: record.kind,
+    originName: record.originName,
+    originLat: record.originLat,
+    originLon: record.originLon,
+    destinationName: record.destinationName,
+    destinationType: record.destinationType,
+    destinationLat: record.destinationLat,
+    destinationLon: record.destinationLon,
+    timeMode: record.timeMode,
+    plannedAt: record.plannedAt,
+    createdAt: record.createdAt,
   };
 }
 
@@ -210,6 +230,7 @@ export class UserDataExportService {
     private readonly favouriteLines: FavouriteLinesService,
     private readonly favouriteRoutes: FavouriteRoutesService,
     private readonly scheduledTrips: ScheduledTripsService,
+    private readonly tripHistory: TripHistoryService,
   ) {}
 
   /** `user` as @AuthUser() gives it: without its password. */
@@ -226,6 +247,7 @@ export class UserDataExportService {
       favouriteLines,
       favouriteRoutes,
       scheduledTrips,
+      tripHistory,
       googleCalendarLink,
       incidents,
       votes,
@@ -251,6 +273,7 @@ export class UserDataExportService {
       this.favouriteLines.findAll(userId),
       this.favouriteRoutes.findAll(userId),
       this.scheduledTrips.findAll(userId),
+      this.tripHistory.findAll(userId),
       this.googleCalendarLinksRepo.findOneBy({ userId }),
       this.incidentsRepo.find({
         where: { userId },
@@ -292,6 +315,7 @@ export class UserDataExportService {
       favouriteLines,
       favouriteRoutes,
       scheduledTrips,
+      tripHistory: tripHistory.map(toTripRecord),
       googleCalendar:
         googleCalendarLink && toGoogleCalendar(googleCalendarLink),
       incidents: incidents.map(toIncident),

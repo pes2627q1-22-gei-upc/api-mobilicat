@@ -28,6 +28,7 @@ import { OccupancyModule } from './modules/occupancy/occupancy.module';
 import { PathsModule } from './modules/paths/paths.module';
 import { PreferencesModule } from './modules/preferences/preferences.module';
 import { ProvidersModule } from './modules/providers/providers.module';
+import { RecommendationsModule } from './modules/recommendations/recommendations.module';
 import { RoutesModule } from './modules/routes/routes.module';
 import { GoogleCalendarModule } from './modules/google-calendar/google-calendar.module';
 import { ScheduledTripsModule } from './modules/scheduled-trips/scheduled-trips.module';
@@ -36,6 +37,7 @@ import { StopsModule } from './modules/stops/stops.module';
 import { SyncModule } from './modules/sync/sync.module';
 import { SystemModule } from './modules/system/system.module';
 import { TmbRealtimeModule } from './modules/tmb-realtime/tmb-realtime.module';
+import { TripHistoryModule } from './modules/trip-history/trip-history.module';
 import { TripsModule } from './modules/trips/trips.module';
 import { UsersModule } from './modules/users/users.module';
 import { VehiclesModule } from './modules/vehicles/vehicles.module';
@@ -80,6 +82,8 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
     RoutesModule,
     DepartureAdviceModule,
     ActiveRouteModule,
+    TripHistoryModule,
+    RecommendationsModule,
     GeocodingModule,
     TmbRealtimeModule,
     ArrivalReportsModule,

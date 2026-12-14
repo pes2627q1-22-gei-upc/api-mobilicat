@@ -31,6 +31,7 @@ const preferences = {
   notifyIncidents: true,
   notifyDeparture: true,
   departureNotice: 10,
+  recommendationsEnabled: true,
   walkingSpeed: 1.4,
   bikingSpeed: 4.5,
   routingPreference: RoutingPreference.LESS_WALKING,

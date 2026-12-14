@@ -30,6 +30,13 @@ export class PreferencesResponseDto {
   departureNotice: number;
 
   @Expose()
+  @ApiProperty({
+    description:
+      'Recommend the trips the user makes often. `false`: they are not saved',
+  })
+  recommendationsEnabled: boolean;
+
+  @Expose()
   @ApiProperty({ description: 'm/s', example: 1.4 })
   walkingSpeed: number;
 

@@ -20,6 +20,7 @@ type Settings = Pick<
   | 'notifyIncidents'
   | 'notifyDeparture'
   | 'departureNotice'
+  | 'recommendationsEnabled'
   | 'routingPreference'
   | 'transitModes'
   | 'wheelchair'
@@ -33,6 +34,7 @@ export const DEFAULT_SETTINGS: Settings = {
   notifyIncidents: true,
   notifyDeparture: true,
   departureNotice: 10,
+  recommendationsEnabled: true,
   routingPreference: RoutingPreference.FASTEST,
   transitModes: Object.values(AllowedTransitMode),
   wheelchair: false,
@@ -77,6 +79,7 @@ export class PreferencesService {
       notifyIncidents: settings.notifyIncidents,
       notifyDeparture: settings.notifyDeparture,
       departureNotice: settings.departureNotice,
+      recommendationsEnabled: settings.recommendationsEnabled,
       walkingSpeed: user.walkingSpeed,
       bikingSpeed: user.bikingSpeed,
       routingPreference: settings.routingPreference,

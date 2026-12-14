@@ -2,6 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import {
   TArrivalReportStatus,
   TDataSource,
+  TFrequentPlace,
   TIdentityProvider,
   TIncident,
   TIncidentValidation,
@@ -11,7 +12,9 @@ import {
   TReportReason,
   TReportStatus,
   TReportTarget,
+  TimePreference,
   TSubscription,
+  TTripKind,
 } from '../../../database/enums';
 import { UserResponseDto } from '../../auth/dto/user-response.dto';
 import { FavouriteLineResponseDto } from '../../favourite-lines/dto/favourite-line-response.dto';
@@ -42,6 +45,9 @@ export class SettingsExportDto {
   })
   departureNotice: number;
 
+  @ApiProperty()
+  recommendationsEnabled: boolean;
+
   @ApiProperty({ enum: RoutingPreference, enumName: 'RoutingPreference' })
   routingPreference: RoutingPreference;
 
@@ -60,6 +66,41 @@ export class SettingsExportDto {
 
   @ApiProperty()
   useBikeShare: boolean;
+}
+
+export class TripRecordExportDto {
+  @ApiProperty({ enum: TTripKind, enumName: 'TripKind' })
+  kind: TTripKind;
+
+  @ApiProperty({ example: 'Casa' })
+  originName: string;
+
+  @ApiProperty()
+  originLat: number;
+
+  @ApiProperty()
+  originLon: number;
+
+  @ApiProperty({ example: 'Feina' })
+  destinationName: string;
+
+  @ApiProperty({ enum: TFrequentPlace, enumName: 'FrequentPlaceType' })
+  destinationType: TFrequentPlace;
+
+  @ApiProperty()
+  destinationLat: number;
+
+  @ApiProperty()
+  destinationLon: number;
+
+  @ApiProperty({ enum: TimePreference, enumName: 'TimePreference' })
+  timeMode: TimePreference;
+
+  @ApiProperty({ format: 'date-time' })
+  plannedAt: Date;
+
+  @ApiProperty({ format: 'date-time' })
+  createdAt: Date;
 }
 
 export class AvatarExportDto {
@@ -344,6 +385,13 @@ export class UserDataExportDto {
 
   @ApiProperty({ type: ScheduledTripResponseDto, isArray: true })
   scheduledTrips: ScheduledTripResponseDto[];
+
+  @ApiProperty({
+    type: TripRecordExportDto,
+    isArray: true,
+    description: 'Trips the user searched or started in the last weeks',
+  })
+  tripHistory: TripRecordExportDto[];
 
   @ApiProperty({
     type: GoogleCalendarExportDto,

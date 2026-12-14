@@ -58,6 +58,13 @@ export class UpdatePreferencesDto {
   departureNotice?: number;
 
   @ApiPropertyOptional({
+    description: 'Save the trips of the user and recommend the usual ones',
+  })
+  @IsOptional()
+  @IsBoolean()
+  recommendationsEnabled?: boolean;
+
+  @ApiPropertyOptional({
     exclusiveMinimum: true,
     minimum: 0,
     maximum: MAX_WALKING_SPEED,

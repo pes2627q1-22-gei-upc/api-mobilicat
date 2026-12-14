@@ -5,6 +5,7 @@ import { plainToInstance } from 'class-transformer';
 import { IsNull, Repository } from 'typeorm';
 import { UserIdentity } from '../../database/entities/auth/user-identity.entity';
 import { DeviceToken } from '../../database/entities/user/device-token.entity';
+import { TripRecord } from '../../database/entities/user/trip-record.entity';
 import { UserAvatar } from '../../database/entities/user/user-avatar.entity';
 import { User } from '../../database/entities/user/user.entity';
 import { conflictOf, toUserResponse } from '../auth/auth.service';
@@ -86,6 +87,7 @@ export class UsersService {
       await manager.delete(DeviceToken, { userId });
       // Nobody can see it any more, so nothing to keep it for
       await manager.delete(UserAvatar, { userId });
+      await manager.delete(TripRecord, { userId });
     });
     // Access tokens stop working already (JwtAuthProvider does not find the
     // user); this stops refreshing them

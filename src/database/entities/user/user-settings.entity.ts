@@ -40,6 +40,10 @@ export class UserSettings {
   @Column('integer', { default: 10 })
   departureNotice: number;
 
+  /** Without them, the trips of the user are not saved either (US #30). */
+  @Column('boolean', { default: true })
+  recommendationsEnabled: boolean;
+
   // Route preferences: what the app sends to GET /routes by default.
   @Column({
     type: 'enum',
