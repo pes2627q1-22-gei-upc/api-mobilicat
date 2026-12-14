@@ -47,6 +47,9 @@ export class RoutesController {
       '**Ids** (`stopId`, `routeId`, `tripId`, `agencyId`, `stationId`) are ' +
       'the ones of the other endpoints. They are null when the route uses ' +
       'something that is not in our database.\n\n' +
+      '**Arriving on time**: with `targetArrival`, each route tells if the ' +
+      'user gets there by then (`arrivalEstimate`), from the live times, the ' +
+      'usual delays and the time to spare at the transfers.\n\n' +
       '**No route** is a normal answer: 200 with an empty `routes`.\n\n' +
       '**Crowds**: where the user boards, changes and alights public ' +
       'transport, the response tells how crowded the stop is expected to ' +
@@ -76,8 +79,8 @@ export class RoutesController {
   @ApiBadRequestResponse({
     type: RoutesBadRequestResponseDto,
     description:
-      '`from` or `to` is malformed or out of range, `time` has no UTC ' +
-      'offset, `timePreference`, `routingPreference` or a value of `modes` ' +
+      '`from` or `to` is malformed or out of range, `time` or ' +
+      '`targetArrival` has no UTC offset, `timePreference`, `routingPreference` or a value of `modes` ' +
       'or `transitModes` is unknown, one of these lists is empty or repeats ' +
       'a value, `wheelchair` is not `true` or `false`, or `limit` is out of ' +
       'range or not an integer',

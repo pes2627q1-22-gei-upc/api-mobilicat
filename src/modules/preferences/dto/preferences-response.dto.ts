@@ -1,5 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Expose } from 'class-transformer';
+import { AllowedTransitMode } from '../../routes/enums/allowed-transit-mode.enum';
+import { RoutingPreference } from '../../routes/enums/routing-preference.enum';
 import { Language } from '../enums/language.enum';
 
 export class PreferencesResponseDto {
@@ -41,4 +43,43 @@ export class PreferencesResponseDto {
   @Expose()
   @ApiProperty({ description: 'm/s', example: 4.5 })
   bikingSpeed: number;
+
+  @Expose()
+  @ApiProperty({
+    enum: RoutingPreference,
+    enumName: 'RoutingPreference',
+    example: RoutingPreference.FASTEST,
+    description: 'What matters most in a route, as in GET /routes',
+  })
+  routingPreference: RoutingPreference;
+
+  @Expose()
+  @ApiProperty({
+    enum: AllowedTransitMode,
+    enumName: 'AllowedTransitMode',
+    isArray: true,
+    example: Object.values(AllowedTransitMode),
+    description:
+      'Kinds of public transport the routes may use, as in GET /routes. ' +
+      'Never empty; all of them by default',
+  })
+  transitModes: AllowedTransitMode[];
+
+  @Expose()
+  @ApiProperty({
+    description: 'Only wheelchair accessible routes, as in GET /routes',
+  })
+  wheelchair: boolean;
+
+  @Expose()
+  @ApiProperty({
+    description: 'Include routes with their own bike (`BIKE` in `modes`)',
+  })
+  useOwnBike: boolean;
+
+  @Expose()
+  @ApiProperty({
+    description: 'Include shared bikes (`BIKE_SHARE` in `modes`)',
+  })
+  useBikeShare: boolean;
 }

@@ -54,6 +54,7 @@ const reputation = {
   incidentsPublished: 4,
   usefulVotesReceived: 6,
   notUsefulVotesReceived: 2,
+  arrivalReportsValidated: 3,
 };
 
 describe('MeController', () => {

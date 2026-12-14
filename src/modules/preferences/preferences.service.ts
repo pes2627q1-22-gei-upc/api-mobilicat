@@ -7,6 +7,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { UserSettings } from '../../database/entities/user/user-settings.entity';
 import { User } from '../../database/entities/user/user.entity';
+import { AllowedTransitMode } from '../routes/enums/allowed-transit-mode.enum';
+import { RoutingPreference } from '../routes/enums/routing-preference.enum';
 import { PreferencesResponseDto } from './dto/preferences-response.dto';
 import { UpdatePreferencesDto } from './dto/update-preferences.dto';
 import { Language } from './enums/language.enum';
@@ -19,6 +21,11 @@ type Settings = Pick<
   | 'notifyDeparture'
   | 'departureNotice'
   | 'recommendationsEnabled'
+  | 'routingPreference'
+  | 'transitModes'
+  | 'wheelchair'
+  | 'useOwnBike'
+  | 'useBikeShare'
 >;
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -28,6 +35,11 @@ export const DEFAULT_SETTINGS: Settings = {
   notifyDeparture: true,
   departureNotice: 10,
   recommendationsEnabled: true,
+  routingPreference: RoutingPreference.FASTEST,
+  transitModes: Object.values(AllowedTransitMode),
+  wheelchair: false,
+  useOwnBike: false,
+  useBikeShare: false,
 };
 
 const SETTINGS_FIELDS = Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[];
@@ -70,6 +82,11 @@ export class PreferencesService {
       recommendationsEnabled: settings.recommendationsEnabled,
       walkingSpeed: user.walkingSpeed,
       bikingSpeed: user.bikingSpeed,
+      routingPreference: settings.routingPreference,
+      transitModes: settings.transitModes,
+      wheelchair: settings.wheelchair,
+      useOwnBike: settings.useOwnBike,
+      useBikeShare: settings.useBikeShare,
     };
   }
 

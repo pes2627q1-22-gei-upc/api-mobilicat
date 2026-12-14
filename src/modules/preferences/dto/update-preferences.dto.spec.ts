@@ -1,4 +1,6 @@
 import { validateQuery } from '../../../common/validation/validate-query.testing';
+import { AllowedTransitMode } from '../../routes/enums/allowed-transit-mode.enum';
+import { RoutingPreference } from '../../routes/enums/routing-preference.enum';
 import { Language } from '../enums/language.enum';
 import { UpdatePreferencesDto } from './update-preferences.dto';
 
@@ -15,6 +17,11 @@ describe('UpdatePreferencesDto', () => {
     recommendationsEnabled: false,
     walkingSpeed: 1.2,
     bikingSpeed: 5,
+    routingPreference: RoutingPreference.LESS_WALKING,
+    transitModes: [AllowedTransitMode.BUS, AllowedTransitMode.TRAM],
+    wheelchair: true,
+    useOwnBike: false,
+    useBikeShare: true,
   };
 
   it('accepts a full body', async () => {
@@ -59,6 +66,9 @@ describe('UpdatePreferencesDto', () => {
     ['notifyIncidents'],
     ['notifyDeparture'],
     ['recommendationsEnabled'],
+    ['wheelchair'],
+    ['useOwnBike'],
+    ['useBikeShare'],
   ])('rejects a %s that is not a boolean', async (field) => {
     expect((await validate({ [field]: 'true' })).errors).toBeDefined();
     expect((await validate({ [field]: 1 })).errors).toBeDefined();
@@ -85,6 +95,32 @@ describe('UpdatePreferencesDto', () => {
       expect((await validate({ walkingSpeed: speed })).errors).toBeDefined();
     },
   );
+
+  it.each([['CHEAPEST'], ['fastest'], [''], [1]])(
+    'rejects the routing preference %p',
+    async (routingPreference) => {
+      expect((await validate({ routingPreference })).errors).toBeDefined();
+    },
+  );
+
+  it.each([
+    ['an empty list', []],
+    ['a repeated value', ['BUS', 'BUS']],
+    ['an unknown value', ['BUS', 'WALK']],
+    ['a value that is not a list', 'BUS'],
+  ])('rejects the transit modes with %s', async (_, transitModes) => {
+    expect((await validate({ transitModes })).errors).toBeDefined();
+  });
+
+  it.each([
+    ['routingPreference'],
+    ['transitModes'],
+    ['wheelchair'],
+    ['useOwnBike'],
+    ['useBikeShare'],
+  ])('rejects a null %s', async (field) => {
+    expect((await validate({ [field]: null })).errors).toBeDefined();
+  });
 
   it.each([[0], [-4.5], [15.1], ['4.5']])(
     'rejects the biking speed %p',

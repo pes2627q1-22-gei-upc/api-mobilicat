@@ -35,6 +35,8 @@ import {
 import { FavouriteLinesService } from '../favourite-lines/favourite-lines.service';
 import { FavouriteRoutesService } from '../favourite-routes/favourite-routes.service';
 import { FavouriteLocationsService } from '../favourite-locations/favourite-locations.service';
+import { AllowedTransitMode } from '../routes/enums/allowed-transit-mode.enum';
+import { RoutingPreference } from '../routes/enums/routing-preference.enum';
 import { ScheduledTripsService } from '../scheduled-trips/scheduled-trips.service';
 import { TripHistoryService } from '../trip-history/trip-history.service';
 import { FavouriteStationsService } from '../favourite-stations/favourite-stations.service';
@@ -70,6 +72,11 @@ const settings = {
   notifyDeparture: true,
   departureNotice: 5,
   recommendationsEnabled: true,
+  routingPreference: RoutingPreference.LESS_WALKING,
+  transitModes: [AllowedTransitMode.BUS, AllowedTransitMode.TRAM],
+  wheelchair: true,
+  useOwnBike: false,
+  useBikeShare: true,
 };
 
 const tripRecord = {
@@ -338,6 +345,11 @@ describe('UserDataExportService', () => {
       notifyDeparture: true,
       departureNotice: 5,
       recommendationsEnabled: true,
+      routingPreference: RoutingPreference.LESS_WALKING,
+      transitModes: [AllowedTransitMode.BUS, AllowedTransitMode.TRAM],
+      wheelchair: true,
+      useOwnBike: false,
+      useBikeShare: true,
     });
     expect(data.linkedAccounts).toEqual([
       { provider: TIdentityProvider.GOOGLE, subject: '1234567890' },

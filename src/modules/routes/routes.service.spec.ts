@@ -17,6 +17,7 @@ import type { CongestionLocation } from '../aprop/interfaces/congestion.interfac
 import { OtpService } from '../otp/otp.service';
 import { RoutesQueryDto } from './dto/routes-query.dto';
 import type { TransitStretchResponseDto } from './dto/stretch-response.dto';
+import { ArrivalLevel, TransferRisk } from './enums/arrival-estimate.enum';
 import { ReliabilityFactor, ReliabilityLevel } from './enums/reliability.enum';
 import { StretchMode } from './enums/stretch-mode.enum';
 import { leg, lookup, METRO_ITINERARY } from './helpers/otp-plan.fixture';
@@ -266,6 +267,54 @@ describe('RoutesService', () => {
     expect(metro.realtime).toBe(true);
     expect(metro.expectedDelay).toBeNull();
     expect(routes[1].reliability).toBeNull();
+  });
+
+  it('says if each route arrives by targetArrival', async () => {
+    findSamples.mockResolvedValue([
+      { basis: DelayBasis.TIME, delays: [60, 60, 60] },
+    ]);
+    const [walk, metro, end] = METRO_ITINERARY.legs as OtpLeg[];
+    const scheduled: OtpLeg = {
+      ...metro,
+      start: { ...metro.start, estimated: null },
+      end: { ...metro.end, estimated: null },
+    };
+    planRoutes.mockResolvedValue([
+      { legs: [walk, scheduled, end] },
+      walkUntil('16:41'),
+    ]);
+
+    const { routes } = await service.plan(
+      queryOf({ targetArrival: '2026-11-19T16:40:00+01:00' }),
+    );
+
+    const lastRide = routes[0].stretches[1];
+    const lastWalk = routes[0].stretches[2];
+    // The usual delay (60 s) is already in it
+    expect(Date.parse(routes[0].arrivalEstimate!.estimatedArrival)).toBe(
+      Math.max(
+        Date.parse(lastRide.endTime) + 60_000,
+        Date.parse(lastWalk.startTime),
+      ) +
+        lastWalk.durationSeconds * 1000,
+    );
+    expect(routes[0].arrivalEstimate?.level).toBe(ArrivalLevel.ON_TIME);
+    expect(routes[1].arrivalEstimate).toEqual({
+      level: ArrivalLevel.LATE,
+      estimatedArrival: '2026-11-19T15:41:00Z',
+      marginSeconds: -60,
+      transferRisk: TransferRisk.NONE,
+    });
+    // The search is still the one of leaving now
+    expect(planRoutes.mock.calls[0][0].dateTime).toHaveProperty(
+      'earliestDeparture',
+    );
+  });
+
+  it('has no arrivalEstimate without targetArrival', async () => {
+    planRoutes.mockResolvedValue([METRO_ITINERARY]);
+    const { routes } = await service.plan(queryOf());
+    expect(routes[0]).not.toHaveProperty('arrivalEstimate');
   });
 
   it('asks for nothing else without public transport', async () => {

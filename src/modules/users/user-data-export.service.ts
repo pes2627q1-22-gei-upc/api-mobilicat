@@ -50,6 +50,11 @@ function toSettings(settings: UserSettings): SettingsExportDto {
     notifyDeparture: settings.notifyDeparture,
     departureNotice: settings.departureNotice,
     recommendationsEnabled: settings.recommendationsEnabled,
+    routingPreference: settings.routingPreference,
+    transitModes: settings.transitModes,
+    wheelchair: settings.wheelchair,
+    useOwnBike: settings.useOwnBike,
+    useBikeShare: settings.useBikeShare,
   };
 }
 
