@@ -25,6 +25,7 @@ import type { RouteResponseDto } from './dto/route-response.dto';
 import { RoutesResponseDto } from './dto/routes-response.dto';
 import type { TransitStretchResponseDto } from './dto/stretch-response.dto';
 import { StretchMode } from './enums/stretch-mode.enum';
+import { arrivalEstimateOf } from './helpers/arrival-estimate.helper';
 import { toRoute, UnsupportedItineraryError } from './helpers/itinerary.mapper';
 import { collectOtpIds } from './helpers/otp-id-lookup';
 import {
@@ -120,6 +121,16 @@ export class RoutesService {
       .sort(comparePreference(query.routingPreference))
       .slice(0, query.limit);
     await this.addReliability(best);
+    if (query.targetArrival) {
+      // After addReliability: it needs the usual delays
+      const targetArrival = new Date(query.targetArrival);
+      for (const route of best) {
+        route.arrivalEstimate = arrivalEstimateOf(
+          route.stretches,
+          targetArrival,
+        );
+      }
+    }
     return { routes: best };
   }
 

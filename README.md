@@ -189,6 +189,20 @@ El nivell és `HIGH` a partir de 80, `MEDIUM` a partir de 50 i `LOW` per sota. S
 - Surt de les rutes de `GET /routes`, només amb transport públic. Si dues rutes comencen amb el mateix vehicle, es queda la que arriba abans.
 - No hi surten els vehicles a què ja no s'arriba. Si no n'hi ha cap, `departures` és buit (200), i si el planificador no respon, `503`.
 - El retard habitual (`expectedDelay`) només informa: no endarrereix `leaveAt`, perquè el vehicle pot passar a l'hora.
+### Arribaré a temps?
+
+Amb `targetArrival` (ISO 8601 amb zona horària), cada ruta de `GET /routes` porta `arrivalEstimate` (US #29), que diu si s'arriba a l'hora:
+
+| `level`   | Quan                                                                          |
+| --------- | ----------------------------------------------------------------------------- |
+| `ON_TIME` | Sobren 5 minuts o més i cap transbord és just                                 |
+| `AT_RISK` | Sobren menys de 5 minuts, o hi ha un transbord amb menys de 2 minuts de marge |
+| `LATE`    | S'arriba tard, o el retard habitual fa perdre un transbord                    |
+
+- L'arribada estimada surt del temps real i, a les línies que no en tenen, del retard habitual. Suposa que no es perd cap transbord.
+- Els transbords a metro compten un grau menys, perquè el següent passa aviat: un de just no resta i un de perdut és `AT_RISK`.
+- No canvia quines rutes es busquen ni l'ordre. Per saber si s'arriba a temps sortint ara, s'envia sense `time` ni `timePreference`.
+- Els valors són a `src/modules/routes/arrival-estimate.constants.ts`.
 
 ### Ruta activa
 
@@ -252,11 +266,14 @@ node dist/scripts/set-role.js <nickname o email> ADMIN                       # a
 El compte propi és a `/me` (mòdul `src/modules/users/`):
 
 - `GET /me` el retorna, amb la reputació (vegeu més avall). `PATCH /me` canvia només els camps enviats: `nickname`, `email`, `preferredName`, `bio` (fins a 160 caràcters) i `birthDate` (`YYYY-MM-DD`, de l'1-1-1900 fins avui). Amb `null`, la `bio` i la `birthDate` s'esborren. Un `nickname` o un `email` que ja té un altre compte respon 409. Les velocitats (`walkingSpeed`, `bikingSpeed`) també es retornen, però es canvien amb `PATCH /me/preferences`.
+- `GET /me/preferences` i `PATCH /me/preferences` (mòdul `src/modules/preferences/`) són les preferències del compte: idioma, avisos, velocitats i preferències de ruta. Les de ruta es diuen com els paràmetres de `GET /routes` (`routingPreference`, `transitModes` i `wheelchair`), i `useOwnBike` i `useBikeShare` diuen si a `modes` hi va `BIKE` i `BIKE_SHARE`. `GET /routes` és públic i no les llegeix: l'app les envia a cada cerca.
 - `PUT /me/avatar` desa la foto de perfil. El cos és la imatge mateixa, no un formulari, amb `Content-Type` `image/jpeg`, `image/png` o `image/webp` i fins a 1 MiB. L'API en comprova els primers bytes: si no és una imatge d'aquest tipus respon 400, si és un altre tipus 415 i si és massa gran 413. `DELETE /me/avatar` l'esborra. Qualsevol usuari identificat la veu a `GET /users/{userId}/avatar` (404 si no en té). Es guarda a `user_avatars` i no a `users`, perquè carregar un usuari no llegeixi mai la imatge.
 - `DELETE /me` el dona de baixa. És un soft delete (`users.deleted_at`): esborra les identitats externes, els device tokens i la foto, revoca els refresh tokens i deixa lliures el `nickname` i l'`email`.
 - `GET /me/export-data` retorna en JSON totes les seves dades personals, amb la foto en base64 i sense contrasenyes ni tokens.
 
 La reputació (`reputation`, a `GET /me` i `PATCH /me`) surt dels vots que han rebut les incidències de l'usuari: 2 punts per cada vot útil i -1 per cada vot no útil, mai per sota de 0. Els vots de les incidències que un administrador ha descartat no compten. Els valors són a `src/modules/users/users.constants.ts`. No es desa enlloc: es calcula a cada petició.
+
+També suma 1 punt per cada report d'arribada validat (US #261, #348), fins a 5 per dia de servei. Un report es valida quan 2 persones han reportat el mateix vehicle a la mateixa parada: s'entén que és el mateix si cada avís arriba com a molt 3 minuts després de l'anterior (`SAME_BUS_WINDOW_MS`). Si algun dels avisos és ambigu, no es valida cap. Que ningú confirmi un report no resta punts. `arrivalReportsValidated` és el total de validats. No té a veure amb `ARRIVAL_REPORTS_MIN_REPORTS`, que diu quan es publica un avís.
 
 Els vots es fan amb `PUT /incidents/{incidentId}/vote` (`{"vote": "USEFUL"}` o `"NOT_USEFUL"`; tornar a votar canvia el vot) i es treuen amb `DELETE` a la mateixa ruta. Totes dues responen el recompte nou (`useful`, `notUseful`, `myVote`), que també és al camp `votes` de cada incidència. No es poden votar ni les incidències pròpies ni les oficials (403).
 

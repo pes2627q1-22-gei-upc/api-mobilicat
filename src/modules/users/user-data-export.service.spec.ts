@@ -32,6 +32,8 @@ import {
 import { FavouriteLinesService } from '../favourite-lines/favourite-lines.service';
 import { FavouriteRoutesService } from '../favourite-routes/favourite-routes.service';
 import { FavouriteLocationsService } from '../favourite-locations/favourite-locations.service';
+import { AllowedTransitMode } from '../routes/enums/allowed-transit-mode.enum';
+import { RoutingPreference } from '../routes/enums/routing-preference.enum';
 import { ScheduledTripsService } from '../scheduled-trips/scheduled-trips.service';
 import { FavouriteStationsService } from '../favourite-stations/favourite-stations.service';
 import { UserDataExportService } from './user-data-export.service';
@@ -65,6 +67,11 @@ const settings = {
   notifyIncidents: false,
   notifyDeparture: true,
   departureNotice: 5,
+  routingPreference: RoutingPreference.LESS_WALKING,
+  transitModes: [AllowedTransitMode.BUS, AllowedTransitMode.TRAM],
+  wheelchair: true,
+  useOwnBike: false,
+  useBikeShare: true,
 };
 
 const avatar = {
@@ -315,6 +322,11 @@ describe('UserDataExportService', () => {
       notifyIncidents: false,
       notifyDeparture: true,
       departureNotice: 5,
+      routingPreference: RoutingPreference.LESS_WALKING,
+      transitModes: [AllowedTransitMode.BUS, AllowedTransitMode.TRAM],
+      wheelchair: true,
+      useOwnBike: false,
+      useBikeShare: true,
     });
     expect(data.linkedAccounts).toEqual([
       { provider: TIdentityProvider.GOOGLE, subject: '1234567890' },

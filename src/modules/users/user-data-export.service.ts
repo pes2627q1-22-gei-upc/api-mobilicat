@@ -46,6 +46,11 @@ function toSettings(settings: UserSettings): SettingsExportDto {
     notifyIncidents: settings.notifyIncidents,
     notifyDeparture: settings.notifyDeparture,
     departureNotice: settings.departureNotice,
+    routingPreference: settings.routingPreference,
+    transitModes: settings.transitModes,
+    wheelchair: settings.wheelchair,
+    useOwnBike: settings.useOwnBike,
+    useBikeShare: settings.useBikeShare,
   };
 }
 

@@ -21,8 +21,9 @@ export class PreferencesController {
   @ApiOperation({
     summary: 'My preferences',
     description:
-      'Language, notification options and travel speeds. Defaults until ' +
-      'the user changes them.',
+      'Language, notification options, travel speeds and route ' +
+      'preferences. Defaults until the user changes them. GET /routes does ' +
+      'not read them: the app sends them in each search.',
   })
   @ApiOkResponse({ type: PreferencesResponseDto })
   get(@AuthUser('userId') userId: string): Promise<PreferencesResponseDto> {
