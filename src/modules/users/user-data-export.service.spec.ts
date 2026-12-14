@@ -6,6 +6,7 @@ import { ChatMessage } from '../../database/entities/community/chat-message.enti
 import { ContentReport } from '../../database/entities/community/content-report.entity';
 import { IncidentVote } from '../../database/entities/community/incident-vote.entity';
 import { Incident } from '../../database/entities/community/incident.entity';
+import { OccupancyReport } from '../../database/entities/community/occupancy-report.entity';
 import { UserBlock } from '../../database/entities/community/user-block.entity';
 import { DeviceToken } from '../../database/entities/user/device-token.entity';
 import { UserAvatar } from '../../database/entities/user/user-avatar.entity';
@@ -20,6 +21,7 @@ import {
   TIdentityProvider,
   TIncident,
   TIncidentVote,
+  TOccupancyLevel,
   TPlatform,
   TReportReason,
   TReportStatus,
@@ -28,6 +30,7 @@ import {
 } from '../../database/enums';
 import { FavouriteLinesService } from '../favourite-lines/favourite-lines.service';
 import { FavouriteRoutesService } from '../favourite-routes/favourite-routes.service';
+import { ScheduledTripsService } from '../scheduled-trips/scheduled-trips.service';
 import { FavouriteStationsService } from '../favourite-stations/favourite-stations.service';
 import { UserDataExportService } from './user-data-export.service';
 
@@ -141,6 +144,18 @@ const arrivalReport = {
   createdAt: CREATED,
 };
 
+const occupancyReport = {
+  reportId: '51b2c3d4-0000-4000-8000-000000000001',
+  userId: USER,
+  routeId: ROUTE,
+  tripSourceId: 'T-1',
+  serviceDate: '2026-11-20',
+  vehicleId: 'V-7',
+  stopId: null,
+  level: TOccupancyLevel.FULL,
+  reportedAt: CREATED,
+};
+
 const report = {
   reportId: '11b2c3d4-0000-4000-8000-000000000001',
   reporterId: USER,
@@ -175,6 +190,7 @@ const block = {
 const favouriteStation = { stationId: STOP, name: 'Casa' };
 const favouriteLine = { routeId: ROUTE, name: 'Al cole' };
 const favouriteRoute = { favouriteRouteId: 'r1', name: 'A la feina' };
+const scheduledTrip = { id: 't1', name: 'Feina' };
 
 describe('UserDataExportService', () => {
   let service: UserDataExportService;
@@ -188,11 +204,13 @@ describe('UserDataExportService', () => {
   const votesRepo = repo();
   const messagesRepo = repo();
   const arrivalReportsRepo = repo();
+  const occupancyReportsRepo = repo();
   const reportsRepo = repo();
   const blocksRepo = repo();
   const favouriteStations = { findAll: jest.fn() };
   const favouriteLines = { findAll: jest.fn() };
   const favouriteRoutes = { findAll: jest.fn() };
+  const scheduledTrips = { findAll: jest.fn() };
 
   beforeEach(async () => {
     jest.resetAllMocks();
@@ -205,11 +223,13 @@ describe('UserDataExportService', () => {
     votesRepo.find.mockResolvedValue([vote]);
     messagesRepo.find.mockResolvedValue([message]);
     arrivalReportsRepo.find.mockResolvedValue([arrivalReport]);
+    occupancyReportsRepo.find.mockResolvedValue([occupancyReport]);
     reportsRepo.find.mockResolvedValue([report]);
     blocksRepo.find.mockResolvedValue([block]);
     favouriteStations.findAll.mockResolvedValue([favouriteStation]);
     favouriteLines.findAll.mockResolvedValue([favouriteLine]);
     favouriteRoutes.findAll.mockResolvedValue([favouriteRoute]);
+    scheduledTrips.findAll.mockResolvedValue([scheduledTrip]);
 
     const moduleRef = await Test.createTestingModule({
       providers: [
@@ -229,11 +249,16 @@ describe('UserDataExportService', () => {
           provide: getRepositoryToken(ArrivalReport),
           useValue: arrivalReportsRepo,
         },
+        {
+          provide: getRepositoryToken(OccupancyReport),
+          useValue: occupancyReportsRepo,
+        },
         { provide: getRepositoryToken(ContentReport), useValue: reportsRepo },
         { provide: getRepositoryToken(UserBlock), useValue: blocksRepo },
         { provide: FavouriteStationsService, useValue: favouriteStations },
         { provide: FavouriteLinesService, useValue: favouriteLines },
         { provide: FavouriteRoutesService, useValue: favouriteRoutes },
+        { provide: ScheduledTripsService, useValue: scheduledTrips },
       ],
     }).compile();
 
@@ -285,6 +310,7 @@ describe('UserDataExportService', () => {
     expect(data.favouriteStations).toEqual([favouriteStation]);
     expect(data.favouriteLines).toEqual([favouriteLine]);
     expect(data.favouriteRoutes).toEqual([favouriteRoute]);
+    expect(data.scheduledTrips).toEqual([scheduledTrip]);
     expect(data.incidents).toEqual([
       {
         incidentId: incident.incidentId,
@@ -329,6 +355,18 @@ describe('UserDataExportService', () => {
         status: TArrivalReportStatus.PUBLISHED,
       },
     ]);
+    expect(data.occupancyReports).toEqual([
+      {
+        reportId: occupancyReport.reportId,
+        routeId: ROUTE,
+        tripSourceId: 'T-1',
+        serviceDate: '2026-11-20',
+        vehicleId: 'V-7',
+        stopId: null,
+        level: TOccupancyLevel.FULL,
+        reportedAt: CREATED,
+      },
+    ]);
     expect(data.contentReports).toEqual([
       {
         reportId: report.reportId,
@@ -364,6 +402,7 @@ describe('UserDataExportService', () => {
       votesRepo,
       messagesRepo,
       arrivalReportsRepo,
+      occupancyReportsRepo,
       blocksRepo,
     ]) {
       expect(find).toHaveBeenCalledWith(
@@ -376,6 +415,7 @@ describe('UserDataExportService', () => {
     expect(favouriteStations.findAll).toHaveBeenCalledWith(USER);
     expect(favouriteLines.findAll).toHaveBeenCalledWith(USER);
     expect(favouriteRoutes.findAll).toHaveBeenCalledWith(USER);
+    expect(scheduledTrips.findAll).toHaveBeenCalledWith(USER);
   });
 
   it('gives null settings while the user keeps the defaults', async () => {

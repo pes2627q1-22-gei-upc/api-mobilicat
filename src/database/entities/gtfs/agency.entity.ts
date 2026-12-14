@@ -5,6 +5,7 @@ import {
   OneToMany,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+import { TAgencyType } from '../../enums';
 import { DockingStation } from '../gbfs/docking-station.entity';
 import { Route } from './route.entity';
 
@@ -21,8 +22,20 @@ export class Agency {
   @Column('text', { nullable: true })
   sourceId: string | null;
 
+  /**
+   * OTP feed of the agency (`2` in `2:2`). For a bike sharing agency, its
+   * GBFS network id (`bicing`), which is also its sourceId.
+   */
   @Column('text', { nullable: true })
   otpFeedId: string | null;
+
+  @Column({
+    type: 'enum',
+    enum: TAgencyType,
+    enumName: 't_agency_type',
+    default: TAgencyType.TRANSIT,
+  })
+  agencyType: TAgencyType;
 
   @Column('text')
   agencyName: string;

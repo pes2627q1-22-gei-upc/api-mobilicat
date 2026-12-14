@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Expose } from 'class-transformer';
+import { TAgencyType } from '../../../database/enums';
 
 /** Public data of an agency: a transit operator or a bike sharing system. */
 export class ProviderResponseDto {
@@ -12,9 +13,19 @@ export class ProviderResponseDto {
     type: String,
     nullable: true,
     example: '2:2',
-    description: 'Agency id in OpenTripPlanner (feedId:agency_id)',
+    description:
+      'Agency id in OpenTripPlanner: feedId:agency_id, or the GBFS network ' +
+      'id (e.g. bicing) for a bike sharing system',
   })
   sourceId: string | null;
+
+  @Expose()
+  @ApiProperty({
+    enum: TAgencyType,
+    enumName: 'TAgencyType',
+    description: 'Transit operator or bike sharing system',
+  })
+  agencyType: TAgencyType;
 
   @Expose()
   @ApiProperty()

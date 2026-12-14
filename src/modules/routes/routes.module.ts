@@ -7,7 +7,9 @@ import { Route } from '../../database/entities/gtfs/route.entity';
 import { Stop } from '../../database/entities/gtfs/stop.entity';
 import { Trip } from '../../database/entities/gtfs/trip.entity';
 import { DelaysModule } from '../delays/delays.module';
+import { ApropModule } from '../aprop/aprop.module';
 import { OtpModule } from '../otp/otp.module';
+import { RouteCongestionService } from './route-congestion.service';
 import { RouteIdsService } from './route-ids.service';
 import { RoutesController } from './routes.controller';
 import { RoutesService } from './routes.service';
@@ -24,8 +26,9 @@ import { RoutesService } from './routes.service';
     ]),
     OtpModule,
     DelaysModule,
+    ApropModule,
   ],
   controllers: [RoutesController],
-  providers: [RoutesService, RouteIdsService],
+  providers: [RoutesService, RouteIdsService, RouteCongestionService],
 })
 export class RoutesModule {}

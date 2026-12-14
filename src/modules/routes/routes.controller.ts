@@ -48,6 +48,13 @@ export class RoutesController {
       'the ones of the other endpoints. They are null when the route uses ' +
       'something that is not in our database.\n\n' +
       '**No route** is a normal answer: 200 with an empty `routes`.\n\n' +
+      '**Crowds**: where the user boards, changes and alights public ' +
+      'transport, the response tells how crowded the stop is expected to ' +
+      'be from the events nearby (`boardingCongestion`, ' +
+      '`alightingCongestion`, `congestionLevel`). A crowded route is sorted ' +
+      'as if it took up to 10 minutes more (`congestionPenaltyMin`); its ' +
+      'times do not change. Without congestion data these fields are ' +
+      'missing and the order is by time only.\n\n' +
       '**Alerts** come from the operators that publish a GTFS-Realtime ' +
       'alerts feed. An operator without one never has alerts here. Texts ' +
       'are in the language the operator publishes, they are not translated.',
