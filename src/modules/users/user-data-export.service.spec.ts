@@ -28,6 +28,7 @@ import {
 } from '../../database/enums';
 import { FavouriteLinesService } from '../favourite-lines/favourite-lines.service';
 import { FavouriteRoutesService } from '../favourite-routes/favourite-routes.service';
+import { ScheduledTripsService } from '../scheduled-trips/scheduled-trips.service';
 import { FavouriteStationsService } from '../favourite-stations/favourite-stations.service';
 import { UserDataExportService } from './user-data-export.service';
 
@@ -175,6 +176,7 @@ const block = {
 const favouriteStation = { stationId: STOP, name: 'Casa' };
 const favouriteLine = { routeId: ROUTE, name: 'Al cole' };
 const favouriteRoute = { favouriteRouteId: 'r1', name: 'A la feina' };
+const scheduledTrip = { id: 't1', name: 'Feina' };
 
 describe('UserDataExportService', () => {
   let service: UserDataExportService;
@@ -193,6 +195,7 @@ describe('UserDataExportService', () => {
   const favouriteStations = { findAll: jest.fn() };
   const favouriteLines = { findAll: jest.fn() };
   const favouriteRoutes = { findAll: jest.fn() };
+  const scheduledTrips = { findAll: jest.fn() };
 
   beforeEach(async () => {
     jest.resetAllMocks();
@@ -210,6 +213,7 @@ describe('UserDataExportService', () => {
     favouriteStations.findAll.mockResolvedValue([favouriteStation]);
     favouriteLines.findAll.mockResolvedValue([favouriteLine]);
     favouriteRoutes.findAll.mockResolvedValue([favouriteRoute]);
+    scheduledTrips.findAll.mockResolvedValue([scheduledTrip]);
 
     const moduleRef = await Test.createTestingModule({
       providers: [
@@ -234,6 +238,7 @@ describe('UserDataExportService', () => {
         { provide: FavouriteStationsService, useValue: favouriteStations },
         { provide: FavouriteLinesService, useValue: favouriteLines },
         { provide: FavouriteRoutesService, useValue: favouriteRoutes },
+        { provide: ScheduledTripsService, useValue: scheduledTrips },
       ],
     }).compile();
 
@@ -285,6 +290,7 @@ describe('UserDataExportService', () => {
     expect(data.favouriteStations).toEqual([favouriteStation]);
     expect(data.favouriteLines).toEqual([favouriteLine]);
     expect(data.favouriteRoutes).toEqual([favouriteRoute]);
+    expect(data.scheduledTrips).toEqual([scheduledTrip]);
     expect(data.incidents).toEqual([
       {
         incidentId: incident.incidentId,
@@ -376,6 +382,7 @@ describe('UserDataExportService', () => {
     expect(favouriteStations.findAll).toHaveBeenCalledWith(USER);
     expect(favouriteLines.findAll).toHaveBeenCalledWith(USER);
     expect(favouriteRoutes.findAll).toHaveBeenCalledWith(USER);
+    expect(scheduledTrips.findAll).toHaveBeenCalledWith(USER);
   });
 
   it('gives null settings while the user keeps the defaults', async () => {

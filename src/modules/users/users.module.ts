@@ -15,6 +15,7 @@ import { User } from '../../database/entities/user/user.entity';
 import { FavouriteLinesModule } from '../favourite-lines/favourite-lines.module';
 import { FavouriteRoutesModule } from '../favourite-routes/favourite-routes.module';
 import { FavouriteStationsModule } from '../favourite-stations/favourite-stations.module';
+import { ScheduledTripsModule } from '../scheduled-trips/scheduled-trips.module';
 import { MeController } from './me.controller';
 import { ReputationService } from './reputation.service';
 import { UserAvatarService } from './user-avatar.service';
@@ -38,10 +39,11 @@ import { UsersService } from './users.service';
       ContentReport,
       UserBlock,
     ]),
-    // Their findAll() gives the favourites of the data export
+    // Their findAll() gives the favourites and trips of the data export
     FavouriteStationsModule,
     FavouriteLinesModule,
     FavouriteRoutesModule,
+    ScheduledTripsModule,
   ],
   controllers: [MeController, UsersController],
   providers: [
