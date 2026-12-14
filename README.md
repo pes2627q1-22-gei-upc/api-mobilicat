@@ -181,6 +181,21 @@ Cada ruta de `GET /routes` amb transport públic porta un índex de fiabilitat (
 
 El nivell és `HIGH` a partir de 80, `MEDIUM` a partir de 50 i `LOW` per sota. Sense prou històric, la puntualitat no resta punts i el seu `value` és null. Els valors són a `src/modules/routes/reliability.constants.ts`.
 
+### Arribaré a temps?
+
+Amb `targetArrival` (ISO 8601 amb zona horària), cada ruta de `GET /routes` porta `arrivalEstimate` (US #29), que diu si s'arriba a l'hora:
+
+| `level`   | Quan                                                                          |
+| --------- | ----------------------------------------------------------------------------- |
+| `ON_TIME` | Sobren 5 minuts o més i cap transbord és just                                 |
+| `AT_RISK` | Sobren menys de 5 minuts, o hi ha un transbord amb menys de 2 minuts de marge |
+| `LATE`    | S'arriba tard, o el retard habitual fa perdre un transbord                    |
+
+- L'arribada estimada surt del temps real i, a les línies que no en tenen, del retard habitual. Suposa que no es perd cap transbord.
+- Els transbords a metro compten un grau menys, perquè el següent passa aviat: un de just no resta i un de perdut és `AT_RISK`.
+- No canvia quines rutes es busquen ni l'ordre. Per saber si s'arriba a temps sortint ara, s'envia sense `time` ni `timePreference`.
+- Els valors són a `src/modules/routes/arrival-estimate.constants.ts`.
+
 ### Ruta activa
 
 El mòdul `src/modules/active-route/` segueix la ruta que l'usuari està fent (US #50). Cada usuari en té com a màxim una:

@@ -97,6 +97,23 @@ export class RoutesQueryDto {
   timePreference: TimePreference = TimePreference.DEPART_AT;
 
   @ApiPropertyOptional({
+    format: 'date-time',
+    example: '2026-11-12T09:00:00+01:00',
+    description:
+      'When the user wants to be at the destination, in the same format as ' +
+      '`time`. Each route then says if it gets there on time ' +
+      '(`arrivalEstimate`). It never changes which routes are found nor ' +
+      'their order: to know if the user arrives on time leaving now, send ' +
+      'only this one, without `time` or `timePreference`',
+  })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  @Matches(UTC_OFFSET_PATTERN, {
+    message: 'targetArrival must include a UTC offset',
+  })
+  targetArrival?: string;
+
+  @ApiPropertyOptional({
     enum: StretchMode,
     enumName: 'StretchMode',
     isArray: true,
