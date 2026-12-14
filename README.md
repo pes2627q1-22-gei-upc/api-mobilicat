@@ -339,6 +339,17 @@ node -p "fs.readFileSync('key.json').toString('base64')"
 
 La clau dona accés al projecte de Firebase: no la pugis mai a git i esborra el fitxer quan l'hagis copiat.
 
+### Trajectes programats
+
+El mòdul `src/modules/scheduled-trips/` (US #269) desa el calendari de trajectes de cada usuari. Cadascú només veu i canvia els seus: amb els dels altres respon 404.
+
+- `GET /me/scheduled-trips` els retorna per data d'inici i hora.
+- `POST /me/scheduled-trips` en crea un. `recurrence` és `ONCE` (només el dia `startDate`) o `WEEKLY` (cada setmana els `weekdays`, a partir de `startDate`; en cal almenys un).
+- `PATCH /me/scheduled-trips/{id}` canvia només els camps enviats. Amb `null`, s'esborren `alertMinutesBefore`, `durationMinutes` i `favouriteRouteId`.
+- `DELETE /me/scheduled-trips/{id}` l'esborra.
+
+L'API desa la regla, no els dies: els calcula l'app, que també programa els avisos. Les dates i hores són locals (Europe/Madrid). Si s'esborra la ruta desada d'on ve un trajecte, el trajecte es manté amb `favouriteRouteId` a `null`.
+
 ### Panell d'administració
 
 El mòdul `src/modules/admin/` (US #283) és l'API del panell web de l'app (`/admin`). Totes les rutes porten `@AuthRoles(TRole.ADMIN)`: vegeu [Autenticació](#autenticació) per donar el rol a un compte. Les llistes es paginen amb `page` i `limit` (20 per defecte, fins a 100) i retornen `{ items, total }`.
@@ -454,6 +465,7 @@ src/
     ├── moderation/          # denúncies i comptes bloquejats
     ├── otp/                 # client HTTP d'OpenTripPlanner (GraphQL)
     ├── providers/           # GET /providers (agències)
+    ├── scheduled-trips/     # calendari de trajectes programats (/me/scheduled-trips)
     ├── stops/               # GET /stops (parades, amb filtre per proximitat)
     └── sync/                # tasques programades que copien dades d'OTP a la BD
 test/                        # tests end-to-end

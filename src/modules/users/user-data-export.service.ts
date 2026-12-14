@@ -18,6 +18,7 @@ import { FavouriteLinesService } from '../favourite-lines/favourite-lines.servic
 import { FavouriteRoutesService } from '../favourite-routes/favourite-routes.service';
 import { FavouriteStationsService } from '../favourite-stations/favourite-stations.service';
 import { toAppealResponse } from '../moderation/blocks.service';
+import { ScheduledTripsService } from '../scheduled-trips/scheduled-trips.service';
 import {
   ArrivalReportExportDto,
   AvatarExportDto,
@@ -175,6 +176,7 @@ export class UserDataExportService {
     private readonly favouriteStations: FavouriteStationsService,
     private readonly favouriteLines: FavouriteLinesService,
     private readonly favouriteRoutes: FavouriteRoutesService,
+    private readonly scheduledTrips: ScheduledTripsService,
   ) {}
 
   /** `user` as @AuthUser() gives it: without its password. */
@@ -189,6 +191,7 @@ export class UserDataExportService {
       favouriteStations,
       favouriteLines,
       favouriteRoutes,
+      scheduledTrips,
       incidents,
       votes,
       messages,
@@ -210,6 +213,7 @@ export class UserDataExportService {
       this.favouriteStations.findAll(userId),
       this.favouriteLines.findAll(userId),
       this.favouriteRoutes.findAll(userId),
+      this.scheduledTrips.findAll(userId),
       this.incidentsRepo.find({
         where: { userId },
         order: { createdAt: 'ASC' },
@@ -244,6 +248,7 @@ export class UserDataExportService {
       favouriteStations,
       favouriteLines,
       favouriteRoutes,
+      scheduledTrips,
       incidents: incidents.map(toIncident),
       incidentVotes: votes.map(toIncidentVote),
       chatMessages: messages.map(toChatMessage),

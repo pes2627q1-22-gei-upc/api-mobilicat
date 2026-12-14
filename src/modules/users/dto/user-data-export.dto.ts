@@ -16,6 +16,7 @@ import { UserResponseDto } from '../../auth/dto/user-response.dto';
 import { FavouriteLineResponseDto } from '../../favourite-lines/dto/favourite-line-response.dto';
 import { FavouriteRouteResponseDto } from '../../favourite-routes/dto/favourite-route-response.dto';
 import { FavouriteStationResponseDto } from '../../favourite-stations/dto/favourite-station-response.dto';
+import { ScheduledTripResponseDto } from '../../scheduled-trips/dto/scheduled-trip-response.dto';
 import { BlockAppealResponseDto } from '../../moderation/dto/moderation-status-response.dto';
 
 export class SettingsExportDto {
@@ -270,6 +271,9 @@ export class UserDataExportDto {
 
   @ApiProperty({ type: FavouriteRouteResponseDto, isArray: true })
   favouriteRoutes: FavouriteRouteResponseDto[];
+
+  @ApiProperty({ type: ScheduledTripResponseDto, isArray: true })
+  scheduledTrips: ScheduledTripResponseDto[];
 
   @ApiProperty({
     type: IncidentExportDto,
