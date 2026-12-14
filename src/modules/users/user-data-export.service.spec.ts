@@ -6,6 +6,7 @@ import { ChatMessage } from '../../database/entities/community/chat-message.enti
 import { ContentReport } from '../../database/entities/community/content-report.entity';
 import { IncidentVote } from '../../database/entities/community/incident-vote.entity';
 import { Incident } from '../../database/entities/community/incident.entity';
+import { OccupancyReport } from '../../database/entities/community/occupancy-report.entity';
 import { UserBlock } from '../../database/entities/community/user-block.entity';
 import { DeviceToken } from '../../database/entities/user/device-token.entity';
 import { GoogleCalendarLink } from '../../database/entities/user/google-calendar-link.entity';
@@ -21,6 +22,7 @@ import {
   TIdentityProvider,
   TIncident,
   TIncidentVote,
+  TOccupancyLevel,
   TPlatform,
   TReportReason,
   TReportStatus,
@@ -150,6 +152,18 @@ const arrivalReport = {
   createdAt: CREATED,
 };
 
+const occupancyReport = {
+  reportId: '51b2c3d4-0000-4000-8000-000000000001',
+  userId: USER,
+  routeId: ROUTE,
+  tripSourceId: 'T-1',
+  serviceDate: '2026-11-20',
+  vehicleId: 'V-7',
+  stopId: null,
+  level: TOccupancyLevel.FULL,
+  reportedAt: CREATED,
+};
+
 const report = {
   reportId: '11b2c3d4-0000-4000-8000-000000000001',
   reporterId: USER,
@@ -198,6 +212,7 @@ describe('UserDataExportService', () => {
   const votesRepo = repo();
   const messagesRepo = repo();
   const arrivalReportsRepo = repo();
+  const occupancyReportsRepo = repo();
   const reportsRepo = repo();
   const blocksRepo = repo();
   const googleCalendarLinksRepo = repo();
@@ -217,6 +232,7 @@ describe('UserDataExportService', () => {
     votesRepo.find.mockResolvedValue([vote]);
     messagesRepo.find.mockResolvedValue([message]);
     arrivalReportsRepo.find.mockResolvedValue([arrivalReport]);
+    occupancyReportsRepo.find.mockResolvedValue([occupancyReport]);
     reportsRepo.find.mockResolvedValue([report]);
     blocksRepo.find.mockResolvedValue([block]);
     googleCalendarLinksRepo.findOneBy.mockResolvedValue(googleCalendarLink);
@@ -242,6 +258,10 @@ describe('UserDataExportService', () => {
         {
           provide: getRepositoryToken(ArrivalReport),
           useValue: arrivalReportsRepo,
+        },
+        {
+          provide: getRepositoryToken(OccupancyReport),
+          useValue: occupancyReportsRepo,
         },
         { provide: getRepositoryToken(ContentReport), useValue: reportsRepo },
         { provide: getRepositoryToken(UserBlock), useValue: blocksRepo },
@@ -353,6 +373,18 @@ describe('UserDataExportService', () => {
         status: TArrivalReportStatus.PUBLISHED,
       },
     ]);
+    expect(data.occupancyReports).toEqual([
+      {
+        reportId: occupancyReport.reportId,
+        routeId: ROUTE,
+        tripSourceId: 'T-1',
+        serviceDate: '2026-11-20',
+        vehicleId: 'V-7',
+        stopId: null,
+        level: TOccupancyLevel.FULL,
+        reportedAt: CREATED,
+      },
+    ]);
     expect(data.contentReports).toEqual([
       {
         reportId: report.reportId,
@@ -391,6 +423,7 @@ describe('UserDataExportService', () => {
       votesRepo,
       messagesRepo,
       arrivalReportsRepo,
+      occupancyReportsRepo,
       blocksRepo,
     ]) {
       expect(find).toHaveBeenCalledWith(

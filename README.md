@@ -159,6 +159,7 @@ Dins de Docker, `compose.yml` apunta `OTP_URL` a `http://host.docker.internal:80
 El mòdul `src/modules/delays/` (US #33) desa els retards reals a `delay_history` per preveure els de les sortides sense temps real:
 
 - Cada 2 minuts, `DelayCollectorService` demana a OTP les sortides dels 5 minuts següents dels operadors amb temps real (Renfe, FGC, AMB i TMB). Els operadors només publiquen previsions: com a retard real es pren l'última d'abans que marxi, de 2 minuts abans com a molt.
+- Dels operadors sense temps real, `CommunityDelaysService` hi afegeix els avisos d'arribada dels usuaris (US #37). Quan fa 5 minuts que un viatge no rep avisos en una parada, es compara la mediana de les hores avisades amb l'horari i s'hi desa un sol retard. Cal el mínim d'`ARRIVAL_REPORTS_MIN_REPORTS` avisos, i es descarten els viatges amb avisos ambigus. `in_delay_history` marca els avisos ja tractats.
 - Hi ha una fila per línia, parada, dia de la setmana i franja de 2 hores, amb els últims 30 retards en segons. Així la taula no creix sense límit i la previsió segueix com va la línia ara.
 - No es desen els retards de més d'una hora (són errors del feed) ni les sortides cancel·lades.
 - El retard previst (`DelayPredictionService`) és la mediana dels retards del grup més concret amb 10 sortides o més: mateixa línia, parada, dia i franja; si no, qualsevol dia a la mateixa franja; si no, qualsevol hora. Si no n'hi ha prou, no hi ha previsió.
@@ -179,6 +180,27 @@ Cada ruta de `GET /routes` amb transport públic porta un índex de fiabilitat (
 | `INCIDENTS`       | Alertes de l'operador (20 les greus, 10 la resta i 5 si no diuen quin efecte tenen; les d'altres parades de la línia no compten) i incidències de l'app (15 les oficials o confirmades, 5 la resta) | 40    |
 
 El nivell és `HIGH` a partir de 80, `MEDIUM` a partir de 50 i `LOW` per sota. Sense prou històric, la puntualitat no resta punts i el seu `value` és null. Els valors són a `src/modules/routes/reliability.constants.ts`.
+
+### Ruta activa
+
+El mòdul `src/modules/active-route/` segueix la ruta que l'usuari està fent (US #50). Cada usuari en té com a màxim una:
+
+- `PUT /me/active-route` la inicia, amb els trams de transport públic d'una ruta de `GET /routes`, i substitueix la que hi hagués.
+- `GET /me/active-route` la retorna amb el que l'afecta ara (`affectations`), o 404 si no n'hi ha cap.
+- `DELETE /me/active-route` la finalitza. Una ruta oblidada deixa de seguir-se una hora després de l'arribada prevista.
+
+Cada minut, `ActiveRouteMonitor` mira què afecta els trams que encara no s'han acabat:
+
+| Tipus          | Què es mira                                                                                                          |
+| -------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `CANCELLATION` | El viatge concret que agafa l'usuari s'ha cancel·lat o no para a la seva parada, segons OTP                          |
+| `DELAY`        | El viatge porta més de 5 minuts de retard: a la parada de pujada fins que surt i, després, a la de baixada           |
+| `ALERT`        | Alertes vigents de l'operador a la línia o a les parades on es puja o es baixa                                       |
+| `INCIDENT`     | Incidències actives de l'app a la línia o a les parades del trajecte, sense les descartades ni les del mateix usuari |
+
+El viatge es busca a OTP per la línia, la parada de pujada i l'hora de sortida. Si OTP no respon, es conserva el que havia dit l'última vegada. Com l'històric de retards, compta que l'API és una sola instància.
+
+Quan troba alguna cosa nova, envia una notificació push amb l'afectació més greu i quantes més n'hi ha. El camp `data` porta `type: "ACTIVE_ROUTE_AFFECTED"` i `activeRouteId`. No es notifica el que ja passava en iniciar la ruta, perquè l'app ho mostra en aquell moment, i un retard es torna a notificar si arriba als 15 o als 30 minuts.
 
 ### Geocodificació
 

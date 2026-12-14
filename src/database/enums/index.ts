@@ -1,3 +1,4 @@
+export * from './t-agency-type.enum';
 export * from './t-appeal-status.enum';
 export * from './t-arrival-match-method.enum';
 export * from './t-arrival-report-status.enum';
@@ -7,6 +8,7 @@ export * from './t-identity-provider.enum';
 export * from './t-incident-validation.enum';
 export * from './t-incident.enum';
 export * from './t-incident-vote.enum';
+export * from './t-occupancy-level.enum';
 export * from './t-platform.enum';
 export * from './t-recurrence.enum';
 export * from './t-report-reason.enum';
