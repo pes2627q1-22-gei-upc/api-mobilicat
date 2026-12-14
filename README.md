@@ -178,6 +178,14 @@ Cada ruta de `GET /routes` amb transport públic porta un índex de fiabilitat (
 
 El nivell és `HIGH` a partir de 80, `MEDIUM` a partir de 50 i `LOW` per sota. Sense prou històric, la puntualitat no resta punts i el seu `value` és null. Els valors són a `src/modules/routes/reliability.constants.ts`.
 
+### Ruta activa
+
+El mòdul `src/modules/active-route/` segueix la ruta que l'usuari està fent (US #50). Cada usuari en té com a màxim una:
+
+- `PUT /me/active-route` la inicia, amb els trams de transport públic d'una ruta de `GET /routes`, i substitueix la que hi hagués.
+- `GET /me/active-route` la retorna amb el que l'afecta ara (`affectations`), o 404 si no n'hi ha cap.
+- `DELETE /me/active-route` la finalitza. Una ruta oblidada deixa de seguir-se una hora després de l'arribada prevista.
+
 ### Geocodificació
 
 `/geocoding` (`src/modules/geocoding/`) cerca adreces i llocs a partir d'un text (`/search`, i `/autocomplete` mentre l'usuari escriu) i fa la cerca inversa, de coordenades a adreça o lloc (`/reverse`). Cal haver iniciat sessió (`@Auth()`), i hi ha un límit de peticions per usuari (10 per segon i 300 per minut, `429` si se supera).
