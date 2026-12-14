@@ -10,6 +10,7 @@ import { Incident } from '../../database/entities/community/incident.entity';
 import { OccupancyReport } from '../../database/entities/community/occupancy-report.entity';
 import { UserBlock } from '../../database/entities/community/user-block.entity';
 import { DeviceToken } from '../../database/entities/user/device-token.entity';
+import { GoogleCalendarLink } from '../../database/entities/user/google-calendar-link.entity';
 import { UserAvatar } from '../../database/entities/user/user-avatar.entity';
 import { UserSettings } from '../../database/entities/user/user-settings.entity';
 import { UserSubscription } from '../../database/entities/user/user-subscription.entity';
@@ -28,6 +29,7 @@ import {
   ChatMessageExportDto,
   ContentReportExportDto,
   DeviceExportDto,
+  GoogleCalendarExportDto,
   IncidentExportDto,
   IncidentVoteExportDto,
   LinkedAccountExportDto,
@@ -66,6 +68,11 @@ function toDevice(device: DeviceToken): DeviceExportDto {
     createdAt: device.createdAt,
     lastSeenAt: device.lastSeenAt,
   };
+}
+
+// Without the token: it is a credential to write in their calendar
+function toGoogleCalendar(link: GoogleCalendarLink): GoogleCalendarExportDto {
+  return { account: link.account, connectedAt: link.connectedAt };
 }
 
 function toSubscription(subscription: UserSubscription): SubscriptionExportDto {
@@ -191,6 +198,8 @@ export class UserDataExportService {
     private readonly reportsRepo: Repository<ContentReport>,
     @InjectRepository(UserBlock)
     private readonly blocksRepo: Repository<UserBlock>,
+    @InjectRepository(GoogleCalendarLink)
+    private readonly googleCalendarLinksRepo: Repository<GoogleCalendarLink>,
     private readonly favouriteStations: FavouriteStationsService,
     private readonly favouriteLocations: FavouriteLocationsService,
     private readonly favouriteLines: FavouriteLinesService,
@@ -212,6 +221,7 @@ export class UserDataExportService {
       favouriteLines,
       favouriteRoutes,
       scheduledTrips,
+      googleCalendarLink,
       incidents,
       votes,
       messages,
@@ -236,6 +246,7 @@ export class UserDataExportService {
       this.favouriteLines.findAll(userId),
       this.favouriteRoutes.findAll(userId),
       this.scheduledTrips.findAll(userId),
+      this.googleCalendarLinksRepo.findOneBy({ userId }),
       this.incidentsRepo.find({
         where: { userId },
         order: { createdAt: 'ASC' },
@@ -276,6 +287,8 @@ export class UserDataExportService {
       favouriteLines,
       favouriteRoutes,
       scheduledTrips,
+      googleCalendar:
+        googleCalendarLink && toGoogleCalendar(googleCalendarLink),
       incidents: incidents.map(toIncident),
       incidentVotes: votes.map(toIncidentVote),
       chatMessages: messages.map(toChatMessage),

@@ -28,6 +28,7 @@ import { PathsModule } from './modules/paths/paths.module';
 import { PreferencesModule } from './modules/preferences/preferences.module';
 import { ProvidersModule } from './modules/providers/providers.module';
 import { RoutesModule } from './modules/routes/routes.module';
+import { GoogleCalendarModule } from './modules/google-calendar/google-calendar.module';
 import { ScheduledTripsModule } from './modules/scheduled-trips/scheduled-trips.module';
 import { StationsModule } from './modules/stations/stations.module';
 import { StopsModule } from './modules/stops/stops.module';
@@ -61,6 +62,7 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
     FavouriteStationsModule,
     FavouriteRoutesModule,
     ScheduledTripsModule,
+    GoogleCalendarModule,
     PreferencesModule,
     FavouriteLinesModule,
     FavouriteLocationsModule,

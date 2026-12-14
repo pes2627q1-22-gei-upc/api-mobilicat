@@ -9,6 +9,7 @@ import { UserAvatar } from '../../database/entities/user/user-avatar.entity';
 import { User } from '../../database/entities/user/user.entity';
 import { conflictOf, toUserResponse } from '../auth/auth.service';
 import { UserResponseDto } from '../auth/dto/user-response.dto';
+import { GoogleCalendarService } from '../google-calendar/google-calendar.service';
 import { PublicUserResponseDto } from './dto/public-user-response.dto';
 import { UpdateMeDto } from './dto/update-me.dto';
 
@@ -28,6 +29,7 @@ export class UsersService {
   constructor(
     @InjectRepository(User) private readonly usersRepo: Repository<User>,
     private readonly tokens: TokenService,
+    private readonly googleCalendar: GoogleCalendarService,
   ) {}
 
   /** The profile any signed-in user can see. 404 for a deleted account. */
@@ -88,6 +90,8 @@ export class UsersService {
     // Access tokens stop working already (JwtAuthProvider does not find the
     // user); this stops refreshing them
     await this.tokens.revokeAll(userId);
+    // Nothing left to copy to their calendar
+    await this.googleCalendar.forget(userId);
   }
 }
 

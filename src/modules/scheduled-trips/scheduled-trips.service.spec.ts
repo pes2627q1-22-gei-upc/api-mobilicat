@@ -5,6 +5,7 @@ import { FavouriteRoute } from '../../database/entities/user/favourite-route.ent
 import { ScheduledTrip } from '../../database/entities/user/scheduled-trip.entity';
 import { TimePreference, TRecurrence } from '../../database/enums';
 import { Weekday } from '../favourite-routes/enums/weekday.enum';
+import { GoogleCalendarService } from '../google-calendar/google-calendar.service';
 import type { CreateScheduledTripDto } from './dto/create-scheduled-trip.dto';
 import { ScheduledTripsService } from './scheduled-trips.service';
 
@@ -50,6 +51,8 @@ const stored = (): ScheduledTrip =>
     sunday: false,
     alertMinutesBefore: 10,
     durationMinutes: 35,
+    syncToGoogle: false,
+    googleEventId: null,
   }) as ScheduledTrip;
 
 describe('ScheduledTripsService', () => {
@@ -57,12 +60,14 @@ describe('ScheduledTripsService', () => {
   const manager = { findOne: jest.fn(), save: jest.fn() };
   const tripsRepo = {
     find: jest.fn(),
+    findOneBy: jest.fn(),
     create: jest.fn(),
     save: jest.fn(),
     delete: jest.fn(),
     manager: { transaction: jest.fn() },
   };
   const favouriteRoutesRepo = { existsBy: jest.fn() };
+  const googleCalendar = { sync: jest.fn(), removeEvent: jest.fn() };
 
   beforeEach(async () => {
     jest.resetAllMocks();
@@ -85,6 +90,7 @@ describe('ScheduledTripsService', () => {
           provide: getRepositoryToken(FavouriteRoute),
           useValue: favouriteRoutesRepo,
         },
+        { provide: GoogleCalendarService, useValue: googleCalendar },
       ],
     }).compile();
     service = moduleRef.get(ScheduledTripsService);
@@ -107,6 +113,8 @@ describe('ScheduledTripsService', () => {
         favouriteRouteId: ROUTE,
         alertMinutesBefore: 10,
         durationMinutes: 35,
+        syncToGoogle: false,
+        googleEventId: null,
       },
     ]);
     expect(tripsRepo.find).toHaveBeenCalledWith(
@@ -210,15 +218,54 @@ describe('ScheduledTripsService', () => {
 
   it('answers 404 to a trip that is not of the user', async () => {
     manager.findOne.mockResolvedValue(null);
-    tripsRepo.delete.mockResolvedValue({ affected: 0 });
+    tripsRepo.findOneBy.mockResolvedValue(null);
 
     await expect(service.update(USER, TRIP, {})).rejects.toThrow(
       NotFoundException,
     );
     await expect(service.remove(USER, TRIP)).rejects.toThrow(NotFoundException);
+    expect(tripsRepo.findOneBy).toHaveBeenCalledWith({
+      userId: USER,
+      scheduledTripId: TRIP,
+    });
+    expect(tripsRepo.delete).not.toHaveBeenCalled();
+    expect(googleCalendar.removeEvent).not.toHaveBeenCalled();
+  });
+
+  it('copies a trip to Google once it is saved', async () => {
+    googleCalendar.sync.mockImplementation((trip: ScheduledTrip) => {
+      trip.googleEventId = 'event';
+      return Promise.resolve();
+    });
+
+    const created = await service.create(USER, {
+      ...weekly,
+      syncToGoogle: true,
+    });
+    const updated = await service.update(USER, TRIP, { syncToGoogle: true });
+
+    for (const trip of [created, updated]) {
+      expect(trip).toMatchObject({
+        syncToGoogle: true,
+        googleEventId: 'event',
+      });
+    }
+    expect(googleCalendar.sync).toHaveBeenCalledTimes(2);
+    expect(googleCalendar.sync.mock.invocationCallOrder[1]).toBeGreaterThan(
+      manager.save.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('deletes the event of a deleted trip', async () => {
+    const trip = stored();
+    tripsRepo.findOneBy.mockResolvedValue(trip);
+
+    await service.remove(USER, TRIP);
+
     expect(tripsRepo.delete).toHaveBeenCalledWith({
       userId: USER,
       scheduledTripId: TRIP,
     });
+    expect(googleCalendar.removeEvent).toHaveBeenCalledWith(trip);
   });
 });

@@ -124,6 +124,8 @@ describe('ScheduledTripsController', () => {
   // Fields no request may carry, neither to create nor to edit
   const invalid: [string, object][] = [
     ['a blank name', { name: '  ' }],
+    ['a null syncToGoogle', { syncToGoogle: null }],
+    ['a text syncToGoogle', { syncToGoogle: 'yes' }],
     ['a null name', { name: null }],
     ['a long name', { name: 'a'.repeat(51) }],
     ['an origin without a name', { origin: { lat: 41, lon: 2 } }],

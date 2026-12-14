@@ -12,6 +12,7 @@ import {
   weekdayColumns,
   weekdaysOf,
 } from '../favourite-routes/itinerary.helpers';
+import { GoogleCalendarService } from '../google-calendar/google-calendar.service';
 import { CreateScheduledTripDto } from './dto/create-scheduled-trip.dto';
 import { ScheduledTripResponseDto } from './dto/scheduled-trip-response.dto';
 import { UpdateScheduledTripDto } from './dto/update-scheduled-trip.dto';
@@ -25,6 +26,7 @@ const COPIED_FIELDS = [
   'favouriteRouteId',
   'alertMinutesBefore',
   'durationMinutes',
+  'syncToGoogle',
 ] as const;
 
 @Injectable()
@@ -34,6 +36,7 @@ export class ScheduledTripsService {
     private readonly tripsRepo: Repository<ScheduledTrip>,
     @InjectRepository(FavouriteRoute)
     private readonly favouriteRoutesRepo: Repository<FavouriteRoute>,
+    private readonly googleCalendar: GoogleCalendarService,
   ) {}
 
   async findAll(userId: string): Promise<ScheduledTripResponseDto[]> {
@@ -51,7 +54,9 @@ export class ScheduledTripsService {
     await this.checkFavouriteRoute(userId, dto.favouriteRouteId);
     const trip = this.tripsRepo.create({ userId });
     applyChanges(trip, dto);
-    return toResponse(await this.tripsRepo.save(trip));
+    const saved = await this.tripsRepo.save(trip);
+    await this.googleCalendar.sync(saved);
+    return toResponse(saved);
   }
 
   async update(
@@ -60,7 +65,7 @@ export class ScheduledTripsService {
     dto: UpdateScheduledTripDto,
   ): Promise<ScheduledTripResponseDto> {
     await this.checkFavouriteRoute(userId, dto.favouriteRouteId);
-    return this.tripsRepo.manager.transaction(async (manager) => {
+    const saved = await this.tripsRepo.manager.transaction(async (manager) => {
       // Locked: the weekdays are checked against the recurrence it has now
       const trip = await manager.findOne(ScheduledTrip, {
         where: { userId, scheduledTripId },
@@ -68,16 +73,18 @@ export class ScheduledTripsService {
       });
       if (!trip) throw notFound(scheduledTripId);
       applyChanges(trip, dto);
-      return toResponse(await manager.save(trip));
+      return manager.save(trip);
     });
+    // After the transaction, so that it does not wait for Google
+    await this.googleCalendar.sync(saved);
+    return toResponse(saved);
   }
 
   async remove(userId: string, scheduledTripId: string): Promise<void> {
-    const { affected } = await this.tripsRepo.delete({
-      userId,
-      scheduledTripId,
-    });
-    if (!affected) throw notFound(scheduledTripId);
+    const trip = await this.tripsRepo.findOneBy({ userId, scheduledTripId });
+    if (!trip) throw notFound(scheduledTripId);
+    await this.tripsRepo.delete({ userId, scheduledTripId });
+    await this.googleCalendar.removeEvent(trip);
   }
 
   /** 404 if it is not one of the user's: the FK alone would accept it. */
@@ -145,5 +152,7 @@ function toResponse(trip: ScheduledTrip): ScheduledTripResponseDto {
     favouriteRouteId: trip.favouriteRouteId ?? null,
     alertMinutesBefore: trip.alertMinutesBefore ?? null,
     durationMinutes: trip.durationMinutes ?? null,
+    syncToGoogle: trip.syncToGoogle ?? false,
+    googleEventId: trip.googleEventId ?? null,
   };
 }

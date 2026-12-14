@@ -3,6 +3,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsEnum,
   IsInt,
   IsISO8601,
@@ -14,6 +15,7 @@ import {
   Matches,
   Max,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { FAVOURITE_NAME_MAX_LENGTH } from '../../../common/validation/favourite-fields';
@@ -136,4 +138,15 @@ export class CreateScheduledTripDto {
   @Min(1)
   @Max(MAX_DURATION_MINUTES)
   durationMinutes?: number | null;
+
+  @ApiPropertyOptional({
+    default: false,
+    description:
+      'Copy it to the Google Calendar of the user. Without one connected, ' +
+      'it waits until there is (`PUT /me/google-calendar`)',
+  })
+  // Not @IsOptional(): null is not valid
+  @ValidateIf((dto: CreateScheduledTripDto) => dto.syncToGoogle !== undefined)
+  @IsBoolean()
+  syncToGoogle?: boolean;
 }

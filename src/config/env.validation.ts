@@ -43,6 +43,13 @@ export interface EnvironmentVariables {
    * Without them, Google sign-in stays off.
    */
   GOOGLE_CLIENT_IDS: string[];
+  /** Secret of the first client ID (the Web one). Only for Google Calendar. */
+  GOOGLE_CLIENT_SECRET: string;
+  /**
+   * Encrypts the Google permissions in the database: 32 bytes in hexadecimal.
+   * Without it or the secret, Google Calendar stays off.
+   */
+  GOOGLE_TOKENS_KEY: string;
   /**
    * Key file of the Firebase service account, in base64. Without it, push
    * notifications stay off.
@@ -121,6 +128,14 @@ const serviceAccount = Joi.string()
       '{{#label}} must be the key file of a Firebase service account, in base64',
   });
 
+const tokensKey = Joi.string()
+  .pattern(/^[\da-f]{64}$/i)
+  // Without the value: it is a secret
+  .messages({
+    'string.pattern.base':
+      '{{#label}} must be 32 bytes in hexadecimal (64 characters)',
+  });
+
 export const envValidationSchema = Joi.object<EnvironmentVariables, true>({
   NODE_ENV: Joi.string().valid('development', 'production', 'test').required(),
   PORT: Joi.number().port().default(3000),
@@ -154,6 +169,8 @@ export const envValidationSchema = Joi.object<EnvironmentVariables, true>({
   JWT_ACCESS_EXPIRES_IN: duration.default('15m'),
   JWT_REFRESH_EXPIRES_IN: duration.default('30d'),
   GOOGLE_CLIENT_IDS: JoiWithCsv.array().items(Joi.string()).default([]),
+  GOOGLE_CLIENT_SECRET: Joi.string().allow('').default(''),
+  GOOGLE_TOKENS_KEY: tokensKey.allow('').default(''),
   FIREBASE_SERVICE_ACCOUNT_BASE64: serviceAccount.allow('').default(''),
   RESEND_API_KEY: Joi.string().allow('').default(''),
   EMAIL_FROM: Joi.string().default('MobiliCat <no-reply@mobili.cat>'),

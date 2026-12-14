@@ -116,4 +116,12 @@ export class ScheduledTrip {
   /** Expected length of the trip. */
   @Column('integer', { nullable: true })
   durationMinutes: number | null;
+
+  /** Whether the user wants it in their Google Calendar. */
+  @Column('boolean', { default: false })
+  syncToGoogle: boolean;
+
+  /** Event of Google Calendar. Null until it is written there. */
+  @Column('text', { nullable: true })
+  googleEventId: string | null;
 }

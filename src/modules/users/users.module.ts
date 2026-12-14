@@ -9,6 +9,7 @@ import { Incident } from '../../database/entities/community/incident.entity';
 import { OccupancyReport } from '../../database/entities/community/occupancy-report.entity';
 import { UserBlock } from '../../database/entities/community/user-block.entity';
 import { DeviceToken } from '../../database/entities/user/device-token.entity';
+import { GoogleCalendarLink } from '../../database/entities/user/google-calendar-link.entity';
 import { UserAvatar } from '../../database/entities/user/user-avatar.entity';
 import { UserSettings } from '../../database/entities/user/user-settings.entity';
 import { UserSubscription } from '../../database/entities/user/user-subscription.entity';
@@ -17,6 +18,7 @@ import { FavouriteLinesModule } from '../favourite-lines/favourite-lines.module'
 import { FavouriteLocationsModule } from '../favourite-locations/favourite-locations.module';
 import { FavouriteRoutesModule } from '../favourite-routes/favourite-routes.module';
 import { FavouriteStationsModule } from '../favourite-stations/favourite-stations.module';
+import { GoogleCalendarModule } from '../google-calendar/google-calendar.module';
 import { ScheduledTripsModule } from '../scheduled-trips/scheduled-trips.module';
 import { MeController } from './me.controller';
 import { ReputationService } from './reputation.service';
@@ -33,6 +35,7 @@ import { UsersService } from './users.service';
       UserSettings,
       UserIdentity,
       DeviceToken,
+      GoogleCalendarLink,
       UserSubscription,
       Incident,
       IncidentVote,
@@ -48,6 +51,7 @@ import { UsersService } from './users.service';
     FavouriteLinesModule,
     FavouriteRoutesModule,
     ScheduledTripsModule,
+    GoogleCalendarModule,
   ],
   controllers: [MeController, UsersController],
   providers: [

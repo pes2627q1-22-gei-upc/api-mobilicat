@@ -60,6 +60,18 @@ export class LinkedAccountExportDto {
   subject: string;
 }
 
+export class GoogleCalendarExportDto {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Email of the Google account',
+  })
+  account: string | null;
+
+  @ApiProperty({ format: 'date-time' })
+  connectedAt: Date;
+}
+
 export class DeviceExportDto {
   @ApiProperty({ enum: TPlatform, enumName: 'TPlatform' })
   platform: TPlatform;
@@ -311,6 +323,13 @@ export class UserDataExportDto {
 
   @ApiProperty({ type: ScheduledTripResponseDto, isArray: true })
   scheduledTrips: ScheduledTripResponseDto[];
+
+  @ApiProperty({
+    type: GoogleCalendarExportDto,
+    nullable: true,
+    description: 'Google Calendar connected. Null without one',
+  })
+  googleCalendar: GoogleCalendarExportDto | null;
 
   @ApiProperty({
     type: IncidentExportDto,

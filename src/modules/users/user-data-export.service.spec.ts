@@ -9,6 +9,7 @@ import { Incident } from '../../database/entities/community/incident.entity';
 import { OccupancyReport } from '../../database/entities/community/occupancy-report.entity';
 import { UserBlock } from '../../database/entities/community/user-block.entity';
 import { DeviceToken } from '../../database/entities/user/device-token.entity';
+import { GoogleCalendarLink } from '../../database/entities/user/google-calendar-link.entity';
 import { UserAvatar } from '../../database/entities/user/user-avatar.entity';
 import { UserSettings } from '../../database/entities/user/user-settings.entity';
 import { UserSubscription } from '../../database/entities/user/user-subscription.entity';
@@ -85,6 +86,13 @@ const device = {
   platform: TPlatform.ANDROID,
   createdAt: CREATED,
   lastSeenAt: CREATED,
+};
+
+const googleCalendarLink = {
+  userId: USER,
+  refreshToken: Buffer.from('encrypted'),
+  account: 'marta@gmail.com',
+  connectedAt: CREATED,
 };
 
 const subscription = {
@@ -214,6 +222,7 @@ describe('UserDataExportService', () => {
   const occupancyReportsRepo = repo();
   const reportsRepo = repo();
   const blocksRepo = repo();
+  const googleCalendarLinksRepo = repo();
   const favouriteStations = { findAll: jest.fn() };
   const favouriteLocations = { findAll: jest.fn() };
   const favouriteLines = { findAll: jest.fn() };
@@ -234,6 +243,7 @@ describe('UserDataExportService', () => {
     occupancyReportsRepo.find.mockResolvedValue([occupancyReport]);
     reportsRepo.find.mockResolvedValue([report]);
     blocksRepo.find.mockResolvedValue([block]);
+    googleCalendarLinksRepo.findOneBy.mockResolvedValue(googleCalendarLink);
     favouriteStations.findAll.mockResolvedValue([favouriteStation]);
     favouriteLocations.findAll.mockResolvedValue([favouriteLocation]);
     favouriteLines.findAll.mockResolvedValue([favouriteLine]);
@@ -264,6 +274,10 @@ describe('UserDataExportService', () => {
         },
         { provide: getRepositoryToken(ContentReport), useValue: reportsRepo },
         { provide: getRepositoryToken(UserBlock), useValue: blocksRepo },
+        {
+          provide: getRepositoryToken(GoogleCalendarLink),
+          useValue: googleCalendarLinksRepo,
+        },
         { provide: FavouriteStationsService, useValue: favouriteStations },
         { provide: FavouriteLocationsService, useValue: favouriteLocations },
         { provide: FavouriteLinesService, useValue: favouriteLines },
@@ -322,6 +336,10 @@ describe('UserDataExportService', () => {
     expect(data.favouriteLines).toEqual([favouriteLine]);
     expect(data.favouriteRoutes).toEqual([favouriteRoute]);
     expect(data.scheduledTrips).toEqual([scheduledTrip]);
+    expect(data.googleCalendar).toEqual({
+      account: 'marta@gmail.com',
+      connectedAt: CREATED,
+    });
     expect(data.incidents).toEqual([
       {
         incidentId: incident.incidentId,
@@ -405,6 +423,9 @@ describe('UserDataExportService', () => {
 
     expect(settingsRepo.findOneBy).toHaveBeenCalledWith({ userId: USER });
     expect(avatarsRepo.findOneBy).toHaveBeenCalledWith({ userId: USER });
+    expect(googleCalendarLinksRepo.findOneBy).toHaveBeenCalledWith({
+      userId: USER,
+    });
     for (const { find } of [
       identitiesRepo,
       devicesRepo,
@@ -446,6 +467,14 @@ describe('UserDataExportService', () => {
     expect(data.avatar).toBeNull();
   });
 
+  it('gives a null googleCalendar if it is not connected', async () => {
+    googleCalendarLinksRepo.findOneBy.mockResolvedValue(null);
+
+    const data = await service.export(marta);
+
+    expect(data.googleCalendar).toBeNull();
+  });
+
   it('leaves out passwords and push tokens', async () => {
     const data = await service.export({
       ...martaFields,
@@ -457,5 +486,6 @@ describe('UserDataExportService', () => {
     expect(json).not.toContain('password');
     expect(json).not.toContain('fcm-registration-token');
     expect(json).not.toContain('"token"');
+    expect(json).not.toContain('refreshToken');
   });
 });
