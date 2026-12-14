@@ -79,6 +79,17 @@ describe('RoutesQueryDto', () => {
     );
   });
 
+  it('validates targetArrival like time', async () => {
+    expect(
+      await errorsOf({ ...VALID, targetArrival: '2026-11-12T09:00:00+01:00' }),
+    ).toEqual([]);
+    for (const targetArrival of ['2026-11-12T09:00:00', '09:00', '']) {
+      expect(await errorsOf({ ...VALID, targetArrival })).toEqual([
+        'targetArrival',
+      ]);
+    }
+  });
+
   it('validates timePreference', async () => {
     expect(await errorsOf({ ...VALID, timePreference: 'ARRIVE_BY' })).toEqual(
       [],

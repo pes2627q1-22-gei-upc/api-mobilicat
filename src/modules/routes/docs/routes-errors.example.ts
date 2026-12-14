@@ -50,6 +50,11 @@ export const BAD_REQUEST_EXAMPLES: Record<string, BadRequestExample> = {
     { from: FROM, to: TO, time: '2026-11-12T08:30:00' },
     'time must include a UTC offset',
   ),
+  targetArrivalWithoutOffset: badRequest(
+    'targetArrival without a UTC offset (targetArrival=2026-11-12T09:00:00)',
+    { from: FROM, to: TO, targetArrival: '2026-11-12T09:00:00' },
+    'targetArrival must include a UTC offset',
+  ),
   unknownTimePreference: badRequest(
     'Unknown timePreference (timePreference=NOW)',
     { from: FROM, to: TO, timePreference: 'NOW' },

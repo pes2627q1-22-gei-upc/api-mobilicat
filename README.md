@@ -181,6 +181,29 @@ Cada ruta de `GET /routes` amb transport públic porta un índex de fiabilitat (
 
 El nivell és `HIGH` a partir de 80, `MEDIUM` a partir de 50 i `LOW` per sota. Sense prou històric, la puntualitat no resta punts i el seu `value` és null. Els valors són a `src/modules/routes/reliability.constants.ts`.
 
+### Hora de sortida recomanada
+
+`GET /departure-advice?from=lat,lon&to=lat,lon` (US #28, `src/modules/departure-advice/`) diu a quina hora cal sortir de la ubicació actual per agafar cada un dels pròxims vehicles cap a un destí. Retorna fins a `limit` sortides (3 per defecte, 5 com a màxim), de la primera a l'última:
+
+- `leaveAt` és l'hora de sortida del vehicle (en temps real, si n'hi ha) menys el temps caminant fins a la parada i 1 minut de marge. Si no queda temps per al marge, és l'hora actual.
+- Surt de les rutes de `GET /routes`, només amb transport públic. Si dues rutes comencen amb el mateix vehicle, es queda la que arriba abans.
+- No hi surten els vehicles a què ja no s'arriba. Si no n'hi ha cap, `departures` és buit (200), i si el planificador no respon, `503`.
+- El retard habitual (`expectedDelay`) només informa: no endarrereix `leaveAt`, perquè el vehicle pot passar a l'hora.
+### Arribaré a temps?
+
+Amb `targetArrival` (ISO 8601 amb zona horària), cada ruta de `GET /routes` porta `arrivalEstimate` (US #29), que diu si s'arriba a l'hora:
+
+| `level`   | Quan                                                                          |
+| --------- | ----------------------------------------------------------------------------- |
+| `ON_TIME` | Sobren 5 minuts o més i cap transbord és just                                 |
+| `AT_RISK` | Sobren menys de 5 minuts, o hi ha un transbord amb menys de 2 minuts de marge |
+| `LATE`    | S'arriba tard, o el retard habitual fa perdre un transbord                    |
+
+- L'arribada estimada surt del temps real i, a les línies que no en tenen, del retard habitual. Suposa que no es perd cap transbord.
+- Els transbords a metro compten un grau menys, perquè el següent passa aviat: un de just no resta i un de perdut és `AT_RISK`.
+- No canvia quines rutes es busquen ni l'ordre. Per saber si s'arriba a temps sortint ara, s'envia sense `time` ni `timePreference`.
+- Els valors són a `src/modules/routes/arrival-estimate.constants.ts`.
+
 ### Ruta activa
 
 El mòdul `src/modules/active-route/` segueix la ruta que l'usuari està fent (US #50). Cada usuari en té com a màxim una:
@@ -201,6 +224,17 @@ Cada minut, `ActiveRouteMonitor` mira què afecta els trams que encara no s'han 
 El viatge es busca a OTP per la línia, la parada de pujada i l'hora de sortida. Si OTP no respon, es conserva el que havia dit l'última vegada. Com l'històric de retards, compta que l'API és una sola instància.
 
 Quan troba alguna cosa nova, envia una notificació push amb l'afectació més greu i quantes més n'hi ha. El camp `data` porta `type: "ACTIVE_ROUTE_AFFECTED"` i `activeRouteId`. No es notifica el que ja passava en iniciar la ruta, perquè l'app ho mostra en aquell moment, i un retard es torna a notificar si arriba als 15 o als 30 minuts.
+
+### Recomanacions
+
+El mòdul `src/modules/recommendations/` proposa a cada usuari els trajectes que repeteix (US #30):
+
+- `POST /me/trip-history` (mòdul `src/modules/trip-history/`) desa un trajecte que l'usuari ha cercat (`SEARCHED`) o iniciat (`STARTED`). `GET /routes` no desa res: és l'app qui diu quins trajectes compten. S'esborren al cap de 8 setmanes i quan l'usuari es dona de baixa.
+- `GET /users/me/recommendations` retorna els que toca fer ara, amb la sortida que cal agafar (`suggestion`, o null si no n'hi ha cap).
+
+Un trajecte és un hàbit si té el mateix origen i destí (a 250 m com a màxim), el mateix dia de la setmana i la mateixa franja d'una hora. S'ha d'haver fet almenys 3 dies, 2 per cada dia de la setmana, i la meitat de les setmanes des del primer cop. Es recomana des d'una hora abans de sortir, o dues abans d'arribar. Els valors són a `src/modules/recommendations/recommendations.constants.ts`.
+
+Amb `recommendationsEnabled: false` a `PATCH /me/preferences` no es desa cap trajecte nou ni es recomana res.
 
 ### Geocodificació
 
@@ -243,11 +277,14 @@ node dist/scripts/set-role.js <nickname o email> ADMIN                       # a
 El compte propi és a `/me` (mòdul `src/modules/users/`):
 
 - `GET /me` el retorna, amb la reputació (vegeu més avall). `PATCH /me` canvia només els camps enviats: `nickname`, `email`, `preferredName`, `bio` (fins a 160 caràcters) i `birthDate` (`YYYY-MM-DD`, de l'1-1-1900 fins avui). Amb `null`, la `bio` i la `birthDate` s'esborren. Un `nickname` o un `email` que ja té un altre compte respon 409. Les velocitats (`walkingSpeed`, `bikingSpeed`) també es retornen, però es canvien amb `PATCH /me/preferences`.
+- `GET /me/preferences` i `PATCH /me/preferences` (mòdul `src/modules/preferences/`) són les preferències del compte: idioma, avisos, velocitats i preferències de ruta. Les de ruta es diuen com els paràmetres de `GET /routes` (`routingPreference`, `transitModes` i `wheelchair`), i `useOwnBike` i `useBikeShare` diuen si a `modes` hi va `BIKE` i `BIKE_SHARE`. `GET /routes` és públic i no les llegeix: l'app les envia a cada cerca.
 - `PUT /me/avatar` desa la foto de perfil. El cos és la imatge mateixa, no un formulari, amb `Content-Type` `image/jpeg`, `image/png` o `image/webp` i fins a 1 MiB. L'API en comprova els primers bytes: si no és una imatge d'aquest tipus respon 400, si és un altre tipus 415 i si és massa gran 413. `DELETE /me/avatar` l'esborra. Qualsevol usuari identificat la veu a `GET /users/{userId}/avatar` (404 si no en té). Es guarda a `user_avatars` i no a `users`, perquè carregar un usuari no llegeixi mai la imatge.
-- `DELETE /me` el dona de baixa. És un soft delete (`users.deleted_at`): esborra les identitats externes, els device tokens i la foto, revoca els refresh tokens i deixa lliures el `nickname` i l'`email`.
+- `DELETE /me` el dona de baixa. És un soft delete (`users.deleted_at`): esborra les identitats externes, els device tokens, la foto i l'historial de trajectes, revoca els refresh tokens i deixa lliures el `nickname` i l'`email`.
 - `GET /me/export-data` retorna en JSON totes les seves dades personals, amb la foto en base64 i sense contrasenyes ni tokens.
 
 La reputació (`reputation`, a `GET /me` i `PATCH /me`) surt dels vots que han rebut les incidències de l'usuari: 2 punts per cada vot útil i -1 per cada vot no útil, mai per sota de 0. Els vots de les incidències que un administrador ha descartat no compten. Els valors són a `src/modules/users/users.constants.ts`. No es desa enlloc: es calcula a cada petició.
+
+També suma 1 punt per cada report d'arribada validat (US #261, #348), fins a 5 per dia de servei. Un report es valida quan 2 persones han reportat el mateix vehicle a la mateixa parada: s'entén que és el mateix si cada avís arriba com a molt 3 minuts després de l'anterior (`SAME_BUS_WINDOW_MS`). Si algun dels avisos és ambigu, no es valida cap. Que ningú confirmi un report no resta punts. `arrivalReportsValidated` és el total de validats. No té a veure amb `ARRIVAL_REPORTS_MIN_REPORTS`, que diu quan es publica un avís.
 
 Els vots es fan amb `PUT /incidents/{incidentId}/vote` (`{"vote": "USEFUL"}` o `"NOT_USEFUL"`; tornar a votar canvia el vot) i es treuen amb `DELETE` a la mateixa ruta. Totes dues responen el recompte nou (`useful`, `notUseful`, `myVote`), que també és al camp `votes` de cada incidència. No es poden votar ni les incidències pròpies ni les oficials (403).
 
@@ -505,9 +542,11 @@ src/
     ├── moderation/          # denúncies i comptes bloquejats
     ├── otp/                 # client HTTP d'OpenTripPlanner (GraphQL)
     ├── providers/           # GET /providers (agències)
+    ├── recommendations/     # trajectes habituals recomanats (/users/me/recommendations)
     ├── scheduled-trips/     # calendari de trajectes programats (/me/scheduled-trips)
     ├── stops/               # GET /stops (parades, amb filtre per proximitat)
-    └── sync/                # tasques programades que copien dades d'OTP a la BD
+    ├── sync/                # tasques programades que copien dades d'OTP a la BD
+    └── trip-history/        # trajectes cercats i iniciats (POST /me/trip-history)
 test/                        # tests end-to-end
 Dockerfile                   # imatges development, build i production
 compose.yml                  # entorn de desenvolupament

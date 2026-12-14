@@ -19,6 +19,7 @@ import {
   TArrivalMatchMethod,
   TArrivalReportStatus,
   TDataSource,
+  TFrequentPlace,
   TIdentityProvider,
   TIncident,
   TIncidentVote,
@@ -27,12 +28,17 @@ import {
   TReportReason,
   TReportStatus,
   TReportTarget,
+  TimePreference,
   TSubscription,
+  TTripKind,
 } from '../../database/enums';
 import { FavouriteLinesService } from '../favourite-lines/favourite-lines.service';
 import { FavouriteRoutesService } from '../favourite-routes/favourite-routes.service';
 import { FavouriteLocationsService } from '../favourite-locations/favourite-locations.service';
+import { AllowedTransitMode } from '../routes/enums/allowed-transit-mode.enum';
+import { RoutingPreference } from '../routes/enums/routing-preference.enum';
 import { ScheduledTripsService } from '../scheduled-trips/scheduled-trips.service';
+import { TripHistoryService } from '../trip-history/trip-history.service';
 import { FavouriteStationsService } from '../favourite-stations/favourite-stations.service';
 import { UserDataExportService } from './user-data-export.service';
 
@@ -65,6 +71,26 @@ const settings = {
   notifyIncidents: false,
   notifyDeparture: true,
   departureNotice: 5,
+  recommendationsEnabled: true,
+  routingPreference: RoutingPreference.LESS_WALKING,
+  transitModes: [AllowedTransitMode.BUS, AllowedTransitMode.TRAM],
+  wheelchair: true,
+  useOwnBike: false,
+  useBikeShare: true,
+};
+
+const tripRecord = {
+  kind: TTripKind.SEARCHED,
+  originName: 'Casa',
+  originLat: 41.387,
+  originLon: 2.17,
+  destinationName: 'Feina',
+  destinationType: TFrequentPlace.WORK,
+  destinationLat: 41.4,
+  destinationLon: 2.19,
+  timeMode: TimePreference.DEPART_AT,
+  plannedAt: CREATED,
+  createdAt: CREATED,
 };
 
 const avatar = {
@@ -228,6 +254,7 @@ describe('UserDataExportService', () => {
   const favouriteLines = { findAll: jest.fn() };
   const favouriteRoutes = { findAll: jest.fn() };
   const scheduledTrips = { findAll: jest.fn() };
+  const tripHistory = { findAll: jest.fn() };
 
   beforeEach(async () => {
     jest.resetAllMocks();
@@ -249,6 +276,7 @@ describe('UserDataExportService', () => {
     favouriteLines.findAll.mockResolvedValue([favouriteLine]);
     favouriteRoutes.findAll.mockResolvedValue([favouriteRoute]);
     scheduledTrips.findAll.mockResolvedValue([scheduledTrip]);
+    tripHistory.findAll.mockResolvedValue([{ userId: USER, ...tripRecord }]);
 
     const moduleRef = await Test.createTestingModule({
       providers: [
@@ -283,6 +311,7 @@ describe('UserDataExportService', () => {
         { provide: FavouriteLinesService, useValue: favouriteLines },
         { provide: FavouriteRoutesService, useValue: favouriteRoutes },
         { provide: ScheduledTripsService, useValue: scheduledTrips },
+        { provide: TripHistoryService, useValue: tripHistory },
       ],
     }).compile();
 
@@ -315,6 +344,12 @@ describe('UserDataExportService', () => {
       notifyIncidents: false,
       notifyDeparture: true,
       departureNotice: 5,
+      recommendationsEnabled: true,
+      routingPreference: RoutingPreference.LESS_WALKING,
+      transitModes: [AllowedTransitMode.BUS, AllowedTransitMode.TRAM],
+      wheelchair: true,
+      useOwnBike: false,
+      useBikeShare: true,
     });
     expect(data.linkedAccounts).toEqual([
       { provider: TIdentityProvider.GOOGLE, subject: '1234567890' },
@@ -336,6 +371,7 @@ describe('UserDataExportService', () => {
     expect(data.favouriteLines).toEqual([favouriteLine]);
     expect(data.favouriteRoutes).toEqual([favouriteRoute]);
     expect(data.scheduledTrips).toEqual([scheduledTrip]);
+    expect(data.tripHistory).toEqual([tripRecord]);
     expect(data.googleCalendar).toEqual({
       account: 'marta@gmail.com',
       connectedAt: CREATED,

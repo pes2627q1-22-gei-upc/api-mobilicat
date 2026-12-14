@@ -5,6 +5,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { IsNull, QueryFailedError } from 'typeorm';
 import { UserIdentity } from '../../database/entities/auth/user-identity.entity';
 import { DeviceToken } from '../../database/entities/user/device-token.entity';
+import { TripRecord } from '../../database/entities/user/trip-record.entity';
 import { UserAvatar } from '../../database/entities/user/user-avatar.entity';
 import { User } from '../../database/entities/user/user.entity';
 import { GoogleCalendarService } from '../google-calendar/google-calendar.service';
@@ -212,7 +213,7 @@ describe('UsersService', () => {
   });
 
   describe('remove', () => {
-    it('soft deletes the user and drops its identities, devices and picture', async () => {
+    it('soft deletes the user and drops its identities, devices, picture and trips', async () => {
       await service.remove(marta.userId);
 
       expect(usersRepo.manager.transaction).toHaveBeenCalledTimes(1);
@@ -226,6 +227,9 @@ describe('UsersService', () => {
         userId: marta.userId,
       });
       expect(txManager.delete).toHaveBeenCalledWith(UserAvatar, {
+        userId: marta.userId,
+      });
+      expect(txManager.delete).toHaveBeenCalledWith(TripRecord, {
         userId: marta.userId,
       });
     });

@@ -14,6 +14,8 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import type { User } from '../../database/entities/user/user.entity';
+import { AllowedTransitMode } from '../routes/enums/allowed-transit-mode.enum';
+import { RoutingPreference } from '../routes/enums/routing-preference.enum';
 import { Language } from './enums/language.enum';
 import { PreferencesController } from './preferences.controller';
 import { PreferencesService } from './preferences.service';
@@ -29,8 +31,14 @@ const preferences = {
   notifyIncidents: true,
   notifyDeparture: true,
   departureNotice: 10,
+  recommendationsEnabled: true,
   walkingSpeed: 1.4,
   bikingSpeed: 4.5,
+  routingPreference: RoutingPreference.LESS_WALKING,
+  transitModes: [AllowedTransitMode.BUS, AllowedTransitMode.TRAM],
+  wheelchair: true,
+  useOwnBike: false,
+  useBikeShare: true,
 };
 
 @Injectable()
@@ -126,6 +134,20 @@ describe('PreferencesController', () => {
     expect(service.update).toHaveBeenCalledWith(marta.userId, {
       notifyIncidents: false,
     });
+  });
+
+  it('updates the route preferences of the caller', async () => {
+    service.update.mockResolvedValue(preferences);
+    const body = {
+      routingPreference: 'LESS_WALKING',
+      transitModes: ['BUS', 'TRAM'],
+      wheelchair: true,
+      useOwnBike: false,
+      useBikeShare: true,
+    };
+
+    await http().patch('/me/preferences').set(auth()).send(body).expect(200);
+    expect(service.update).toHaveBeenCalledWith(marta.userId, body);
   });
 
   it('answers 400 to an invalid body', async () => {

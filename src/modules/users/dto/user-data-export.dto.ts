@@ -2,6 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import {
   TArrivalReportStatus,
   TDataSource,
+  TFrequentPlace,
   TIdentityProvider,
   TIncident,
   TIncidentValidation,
@@ -11,13 +12,17 @@ import {
   TReportReason,
   TReportStatus,
   TReportTarget,
+  TimePreference,
   TSubscription,
+  TTripKind,
 } from '../../../database/enums';
 import { UserResponseDto } from '../../auth/dto/user-response.dto';
 import { FavouriteLineResponseDto } from '../../favourite-lines/dto/favourite-line-response.dto';
 import { FavouriteLocationResponseDto } from '../../favourite-locations/dto/favourite-location-response.dto';
 import { FavouriteRouteResponseDto } from '../../favourite-routes/dto/favourite-route-response.dto';
 import { FavouriteStationResponseDto } from '../../favourite-stations/dto/favourite-station-response.dto';
+import { AllowedTransitMode } from '../../routes/enums/allowed-transit-mode.enum';
+import { RoutingPreference } from '../../routes/enums/routing-preference.enum';
 import { ScheduledTripResponseDto } from '../../scheduled-trips/dto/scheduled-trip-response.dto';
 import { BlockAppealResponseDto } from '../../moderation/dto/moderation-status-response.dto';
 
@@ -39,6 +44,63 @@ export class SettingsExportDto {
     description: 'Minutes before departure to notify',
   })
   departureNotice: number;
+
+  @ApiProperty()
+  recommendationsEnabled: boolean;
+
+  @ApiProperty({ enum: RoutingPreference, enumName: 'RoutingPreference' })
+  routingPreference: RoutingPreference;
+
+  @ApiProperty({
+    enum: AllowedTransitMode,
+    enumName: 'AllowedTransitMode',
+    isArray: true,
+  })
+  transitModes: AllowedTransitMode[];
+
+  @ApiProperty()
+  wheelchair: boolean;
+
+  @ApiProperty()
+  useOwnBike: boolean;
+
+  @ApiProperty()
+  useBikeShare: boolean;
+}
+
+export class TripRecordExportDto {
+  @ApiProperty({ enum: TTripKind, enumName: 'TripKind' })
+  kind: TTripKind;
+
+  @ApiProperty({ example: 'Casa' })
+  originName: string;
+
+  @ApiProperty()
+  originLat: number;
+
+  @ApiProperty()
+  originLon: number;
+
+  @ApiProperty({ example: 'Feina' })
+  destinationName: string;
+
+  @ApiProperty({ enum: TFrequentPlace, enumName: 'FrequentPlaceType' })
+  destinationType: TFrequentPlace;
+
+  @ApiProperty()
+  destinationLat: number;
+
+  @ApiProperty()
+  destinationLon: number;
+
+  @ApiProperty({ enum: TimePreference, enumName: 'TimePreference' })
+  timeMode: TimePreference;
+
+  @ApiProperty({ format: 'date-time' })
+  plannedAt: Date;
+
+  @ApiProperty({ format: 'date-time' })
+  createdAt: Date;
 }
 
 export class AvatarExportDto {
@@ -323,6 +385,13 @@ export class UserDataExportDto {
 
   @ApiProperty({ type: ScheduledTripResponseDto, isArray: true })
   scheduledTrips: ScheduledTripResponseDto[];
+
+  @ApiProperty({
+    type: TripRecordExportDto,
+    isArray: true,
+    description: 'Trips the user searched or started in the last weeks',
+  })
+  tripHistory: TripRecordExportDto[];
 
   @ApiProperty({
     type: GoogleCalendarExportDto,
