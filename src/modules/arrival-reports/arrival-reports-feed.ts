@@ -22,7 +22,12 @@ const toSeconds = (date: Date): number => Math.floor(date.getTime() / 1000);
  * - late, it shortens the wait to leave at the scheduled departure;
  * - after the scheduled departure, it leaves as soon as it arrives.
  */
-export function expectedDeparture(call: ReportedCall): Date {
+export function expectedDeparture(
+  call: Pick<
+    ReportedCall,
+    'scheduledAt' | 'scheduledDepartureAt' | 'observedAt'
+  >,
+): Date {
   const observed = call.observedAt.getTime();
   const scheduledWait =
     call.scheduledDepartureAt.getTime() - call.scheduledAt.getTime();
