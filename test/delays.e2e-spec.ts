@@ -8,12 +8,14 @@ import { DataSource } from 'typeorm';
 import { setupApp } from '../src/common/setup-app';
 import { validateEnv } from '../src/config/env.validation';
 import { DatabaseModule } from '../src/database/database.module';
+import { ArrivalReport } from '../src/database/entities/community/arrival-report.entity';
 import { Agency } from '../src/database/entities/gtfs/agency.entity';
 import { DelayHistory } from '../src/database/entities/gtfs/delay-history.entity';
 import { Route } from '../src/database/entities/gtfs/route.entity';
 import { StopRoute } from '../src/database/entities/gtfs/stop-route.entity';
 import { Stop } from '../src/database/entities/gtfs/stop.entity';
-import { TRoute } from '../src/database/enums';
+import { TArrivalMatchMethod, TRoute } from '../src/database/enums';
+import { CommunityDelaysService } from '../src/modules/delays/community-delays.service';
 import { DelayHistoryService } from '../src/modules/delays/delay-history.service';
 import type { LinePunctualityResponseDto } from '../src/modules/delays/dto/line-punctuality-response.dto';
 import { DelaysModule } from '../src/modules/delays/delays.module';
@@ -129,6 +131,48 @@ describe('Delays (e2e)', () => {
     });
     const tuesday = await ask('2026-12-15T09:30:00+01:00').expect(200);
     expect(tuesday.body).toMatchObject({ expectedDelay: { basis: 'TIME' } });
+  });
+
+  it('adds each reported call once, when it gets no more reports', async () => {
+    const community = app.get(CommunityDelaysService);
+    // A Saturday, far ahead so that a running API does not take the reports
+    const scheduled = Date.parse('2099-12-12T17:00:00Z');
+    const report = (
+      tripSourceId: string,
+      seconds: number[],
+      isAmbiguous = false,
+    ) =>
+      db.getRepository(ArrivalReport).insert(
+        seconds.map((offset) => ({
+          routeId,
+          stopId,
+          tripSourceId,
+          serviceDate: '2099-12-12',
+          stopSequence: 4,
+          scheduledAt: new Date(scheduled),
+          scheduledDepartureAt: new Date(scheduled),
+          observedAt: new Date(scheduled + offset * 1000),
+          matchMethod: TArrivalMatchMethod.TIME,
+          isAmbiguous,
+        })),
+      );
+    const saved = () =>
+      db.getRepository(DelayHistory).findOneBy({ routeId, weekday: 6 });
+
+    await report('T1', [100, 140, 900]);
+    await report('T2', [200], true);
+    // The last report of T1 is 4 minutes old; T2 is left out
+    await community.addSettled(new Date(scheduled + (900 + 240) * 1000));
+    expect(await saved()).toBeNull();
+
+    await community.addSettled(new Date(scheduled + (900 + 301) * 1000));
+    await community.addSettled(new Date(scheduled + (900 + 600) * 1000));
+    expect(await saved()).toMatchObject({ timeBand: 9, delays: [140] });
+    expect(
+      await db
+        .getRepository(ArrivalReport)
+        .countBy({ routeId, inDelayHistory: false }),
+    ).toBe(0);
   });
 
   it('answers the percentage on time of each day with enough data', async () => {

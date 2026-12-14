@@ -63,7 +63,7 @@ export const toExpectedDelay = ({
   basis,
 });
 
-/** Predicts delays from the history that DelayCollectorService saves. */
+/** Predicts delays from the history of real delays. */
 @Injectable()
 export class DelayPredictionService {
   constructor(

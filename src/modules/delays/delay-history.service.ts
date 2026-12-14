@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { type EntityManager, Repository } from 'typeorm';
 import { DelayHistory } from '../../database/entities/gtfs/delay-history.entity';
 import { MAX_DELAYS_PER_SLOT } from './delays.constants';
 import { toTimeSlot } from './helpers/time-slot.helper';
@@ -43,8 +43,14 @@ export class DelayHistoryService {
     private readonly historyRepo: Repository<DelayHistory>,
   ) {}
 
-  /** Adds the delays to their slots, which keep only the latest ones. */
-  async append(observed: ObservedDelay[]): Promise<void> {
+  /**
+   * Adds the delays to their slots, which keep only the latest ones. Pass
+   * `manager` to do it in its transaction.
+   */
+  async append(
+    observed: ObservedDelay[],
+    manager?: EntityManager,
+  ): Promise<void> {
     if (observed.length === 0) return;
 
     const slots = new Map<
@@ -70,7 +76,7 @@ export class DelayHistoryService {
       slot.delays.push(delaySeconds);
       slots.set(key, slot);
     }
-    await this.historyRepo.query(APPEND_QUERY, [
+    await (manager ?? this.historyRepo).query(APPEND_QUERY, [
       JSON.stringify([...slots.values()]),
       MAX_DELAYS_PER_SLOT,
     ]);
