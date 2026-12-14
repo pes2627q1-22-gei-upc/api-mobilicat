@@ -4,6 +4,10 @@ import type { Route } from '../../database/entities/gtfs/route.entity';
 import type { Stop } from '../../database/entities/gtfs/stop.entity';
 import type { ActiveRoute } from '../../database/entities/user/active-route.entity';
 import { ActiveRouteService } from './active-route.service';
+import type {
+  AffectationDetector,
+  FollowedRoute,
+} from './affectation-detector.service';
 
 const NOW = new Date('2026-12-14T10:00:00Z');
 const agency = { otpFeedId: 'tmb' };
@@ -31,15 +35,20 @@ describe('ActiveRouteService', () => {
   };
   const routes = { find: jest.fn() };
   const stops = { find: jest.fn() };
+  const detect = jest.fn();
   const service = new ActiveRouteService(
     activeRoutes as unknown as Repository<ActiveRoute>,
     routes as unknown as Repository<Route>,
     stops as unknown as Repository<Stop>,
+    { detect } as unknown as AffectationDetector,
   );
 
   beforeEach(() => {
     jest.resetAllMocks();
     jest.useFakeTimers({ now: NOW });
+    detect.mockImplementation((routes: FollowedRoute[]) =>
+      Promise.resolve(routes),
+    );
     routes.find.mockResolvedValue([{ routeId: 'l3', sourceId: '1.3', agency }]);
     stops.find.mockResolvedValue([
       { locationId: 'sants', sourceId: '1.1', agency },

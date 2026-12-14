@@ -186,6 +186,17 @@ El mòdul `src/modules/active-route/` segueix la ruta que l'usuari està fent (U
 - `GET /me/active-route` la retorna amb el que l'afecta ara (`affectations`), o 404 si no n'hi ha cap.
 - `DELETE /me/active-route` la finalitza. Una ruta oblidada deixa de seguir-se una hora després de l'arribada prevista.
 
+Cada minut, `ActiveRouteMonitor` mira què afecta els trams que encara no s'han acabat:
+
+| Tipus          | Què es mira                                                                                                          |
+| -------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `CANCELLATION` | El viatge concret que agafa l'usuari s'ha cancel·lat o no para a la seva parada, segons OTP                          |
+| `DELAY`        | El viatge porta més de 5 minuts de retard: a la parada de pujada fins que surt i, després, a la de baixada           |
+| `ALERT`        | Alertes vigents de l'operador a la línia o a les parades on es puja o es baixa                                       |
+| `INCIDENT`     | Incidències actives de l'app a la línia o a les parades del trajecte, sense les descartades ni les del mateix usuari |
+
+El viatge es busca a OTP per la línia, la parada de pujada i l'hora de sortida. Si OTP no respon, es conserva el que havia dit l'última vegada. Com l'històric de retards, compta que l'API és una sola instància.
+
 ### Geocodificació
 
 `/geocoding` (`src/modules/geocoding/`) cerca adreces i llocs a partir d'un text (`/search`, i `/autocomplete` mentre l'usuari escriu) i fa la cerca inversa, de coordenades a adreça o lloc (`/reverse`). Cal haver iniciat sessió (`@Auth()`), i hi ha un límit de peticions per usuari (10 per segon i 300 per minut, `429` si se supera).

@@ -11,6 +11,7 @@ import { Stop } from '../../database/entities/gtfs/stop.entity';
 import { ActiveRoute } from '../../database/entities/user/active-route.entity';
 import { toOtpId } from '../otp/otp-id.helper';
 import { GRACE_MS, MAX_DURATION_MS } from './active-route.constants';
+import { AffectationDetector } from './affectation-detector.service';
 import type { ActiveRouteResponseDto } from './dto/active-route-response.dto';
 import type {
   ActiveStretchDto,
@@ -26,6 +27,7 @@ export class ActiveRouteService {
     private readonly activeRoutesRepo: Repository<ActiveRoute>,
     @InjectRepository(Route) private readonly routesRepo: Repository<Route>,
     @InjectRepository(Stop) private readonly stopsRepo: Repository<Stop>,
+    private readonly detector: AffectationDetector,
   ) {}
 
   async start(
@@ -41,7 +43,7 @@ export class ActiveRouteService {
       throw new BadRequestException('endsAt can be at most 24 h from now');
     }
 
-    const route = {
+    const planned = {
       activeRouteId: randomUUID(),
       userId,
       destinationName: dto.destinationName,
@@ -51,6 +53,7 @@ export class ActiveRouteService {
       startedAt: now,
       endsAt,
     };
+    const [route] = await this.detector.detect([planned], now);
     await this.activeRoutesRepo.upsert(route, ['userId']);
     return toResponse(route);
   }
