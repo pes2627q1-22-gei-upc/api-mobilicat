@@ -8,6 +8,7 @@ export const PLAN_CONNECTION_QUERY = `
     $destination: PlanLabeledLocationInput!
     $dateTime: PlanDateTimeInput!
     $modes: PlanModesInput!
+    $preferences: PlanPreferencesInput
     $first: Int!
   ) {
     planConnection(
@@ -15,6 +16,7 @@ export const PLAN_CONNECTION_QUERY = `
       destination: $destination
       dateTime: $dateTime
       modes: $modes
+      preferences: $preferences
       first: $first
     ) {
       edges {

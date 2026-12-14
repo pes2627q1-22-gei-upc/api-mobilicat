@@ -151,6 +151,44 @@ describe('RoutesService', () => {
     ]);
   });
 
+  it('follows routingPreference before cutting to limit', async () => {
+    // The metro arrives first, the car walks nothing but arrives last
+    planRoutes.mockImplementation((request: OtpPlanRequest) =>
+      Promise.resolve(
+        request.modes.direct?.[0] === 'CAR'
+          ? [
+              {
+                legs: [
+                  leg({
+                    mode: 'CAR',
+                    end: {
+                      scheduledTime: '2026-11-19T17:30:00+01:00',
+                      estimated: null,
+                    },
+                  }),
+                ],
+              },
+            ]
+          : [METRO_ITINERARY, walkUntil('16:45')],
+      ),
+    );
+    const modes = 'WALK,PUBLIC_TRANSPORT,CAR';
+    const firstMode = async (routingPreference?: string) => {
+      const { routes } = await service.plan(
+        queryOf({
+          modes,
+          limit: '1',
+          ...(routingPreference ? { routingPreference } : {}),
+        }),
+      );
+      expect(routes).toHaveLength(1);
+      return routes[0].stretches.map((stretch) => stretch.mode);
+    };
+
+    expect(await firstMode()).toContain(StretchMode.PUBLIC_TRANSPORT);
+    expect(await firstMode('LESS_WALKING')).toEqual([StretchMode.CAR]);
+  });
+
   it('drops walk only routes when WALK was not asked for', async () => {
     planRoutes.mockResolvedValue([walkUntil('16:10'), METRO_ITINERARY]);
 

@@ -1,6 +1,9 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { TimePreference } from '../../../database/enums';
+import { validateQuery } from '../../../common/validation/validate-query.testing';
+import { AllowedTransitMode } from '../enums/allowed-transit-mode.enum';
+import { RoutingPreference } from '../enums/routing-preference.enum';
 import { StretchMode } from '../enums/stretch-mode.enum';
 import { RoutesQueryDto } from './routes-query.dto';
 
@@ -22,6 +25,9 @@ describe('RoutesQueryDto', () => {
     expect(dto.timePreference).toBe(TimePreference.DEPART_AT);
     expect(dto.modes).toEqual([StretchMode.WALK, StretchMode.PUBLIC_TRANSPORT]);
     expect(dto.limit).toBe(3);
+    expect(dto.routingPreference).toBe(RoutingPreference.FASTEST);
+    expect(dto.transitModes).toBeUndefined();
+    expect(dto.wheelchair).toBe(false);
   });
 
   it('requires from and to', async () => {
@@ -101,4 +107,78 @@ describe('RoutesQueryDto', () => {
     const modes = Object.values(StretchMode).join(',');
     expect(await errorsOf({ ...VALID, modes })).toEqual([]);
   });
+
+  it('keeps the preferences the app sends through the global pipe', async () => {
+    const { value } = await validateQuery(RoutesQueryDto, {
+      ...VALID,
+      routingPreference: 'FEWEST_TRANSFERS',
+      transitModes: 'SUBWAY,RAIL',
+      wheelchair: 'true',
+    });
+
+    expect(value).toMatchObject({
+      routingPreference: RoutingPreference.FEWEST_TRANSFERS,
+      transitModes: [AllowedTransitMode.SUBWAY, AllowedTransitMode.RAIL],
+      wheelchair: true,
+    });
+  });
+
+  it.each(['FASTEST', 'FEWEST_TRANSFERS', 'LESS_WALKING'])(
+    'accepts routingPreference %p',
+    async (routingPreference) => {
+      expect(await errorsOf({ ...VALID, routingPreference })).toEqual([]);
+    },
+  );
+
+  it.each(['', 'CHEAPEST', 'fastest'])(
+    'rejects routingPreference %p',
+    async (routingPreference) => {
+      expect(await errorsOf({ ...VALID, routingPreference })).toEqual([
+        'routingPreference',
+      ]);
+    },
+  );
+
+  it('parses transitModes as a comma list or as repeated values', async () => {
+    const all = 'SUBWAY,BUS,RAIL,TRAM,FUNICULAR,FERRY';
+    const list = plainToInstance(RoutesQueryDto, {
+      ...VALID,
+      transitModes: all,
+    });
+    const repeated = plainToInstance(RoutesQueryDto, {
+      ...VALID,
+      transitModes: ['BUS', 'TRAM'],
+    });
+
+    expect(await validate(list)).toHaveLength(0);
+    expect(list.transitModes).toEqual(all.split(','));
+    expect(repeated.transitModes).toEqual(['BUS', 'TRAM']);
+  });
+
+  it.each(['', ',', 'BUS,BUS', 'BUS,WALK', 'TROLLEYBUS'])(
+    'rejects transitModes %p',
+    async (transitModes) => {
+      expect(await errorsOf({ ...VALID, transitModes })).toEqual([
+        'transitModes',
+      ]);
+    },
+  );
+
+  it.each([
+    ['true', true],
+    ['false', false],
+  ])('reads wheelchair=%s as %p', async (wheelchair, expected) => {
+    const { value } = await validateQuery(RoutesQueryDto, {
+      ...VALID,
+      wheelchair,
+    });
+    expect(value?.wheelchair).toBe(expected);
+  });
+
+  it.each(['', '1', 'yes', 'TRUE'])(
+    'rejects wheelchair %p',
+    async (wheelchair) => {
+      expect(await errorsOf({ ...VALID, wheelchair })).toEqual(['wheelchair']);
+    },
+  );
 });

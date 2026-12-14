@@ -200,6 +200,28 @@ describe('OtpService', () => {
       });
     });
 
+    it('sends the preferences, and none when there are not any', async () => {
+      const preferences = {
+        transit: { transfer: { cost: 600 } },
+        accessibility: { wheelchair: { enabled: true } },
+      };
+      post.mockReturnValue(
+        of({ data: { data: { planConnection: { edges: [] } } } }),
+      );
+
+      await service.planRoutes({ ...request, preferences });
+      await service.planRoutes(request);
+
+      const [withThem, without] = post.mock.calls.map(
+        ([, body]) => JSON.parse(JSON.stringify(body)).variables,
+      );
+      expect(withThem.preferences).toEqual(preferences);
+      expect(without).not.toHaveProperty('preferences');
+      expect(post.mock.calls[0][1].query).toContain(
+        'preferences: $preferences',
+      );
+    });
+
     it('returns no itineraries when OTP finds none', async () => {
       post.mockReturnValue(
         of({ data: { data: { planConnection: { edges: [] } } } }),

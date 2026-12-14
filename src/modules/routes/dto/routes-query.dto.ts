@@ -1,8 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
+import { Transform, type TransformFnParams, Type } from 'class-transformer';
 import {
   ArrayNotEmpty,
   ArrayUnique,
+  IsBoolean,
   IsEnum,
   IsInt,
   IsISO8601,
@@ -12,8 +13,12 @@ import {
   Min,
 } from 'class-validator';
 import { TimePreference } from '../../../database/enums';
+import { AllowedTransitMode } from '../enums/allowed-transit-mode.enum';
+import { RoutingPreference } from '../enums/routing-preference.enum';
 import { StretchMode } from '../enums/stretch-mode.enum';
 import {
+  ALLOWED_TRANSIT_MODE_DESCRIPTIONS,
+  ROUTING_PREFERENCE_DESCRIPTIONS,
   STRETCH_MODE_DESCRIPTIONS,
   TIME_PREFERENCE_DOC,
 } from '../docs/enum-descriptions';
@@ -34,6 +39,11 @@ export const ROUTES_DEFAULT_MODES: readonly StretchMode[] = [
 ];
 
 const UTC_OFFSET_PATTERN = /(Z|[+-]\d{2}:?\d{2})$/;
+
+// Query values arrive as strings: only "true" and "false" become booleans,
+// anything else is left for @IsBoolean to reject
+const toBoolean = ({ value }: TransformFnParams): unknown =>
+  value === 'true' ? true : value === 'false' ? false : value;
 
 export class RoutesQueryDto {
   @ApiProperty({
@@ -106,6 +116,78 @@ export class RoutesQueryDto {
   @ArrayUnique({ message: 'modes must not repeat a value' })
   @IsEnum(StretchMode, { each: true })
   modes: StretchMode[] = [...ROUTES_DEFAULT_MODES];
+
+  @ApiPropertyOptional({
+    enum: RoutingPreference,
+    enumName: 'RoutingPreference',
+    default: RoutingPreference.FASTEST,
+    description: describeEnum(
+      'What matters most when choosing and sorting the routes. With equal ' +
+        'values the order is the one of `FASTEST`. Other than `FASTEST`, a ' +
+        'route that leaves later (up to about an hour and a half) can go ' +
+        'first.\n\n' +
+        'The `CAR` and `BIKE` routes are found as usual and sorted with the ' +
+        'others. They have no transfers and no walking, so they go before ' +
+        'most routes with `FEWEST_TRANSFERS` and before all of them with ' +
+        '`LESS_WALKING`, and they count for `limit`.',
+      ROUTING_PREFERENCE_DESCRIPTIONS,
+    ),
+  })
+  @IsOptional()
+  @IsEnum(RoutingPreference)
+  routingPreference: RoutingPreference = RoutingPreference.FASTEST;
+
+  @ApiPropertyOptional({
+    enum: AllowedTransitMode,
+    enumName: 'AllowedTransitMode',
+    isArray: true,
+    example: 'SUBWAY,RAIL',
+    description: describeEnum(
+      'Kinds of public transport the routes may use, as a comma separated ' +
+        'list (`transitModes=SUBWAY,RAIL`) or repeating the parameter. All ' +
+        'of them if it is missing. A route uses no line of another kind, ' +
+        'but it does not have to use every kind in the list. When these ' +
+        'kinds do not connect the places, only the routes without public ' +
+        'transport are left (a long walk, for example), or none.\n\n' +
+        'It only narrows `PUBLIC_TRANSPORT`: it changes nothing if `modes` ' +
+        'does not include it, and never the `WALK`, `BIKE_SHARE`, `CAR` ' +
+        'and `BIKE` routes. 400 for an unknown or repeated value or an ' +
+        'empty list.',
+      ALLOWED_TRANSIT_MODE_DESCRIPTIONS,
+    ),
+  })
+  @IsOptional()
+  @Transform(toList)
+  @ArrayNotEmpty()
+  @ArrayUnique({ message: 'transitModes must not repeat a value' })
+  @IsEnum(AllowedTransitMode, { each: true })
+  transitModes?: AllowedTransitMode[];
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    default: false,
+    description:
+      '`true` to ask only for wheelchair accessible public transport: every ' +
+      'trip, and every stop where the user gets on or off, is marked as ' +
+      'accessible in the timetables of its operator. Only `true` and ' +
+      '`false` are valid.\n\n' +
+      '**Without accessibility data** a trip or a stop counts as not ' +
+      'accessible, so it is never used. Operators that do not publish the ' +
+      'data disappear from the routes even if their vehicles are adapted ' +
+      '(at the moment FGC and the interurban buses of the Generalitat), and ' +
+      'so do many bus stops of other operators. There may be fewer routes, ' +
+      'only a long walk, or none.\n\n' +
+      '**Walking** parts avoid stairs, steep slopes and paths marked as not ' +
+      'accessible when there is another way, but this is not guaranteed. ' +
+      'They may be longer than without this parameter.\n\n' +
+      'It changes nothing in the `CAR` and `BIKE` routes, which use the ' +
+      "user's own vehicle. With `BIKE_SHARE` it applies to the walking " +
+      'parts and the public transport, not to the bike itself. The ' +
+      'response does not say how accessible each stretch is',
+  })
+  @Transform(toBoolean)
+  @IsBoolean()
+  wheelchair: boolean = false;
 
   @ApiPropertyOptional({
     type: 'integer',

@@ -4,6 +4,8 @@ import { CongestionLevel } from '../../aprop/enums/congestion-level.enum';
 import { AlertCause } from '../enums/alert-cause.enum';
 import { AlertEffect } from '../enums/alert-effect.enum';
 import { AlertSeverity } from '../enums/alert-severity.enum';
+import { AllowedTransitMode } from '../enums/allowed-transit-mode.enum';
+import { RoutingPreference } from '../enums/routing-preference.enum';
 import { StretchMode } from '../enums/stretch-mode.enum';
 
 // One description per enum value, for the Swagger docs of /routes. Typed as
@@ -17,6 +19,36 @@ export const TIME_PREFERENCE_DESCRIPTIONS: Record<TimePreference, string> = {
   [TimePreference.ARRIVE_BY]:
     'time is the latest moment the user may arrive at the destination. ' +
     'Routes are the ones that leave as late as possible',
+};
+
+export const ROUTING_PREFERENCE_DESCRIPTIONS: Record<
+  RoutingPreference,
+  string
+> = {
+  [RoutingPreference.FASTEST]:
+    'the order of `timePreference` alone: earliest arrival with ' +
+    '`DEPART_AT`, latest departure with `ARRIVE_BY`',
+  [RoutingPreference.FEWEST_TRANSFERS]:
+    'the routes with the fewest `transfers` first, even if they arrive ' +
+    'later or walk more. A route without public transport has 0',
+  [RoutingPreference.LESS_WALKING]:
+    'the routes with the lowest `walkDistanceMeters` first, even if they ' +
+    'take longer or have more transfers',
+};
+
+export const ALLOWED_TRANSIT_MODE_DESCRIPTIONS: Record<
+  AllowedTransitMode,
+  string
+> = {
+  [AllowedTransitMode.SUBWAY]: 'Subway or metro',
+  [AllowedTransitMode.BUS]: 'Bus, coach and trolleybus (`TROLLEYBUS`)',
+  [AllowedTransitMode.RAIL]:
+    'Commuter and intercity rail, such as Rodalies, and monorail (`MONORAIL`)',
+  [AllowedTransitMode.TRAM]:
+    'Tram, light rail and street-level cable car (`CABLE_TRAM`)',
+  [AllowedTransitMode.FUNICULAR]:
+    'Funicular, and gondola or aerial tramway (`AERIAL_LIFT`)',
+  [AllowedTransitMode.FERRY]: 'Ferry or boat',
 };
 
 export const STRETCH_MODE_DESCRIPTIONS: Record<StretchMode, string> = {

@@ -2,6 +2,8 @@ import {
   type RoutesBadRequestResponseDto,
   type RoutesServiceUnavailableResponseDto,
 } from '../dto/error-response.dto';
+import { AllowedTransitMode } from '../enums/allowed-transit-mode.enum';
+import { RoutingPreference } from '../enums/routing-preference.enum';
 import { StretchMode } from '../enums/stretch-mode.enum';
 import { ROUTES_MAX_LIMIT } from '../dto/routes-query.dto';
 
@@ -68,6 +70,23 @@ export const BAD_REQUEST_EXAMPLES: Record<string, BadRequestExample> = {
     'Empty modes (modes=)',
     { from: FROM, to: TO, modes: '' },
     'modes should not be empty',
+  ),
+  unknownRoutingPreference: badRequest(
+    'Unknown routingPreference (routingPreference=CHEAPEST)',
+    { from: FROM, to: TO, routingPreference: 'CHEAPEST' },
+    'routingPreference must be one of the following values: ' +
+      Object.values(RoutingPreference).join(', '),
+  ),
+  unknownTransitMode: badRequest(
+    'Unknown value in transitModes (transitModes=BUS,WALK)',
+    { from: FROM, to: TO, transitModes: 'BUS,WALK' },
+    'each value in transitModes must be one of the following values: ' +
+      Object.values(AllowedTransitMode).join(', '),
+  ),
+  wheelchairNotBoolean: badRequest(
+    'wheelchair not true or false (wheelchair=yes)',
+    { from: FROM, to: TO, wheelchair: 'yes' },
+    'wheelchair must be a boolean value',
   ),
   limitOutOfRange: badRequest(
     `limit out of range (limit=${ROUTES_MAX_LIMIT + 1})`,
