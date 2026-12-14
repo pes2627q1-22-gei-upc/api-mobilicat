@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { Messaging } from 'firebase-admin/messaging';
+import type { AndroidConfig, Messaging } from 'firebase-admin/messaging';
 import { In, Repository } from 'typeorm';
 import { DeviceToken } from '../../database/entities/user/device-token.entity';
 import { Language } from '../preferences/enums/language.enum';
@@ -36,11 +36,13 @@ export class PushService {
   /**
    * Sends a notification to every device of these users, each in their
    * language. `data` reaches the app, which uses it to open the right screen.
+   * `android` sets its channel or how long it waits for an offline device.
    */
   async send(
     userIds: string[],
     messageIn: (language: Language) => PushMessage,
     data: Record<string, string>,
+    android?: AndroidConfig,
   ): Promise<void> {
     if (!this.messaging || userIds.length === 0) {
       return;
@@ -59,6 +61,7 @@ export class PushService {
             (device.user.settings?.language as Language) ?? Language.CA,
           ),
           data,
+          ...(android && { android }),
         })),
       );
       await this.handleFailures(
