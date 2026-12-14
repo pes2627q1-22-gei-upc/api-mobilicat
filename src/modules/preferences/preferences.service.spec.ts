@@ -3,6 +3,8 @@ import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { UserSettings } from '../../database/entities/user/user-settings.entity';
 import { User } from '../../database/entities/user/user.entity';
+import { AllowedTransitMode } from '../routes/enums/allowed-transit-mode.enum';
+import { RoutingPreference } from '../routes/enums/routing-preference.enum';
 import { Language } from './enums/language.enum';
 import { DEFAULT_SETTINGS, PreferencesService } from './preferences.service';
 
@@ -15,6 +17,11 @@ const settings = {
   notifyIncidents: false,
   notifyDeparture: true,
   departureNotice: 5,
+  routingPreference: RoutingPreference.LESS_WALKING,
+  transitModes: [AllowedTransitMode.BUS, AllowedTransitMode.TRAM],
+  wheelchair: true,
+  useOwnBike: false,
+  useBikeShare: true,
 } as UserSettings;
 
 function userWith(settings: UserSettings | null): User {
@@ -62,6 +69,11 @@ describe('PreferencesService', () => {
         departureNotice: 5,
         walkingSpeed: 1.2,
         bikingSpeed: 5,
+        routingPreference: RoutingPreference.LESS_WALKING,
+        transitModes: [AllowedTransitMode.BUS, AllowedTransitMode.TRAM],
+        wheelchair: true,
+        useOwnBike: false,
+        useBikeShare: true,
       });
       expect(usersRepo.findOne).toHaveBeenCalledWith({
         where: { userId: USER },
@@ -76,6 +88,18 @@ describe('PreferencesService', () => {
         ...DEFAULT_SETTINGS,
         walkingSpeed: 1.2,
         bikingSpeed: 5,
+      });
+    });
+
+    it('allows every kind of public transport by default', async () => {
+      usersRepo.findOne.mockResolvedValue(userWith(null));
+
+      await expect(service.get(USER)).resolves.toMatchObject({
+        routingPreference: RoutingPreference.FASTEST,
+        transitModes: Object.values(AllowedTransitMode),
+        wheelchair: false,
+        useOwnBike: false,
+        useBikeShare: false,
       });
     });
 
@@ -127,6 +151,24 @@ describe('PreferencesService', () => {
         { userId: USER },
         { bikingSpeed: 6 },
       );
+    });
+
+    it('upserts the route preferences with the other settings', async () => {
+      const route = {
+        routingPreference: RoutingPreference.FEWEST_TRANSFERS,
+        transitModes: [AllowedTransitMode.SUBWAY],
+        wheelchair: false,
+        useOwnBike: true,
+        useBikeShare: false,
+      };
+      await service.update(USER, route);
+
+      expect(manager.upsert).toHaveBeenCalledWith(
+        UserSettings,
+        { userId: USER, ...route },
+        ['userId'],
+      );
+      expect(manager.update).not.toHaveBeenCalled();
     });
 
     it('keeps false values', async () => {
