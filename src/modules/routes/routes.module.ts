@@ -30,5 +30,6 @@ import { RoutesService } from './routes.service';
   ],
   controllers: [RoutesController],
   providers: [RoutesService, RouteIdsService, RouteCongestionService],
+  exports: [RoutesService],
 })
 export class RoutesModule {}

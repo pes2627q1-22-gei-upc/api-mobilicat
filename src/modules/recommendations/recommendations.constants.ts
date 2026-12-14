@@ -16,3 +16,16 @@ export const MIN_CONFIDENCE = 0.5;
 export const TIME_ROUNDING_MIN = 5;
 /** Only the newest trips are read. */
 export const MAX_RECORDS = 500;
+
+// When a habit is recommended, in minutes from now to its usual time
+
+/** It appears this long before leaving… */
+export const SHOW_BEFORE_DEPARTURE_MIN = 60;
+/** …and stays a while, as the user may be late. */
+export const SHOW_AFTER_DEPARTURE_MIN = 30;
+/** With an arrival time, there has to be time for the trip too. */
+export const SHOW_BEFORE_ARRIVAL_MIN = 120;
+
+/** A trip started this recently is not recommended again. */
+export const JUST_STARTED_MS = 3 * 60 * 60 * 1000;
+export const MAX_RECOMMENDATIONS = 3;
