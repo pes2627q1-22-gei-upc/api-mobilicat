@@ -34,6 +34,12 @@ import { User } from '../user/user.entity';
 @Index('idx_arrival_reports_observed_at', ['observedAt'])
 // Reports of a user, for the rate limit and the data export
 @Index('idx_arrival_reports_user_id_created_at', ['userId', 'createdAt'])
+// Reports still to be added to the delay history
+@Index(
+  'idx_arrival_reports_not_in_delay_history',
+  ['routeId', 'tripSourceId', 'serviceDate', 'stopSequence'],
+  { where: 'NOT "in_delay_history"' },
+)
 @Check('chk_arrival_reports_stop_sequence_nonneg', '"stop_sequence" >= 0')
 @Check(
   'chk_arrival_reports_departure_after_arrival',
@@ -131,6 +137,10 @@ export class ArrivalReport {
     default: TArrivalReportStatus.PENDING,
   })
   status: TArrivalReportStatus;
+
+  /** Already taken into account in the delay history (CommunityDelaysService). */
+  @Column('boolean', { default: false })
+  inDelayHistory: boolean;
 
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;

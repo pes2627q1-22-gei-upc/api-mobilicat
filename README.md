@@ -157,6 +157,7 @@ Dins de Docker, `compose.yml` apunta `OTP_URL` a `http://host.docker.internal:80
 El mòdul `src/modules/delays/` (US #33) desa els retards reals a `delay_history` per preveure els de les sortides sense temps real:
 
 - Cada 2 minuts, `DelayCollectorService` demana a OTP les sortides dels 5 minuts següents dels operadors amb temps real (Renfe, FGC, AMB i TMB). Els operadors només publiquen previsions: com a retard real es pren l'última d'abans que marxi, de 2 minuts abans com a molt.
+- Dels operadors sense temps real, `CommunityDelaysService` hi afegeix els avisos d'arribada dels usuaris (US #37). Quan fa 5 minuts que un viatge no rep avisos en una parada, es compara la mediana de les hores avisades amb l'horari i s'hi desa un sol retard. Cal el mínim d'`ARRIVAL_REPORTS_MIN_REPORTS` avisos, i es descarten els viatges amb avisos ambigus. `in_delay_history` marca els avisos ja tractats.
 - Hi ha una fila per línia, parada, dia de la setmana i franja de 2 hores, amb els últims 30 retards en segons. Així la taula no creix sense límit i la previsió segueix com va la línia ara.
 - No es desen els retards de més d'una hora (són errors del feed) ni les sortides cancel·lades.
 - El retard previst (`DelayPredictionService`) és la mediana dels retards del grup més concret amb 10 sortides o més: mateixa línia, parada, dia i franja; si no, qualsevol dia a la mateixa franja; si no, qualsevol hora. Si no n'hi ha prou, no hi ha previsió.
