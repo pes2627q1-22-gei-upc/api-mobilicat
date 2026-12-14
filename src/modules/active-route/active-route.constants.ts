@@ -15,6 +15,15 @@ export const MAX_INTERMEDIATE_STOPS = 200;
  */
 export const STRETCH_MARGIN_MS = 5 * 60 * 1000;
 
+/**
+ * Android channel of the notifications, created by the app. A phone with an
+ * older app uses its default one.
+ */
+export const PUSH_CHANNEL_ID = 'active_route';
+
+/** A phone without connection for longer does not get an old warning. */
+export const PUSH_TTL_MS = 15 * 60 * 1000;
+
 /** How often the active routes are checked. */
 export const CHECK_INTERVAL_MS = 60 * 1000;
 

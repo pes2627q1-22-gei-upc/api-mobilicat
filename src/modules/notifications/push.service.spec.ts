@@ -48,6 +48,17 @@ describe('PushService', () => {
     expect(devicesRepo.delete).not.toHaveBeenCalled();
   });
 
+  it('passes the options of Android', async () => {
+    devicesRepo.find.mockResolvedValue([device('a')]);
+    const android = { ttl: 1000 };
+
+    await create().send([MARTA], messageIn, DATA, android);
+
+    expect(messaging.sendEach).toHaveBeenCalledWith([
+      expect.objectContaining({ token: 'a', android }),
+    ]);
+  });
+
   it('forgets only the devices without the app', async () => {
     devicesRepo.find.mockResolvedValue([
       device('ok'),

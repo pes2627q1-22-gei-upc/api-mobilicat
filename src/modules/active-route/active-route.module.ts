@@ -4,6 +4,7 @@ import { Incident } from '../../database/entities/community/incident.entity';
 import { Route } from '../../database/entities/gtfs/route.entity';
 import { Stop } from '../../database/entities/gtfs/stop.entity';
 import { ActiveRoute } from '../../database/entities/user/active-route.entity';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { OtpModule } from '../otp/otp.module';
 import { ActiveRouteMonitor } from './active-route-monitor.service';
 import { ActiveRouteOtpService } from './active-route-otp.service';
@@ -16,6 +17,7 @@ import { AffectationDetector } from './affectation-detector.service';
   imports: [
     TypeOrmModule.forFeature([ActiveRoute, Incident, Route, Stop]),
     OtpModule,
+    NotificationsModule,
   ],
   controllers: [ActiveRouteController],
   providers: [

@@ -197,6 +197,8 @@ Cada minut, `ActiveRouteMonitor` mira què afecta els trams que encara no s'han 
 
 El viatge es busca a OTP per la línia, la parada de pujada i l'hora de sortida. Si OTP no respon, es conserva el que havia dit l'última vegada. Com l'històric de retards, compta que l'API és una sola instància.
 
+Quan troba alguna cosa nova, envia una notificació push amb l'afectació més greu i quantes més n'hi ha. El camp `data` porta `type: "ACTIVE_ROUTE_AFFECTED"` i `activeRouteId`. No es notifica el que ja passava en iniciar la ruta, perquè l'app ho mostra en aquell moment, i un retard es torna a notificar si arriba als 15 o als 30 minuts.
+
 ### Geocodificació
 
 `/geocoding` (`src/modules/geocoding/`) cerca adreces i llocs a partir d'un text (`/search`, i `/autocomplete` mentre l'usuari escriu) i fa la cerca inversa, de coordenades a adreça o lloc (`/reverse`). Cal haver iniciat sessió (`@Auth()`), i hi ha un límit de peticions per usuari (10 per segon i 300 per minut, `429` si se supera).

@@ -17,6 +17,7 @@ import type {
   ActiveStretchDto,
   StartActiveRouteDto,
 } from './dto/start-active-route.dto';
+import { keysOf } from './helpers/notified-keys.helper';
 import type { ActiveStretch } from './interfaces/active-route.interface';
 
 /** The route each user is making now: start it, see it and finish it. */
@@ -49,11 +50,13 @@ export class ActiveRouteService {
       destinationName: dto.destinationName,
       stretches: await this.withOtpIds(dto.stretches),
       affectations: [],
-      notifiedKeys: [],
+      notifiedKeys: [] as string[],
       startedAt: now,
       endsAt,
     };
     const [route] = await this.detector.detect([planned], now);
+    // The app shows these when it starts: only the next ones are notified
+    route.notifiedKeys = route.affectations.flatMap(keysOf);
     await this.activeRoutesRepo.upsert(route, ['userId']);
     return toResponse(route);
   }
