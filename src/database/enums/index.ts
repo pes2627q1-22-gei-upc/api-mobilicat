@@ -1,3 +1,4 @@
+export * from './t-agency-type.enum';
 export * from './t-appeal-status.enum';
 export * from './t-arrival-match-method.enum';
 export * from './t-arrival-report-status.enum';

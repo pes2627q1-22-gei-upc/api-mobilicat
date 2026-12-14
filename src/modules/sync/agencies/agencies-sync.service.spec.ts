@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Agency } from '../../../database/entities/gtfs/agency.entity';
+import { TAgencyType } from '../../../database/enums';
 import { OtpService } from '../../otp/otp.service';
 import { AgenciesSyncService } from './agencies-sync.service';
 
@@ -58,6 +59,7 @@ describe('AgenciesSyncService', () => {
           {
             sourceId: '2:2',
             otpFeedId: '2',
+            agencyType: TAgencyType.TRANSIT,
             agencyName: 'FGC',
             agencyUrl: 'https://www.fgc.cat',
             agencyTimezone: 'Europe/Madrid',
@@ -76,6 +78,18 @@ describe('AgenciesSyncService', () => {
       await service.sync();
 
       expect(warn).toHaveBeenCalledWith(expect.stringContaining('9:old'));
+    });
+
+    it('only looks for missing agencies among the transit ones', async () => {
+      getAgencies.mockResolvedValue([fgc]);
+
+      await service.sync();
+
+      expect(repo.find).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ agencyType: TAgencyType.TRANSIT }),
+        }),
+      );
     });
 
     it('keeps the current agencies when OTP returns none', async () => {
