@@ -1,5 +1,12 @@
 /** OTP feeds with realtime (stop-time-updater in router-config.json). */
-export const REALTIME_FEEDS: readonly string[] = ['renfe', 'fgc', 'amb', 'tmb'];
+export const REALTIME_FEEDS: readonly string[] = [
+  'renfe',
+  'fgc',
+  'amb',
+  'tmb',
+  'tbx',
+  'tbs',
+];
 
 /** The days and hours of the history are those of Catalonia. */
 export const DELAYS_TIME_ZONE = 'Europe/Madrid';
