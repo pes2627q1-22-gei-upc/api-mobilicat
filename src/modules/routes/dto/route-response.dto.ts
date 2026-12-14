@@ -4,6 +4,7 @@ import { describeEnum } from '../../../common/helpers/enum-description.helper';
 import { CongestionLevel } from '../../aprop/enums/congestion-level.enum';
 import { CONGESTION_LEVEL_DESCRIPTIONS } from '../docs/enum-descriptions';
 import { StretchMode } from '../enums/stretch-mode.enum';
+import { ArrivalEstimateResponseDto } from './arrival-estimate-response.dto';
 import { ReliabilityResponseDto } from './reliability-response.dto';
 import {
   NON_TRANSIT_MODES,
@@ -94,6 +95,17 @@ export class RouteResponseDto {
       'the order of the routes. Null if the route has no public transport',
   })
   reliability: ReliabilityResponseDto | null;
+
+  @Expose()
+  @Type(() => ArrivalEstimateResponseDto)
+  @ApiProperty({
+    type: ArrivalEstimateResponseDto,
+    required: false,
+    description:
+      'Whether the user arrives by `targetArrival`. Missing when the ' +
+      'request does not have it',
+  })
+  arrivalEstimate?: ArrivalEstimateResponseDto;
 
   @Expose()
   @ApiProperty({

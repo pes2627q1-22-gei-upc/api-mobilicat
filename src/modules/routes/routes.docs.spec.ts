@@ -84,6 +84,7 @@ describe('Swagger docs of /routes', () => {
         'to',
         'time',
         'timePreference',
+        'targetArrival',
         'modes',
         'routingPreference',
         'transitModes',
@@ -137,6 +138,7 @@ describe('Swagger docs of /routes', () => {
         'PlaceResponseDto',
         'IntermediateStopResponseDto',
         'AlertResponseDto',
+        'ArrivalEstimateResponseDto',
       ]),
     );
     const missing: string[] = [];
