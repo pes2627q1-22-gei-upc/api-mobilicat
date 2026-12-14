@@ -4,7 +4,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, type EntityManager, Repository } from 'typeorm';
 import { DockingStation } from '../../../database/entities/gbfs/docking-station.entity';
 import { Agency } from '../../../database/entities/gtfs/agency.entity';
-import { Location } from '../../../database/entities/location/location.entity';
 import { TAgencyType } from '../../../database/enums';
 import type { OtpRentalStation } from '../../otp/interfaces/otp-rental-station.interface';
 import { fromOtpId } from '../../otp/otp-id.helper';
@@ -49,8 +48,8 @@ function chunks<T>(items: T[]): T[][] {
 
 /**
  * Copies the bike sharing networks of OTP (its GBFS updaters) to `agencies`
- * (agencyType BIKE_SHARING) and their stations to `docking_stations` (with
- * their `locations`), so /stations, /providers and the favourites read them
+ * (agencyType BIKE_SHARING) and their stations to `docking_stations`,
+ * so /stations, /providers and the favourites read them
  * from the database. The live status is not stored: /stations asks OTP.
  */
 @Injectable()
@@ -132,7 +131,7 @@ export class BikeSharingSyncService {
     network: BikeNetwork,
   ): Promise<number> {
     // Two instances syncing at once would both see a new station as missing
-    // and give it different location_ids; the second upsert would then move
+    // and give it different station_ids; the second upsert would then move
     // the station to its own id, orphaning the first location. The lock makes
     // the second sync wait and read the first one's rows. Released on commit.
     await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
@@ -159,35 +158,28 @@ export class BikeSharingSyncService {
       where: { sourceId: network.networkId },
     });
 
-    // A station keeps its location_id across runs; new ones get a fresh one
+    // A station keeps its station_id across runs; new ones get a fresh one
     const existing = await manager.find(DockingStation, {
-      select: { locationId: true, sourceId: true },
+      select: { stationId: true, sourceId: true },
       where: { agencyId },
     });
-    const locationIdOf = new Map(
-      existing.map((station) => [station.sourceId, station.locationId]),
+    const stationIdOf = new Map(
+      existing.map((station) => [station.sourceId, station.stationId]),
     );
     const stations = [...network.stations].map(([sourceId, station]) => ({
-      locationId: locationIdOf.get(sourceId) ?? randomUUID(),
+      stationId: stationIdOf.get(sourceId) ?? randomUUID(),
       sourceId,
       station,
     }));
 
     for (const chunk of chunks(stations)) {
       await manager.upsert(
-        Location,
-        chunk.map(({ locationId, station }) => ({
-          locationId,
-          geom: { type: 'Point', coordinates: [station.lon, station.lat] },
-        })),
-        { conflictPaths: ['locationId'], skipUpdateIfNoValuesChanged: true },
-      );
-      await manager.upsert(
         DockingStation,
-        chunk.map(({ locationId, sourceId, station }) => ({
-          locationId,
+        chunk.map(({ stationId, sourceId, station }) => ({
+          stationId,
           agencyId,
           sourceId,
+          geom: { type: 'Point', coordinates: [station.lon, station.lat] },
           // Bicing pads some names with spaces
           name: station.name.trim(),
           // chk_docking_stations_capacity_nonneg

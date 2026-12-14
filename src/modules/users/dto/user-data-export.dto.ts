@@ -15,6 +15,7 @@ import {
 } from '../../../database/enums';
 import { UserResponseDto } from '../../auth/dto/user-response.dto';
 import { FavouriteLineResponseDto } from '../../favourite-lines/dto/favourite-line-response.dto';
+import { FavouriteLocationResponseDto } from '../../favourite-locations/dto/favourite-location-response.dto';
 import { FavouriteRouteResponseDto } from '../../favourite-routes/dto/favourite-route-response.dto';
 import { FavouriteStationResponseDto } from '../../favourite-stations/dto/favourite-station-response.dto';
 import { ScheduledTripResponseDto } from '../../scheduled-trips/dto/scheduled-trip-response.dto';
@@ -104,7 +105,7 @@ export class IncidentExportDto {
   routeId: string | null;
 
   @ApiProperty({ format: 'uuid', nullable: true, type: String })
-  locationId: string | null;
+  stopId: string | null;
 
   @ApiProperty()
   description: string;
@@ -298,6 +299,9 @@ export class UserDataExportDto {
 
   @ApiProperty({ type: FavouriteStationResponseDto, isArray: true })
   favouriteStations: FavouriteStationResponseDto[];
+
+  @ApiProperty({ type: FavouriteLocationResponseDto, isArray: true })
+  favouriteLocations: FavouriteLocationResponseDto[];
 
   @ApiProperty({ type: FavouriteLineResponseDto, isArray: true })
   favouriteLines: FavouriteLineResponseDto[];

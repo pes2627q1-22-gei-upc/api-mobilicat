@@ -77,7 +77,7 @@ export class ArrivalReportsService {
     if (!route) {
       throw new NotFoundException(`Line ${dto.routeId} not found`);
     }
-    const stop = await this.stopsRepo.findOneBy({ locationId: dto.stopId });
+    const stop = await this.stopsRepo.findOneBy({ stopId: dto.stopId });
     if (!stop) {
       throw new NotFoundException(`Stop ${dto.stopId} not found`);
     }

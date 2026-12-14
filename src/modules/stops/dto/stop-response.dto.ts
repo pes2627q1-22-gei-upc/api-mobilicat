@@ -2,10 +2,10 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Expose, Type } from 'class-transformer';
 import { GeoPointDto } from '../../../common/dto/geo-point.dto';
 
-/** Summary of a stop. Its id is the location_id it shares with locations. */
+/** Summary of a stop. */
 export class StopResponseDto {
   @Expose()
-  @ApiProperty({ format: 'uuid', description: 'location_id of the stop' })
+  @ApiProperty({ format: 'uuid' })
   stopId: string;
 
   @Expose()

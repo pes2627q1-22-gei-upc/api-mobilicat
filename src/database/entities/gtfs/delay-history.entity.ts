@@ -29,7 +29,7 @@ export class DelayHistory {
   stopId: string;
 
   @ManyToOne(() => Stop, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'stop_id', referencedColumnName: 'locationId' })
+  @JoinColumn({ name: 'stop_id', referencedColumnName: 'stopId' })
   stop: Stop;
 
   /** 1 (Monday) to 7 (Sunday), of the scheduled departure in local time. */

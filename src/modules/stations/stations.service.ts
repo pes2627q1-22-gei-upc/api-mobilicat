@@ -75,8 +75,8 @@ function toRentalUris(
   return { android: uris.android, ios: uris.ios, web: uris.web };
 }
 
-/** A station loaded with its location and agency. */
-type LoadedStation = DockingStation & { location: object; agency: Agency };
+/** A station loaded with its agency. */
+type LoadedStation = DockingStation & { agency: Agency };
 
 @Injectable()
 export class StationsService {
@@ -115,8 +115,8 @@ export class StationsService {
   ): Promise<StationResponseDto> {
     await this.providersService.findOneOrFail(agencyId);
     const station = await this.stationsRepo.findOne({
-      relations: { location: true, agency: true },
-      where: { agencyId, locationId: stationId },
+      relations: { agency: true },
+      where: { agencyId, stationId },
     });
     if (!station) {
       throw new NotFoundException(`Station ${stationId} not found`);
@@ -127,7 +127,7 @@ export class StationsService {
 
   /**
    * Stations of bike sharing agencies (all, or one). With lat and lon,
-   * ST_DWithin on the GiST index of locations.geom keeps those within the
+   * ST_DWithin on the GiST index of docking_stations.geom keeps those within the
    * radius, nearest first, with their distance.
    */
   private async findStations(
@@ -136,7 +136,6 @@ export class StationsService {
   ): Promise<StationResponseDto[]> {
     const qb = this.stationsRepo
       .createQueryBuilder('station')
-      .innerJoinAndSelect('station.location', 'location')
       .innerJoinAndSelect('station.agency', 'agency')
       .where('agency.agencyType = :type', { type: TAgencyType.BIKE_SHARING });
     if (agencyId) qb.andWhere('station.agencyId = :agencyId', { agencyId });
@@ -148,14 +147,14 @@ export class StationsService {
     }
 
     const { entities, raw } = await qb
-      .addSelect(`ST_Distance(location.geom, ${POINT})`, 'distance')
-      .andWhere(`ST_DWithin(location.geom, ${POINT}, :radius)`)
+      .addSelect(`ST_Distance(station.geom, ${POINT})`, 'distance')
+      .andWhere(`ST_DWithin(station.geom, ${POINT}, :radius)`)
       .setParameters({ lat, lon, radius })
       .orderBy('distance', 'ASC')
-      .getRawAndEntities<{ station_location_id: string; distance: number }>();
+      .getRawAndEntities<{ station_station_id: string; distance: number }>();
 
     const distanceOf = new Map(
-      raw.map((row) => [row.station_location_id, Math.round(row.distance)]),
+      raw.map((row) => [row.station_station_id, Math.round(row.distance)]),
     );
     const responses = await this.withStatus(entities as LoadedStation[], true);
     return responses.map((response) =>
@@ -190,7 +189,7 @@ export class StationsService {
       const otpId = otpIdOf(station);
       const otp = otpId ? statusById.get(otpId) : undefined;
       return {
-        stationId: station.locationId,
+        stationId: station.stationId,
         agencyId: station.agencyId,
         sourceId: station.sourceId,
         name: station.name,
@@ -200,8 +199,8 @@ export class StationsService {
         geom: {
           type: 'Point',
           coordinates: [
-            station.location.geom.coordinates[0],
-            station.location.geom.coordinates[1],
+            station.geom.coordinates[0],
+            station.geom.coordinates[1],
           ],
         },
         rentalUris: toRentalUris(otp?.rentalUris),

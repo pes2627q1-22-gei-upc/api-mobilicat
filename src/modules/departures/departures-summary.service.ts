@@ -181,19 +181,18 @@ export class DeparturesSummaryService {
     const { entities, raw } = await this.stopsRepo
       .createQueryBuilder('stop')
       .innerJoinAndSelect('stop.agency', 'agency')
-      .innerJoin('stop.location', 'location')
-      .addSelect(`ST_Distance(location.geom, ${POINT})`, 'distance')
-      .where(`ST_DWithin(location.geom, ${POINT}, :radius)`)
+      .addSelect(`ST_Distance(stop.geom, ${POINT})`, 'distance')
+      .where(`ST_DWithin(stop.geom, ${POINT}, :radius)`)
       .setParameters({ lat: query.lat, lon: query.lon, radius: query.radius })
       .orderBy('distance', 'ASC')
       .limit(query.maxStops)
-      .getRawAndEntities<{ stop_location_id: string; distance: number }>();
+      .getRawAndEntities<{ stop_stop_id: string; distance: number }>();
 
     const distanceOf = new Map(
-      raw.map((row) => [row.stop_location_id, Math.round(row.distance)]),
+      raw.map((row) => [row.stop_stop_id, Math.round(row.distance)]),
     );
     return entities.map((stop) =>
-      toStopToSummarize(stop, distanceOf.get(stop.locationId) ?? null),
+      toStopToSummarize(stop, distanceOf.get(stop.stopId) ?? null),
     );
   }
 
@@ -202,9 +201,9 @@ export class DeparturesSummaryService {
     const unique = [...new Set(ids)];
     const stops = await this.stopsRepo.find({
       relations: { agency: true },
-      where: { locationId: In(unique) },
+      where: { stopId: In(unique) },
     });
-    const byId = new Map(stops.map((stop) => [stop.locationId, stop]));
+    const byId = new Map(stops.map((stop) => [stop.stopId, stop]));
     return unique.flatMap((id) => {
       const stop = byId.get(id);
       return stop ? [toStopToSummarize(stop, null)] : [];
@@ -326,7 +325,7 @@ export class DeparturesSummaryService {
     departuresPerLine: number,
   ): SummaryStopResponseDto {
     const summary: SummaryStopResponseDto = {
-      stopId: stop.locationId,
+      stopId: stop.stopId,
       agencyId: stop.agencyId,
       stopName: stop.stopName,
       stopCode: stop.stopCode,

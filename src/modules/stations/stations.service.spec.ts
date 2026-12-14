@@ -17,23 +17,20 @@ const BICING = '0c4b7a10-0000-4000-8000-0000000000b1';
 const AMBICI = '0c4b7a10-0000-4000-8000-0000000000a1';
 
 function station(
-  locationId: string,
+  stationId: string,
   agencyId: string,
   feedId: string,
   sourceId: string,
 ): DockingStation {
   return {
-    locationId,
+    stationId,
     agencyId,
     sourceId,
     name: `Station ${sourceId}`,
     shortName: null,
     capacity: 20,
     isChargingStation: false,
-    location: {
-      locationId,
-      geom: { type: 'Point', coordinates: [2.17, 41.39] },
-    },
+    geom: { type: 'Point', coordinates: [2.17, 41.39] },
     agency: {
       agencyId,
       otpFeedId: feedId,
@@ -215,7 +212,7 @@ describe('StationsService', () => {
       );
       expect(Object.keys(result)).toEqual([AMBICI, BICING]);
       expect(result[BICING][0]).toMatchObject({
-        stationId: granVia.locationId,
+        stationId: granVia.stationId,
         sourceId: '1',
         geom: { type: 'Point', coordinates: [2.17, 41.39] },
         rentalUris: null,
@@ -229,7 +226,7 @@ describe('StationsService', () => {
     it('with a point: those within the radius, nearest first, with distance', async () => {
       qb.getRawAndEntities.mockResolvedValue({
         entities: [granVia],
-        raw: [{ station_location_id: granVia.locationId, distance: 44.6 }],
+        raw: [{ station_station_id: granVia.stationId, distance: 44.6 }],
       });
 
       const result = await service.findAll(
@@ -261,7 +258,7 @@ describe('StationsService', () => {
       const result = await service.findAll(nearby());
 
       expect(result[BICING][0]).toMatchObject({
-        stationId: granVia.locationId,
+        stationId: granVia.stationId,
         rentalUris: null,
         status: null,
       });
@@ -318,7 +315,7 @@ describe('StationsService', () => {
       ]);
       stationsRepo.findOne.mockResolvedValue(granVia);
 
-      const result = await service.findOne(BICING, granVia.locationId);
+      const result = await service.findOne(BICING, granVia.stationId);
 
       expect(result.rentalUris).toEqual(uris);
     });
@@ -328,7 +325,7 @@ describe('StationsService', () => {
     it('returns the station with its live status', async () => {
       stationsRepo.findOne.mockResolvedValue(granVia);
 
-      const result = await service.findOne(BICING, granVia.locationId);
+      const result = await service.findOne(BICING, granVia.stationId);
 
       expect(otpService.getRentalStationStatuses).toHaveBeenCalledWith([
         'bicing:1',
@@ -343,7 +340,7 @@ describe('StationsService', () => {
       );
       stationsRepo.findOne.mockResolvedValue(granVia);
 
-      const result = await service.findOne(BICING, granVia.locationId);
+      const result = await service.findOne(BICING, granVia.stationId);
 
       expect(result.status).toBeNull();
     });
@@ -351,7 +348,7 @@ describe('StationsService', () => {
     it('throws NotFoundException for an unknown station', async () => {
       stationsRepo.findOne.mockResolvedValue(null);
 
-      await expect(service.findOne(BICING, granVia.locationId)).rejects.toThrow(
+      await expect(service.findOne(BICING, granVia.stationId)).rejects.toThrow(
         NotFoundException,
       );
     });

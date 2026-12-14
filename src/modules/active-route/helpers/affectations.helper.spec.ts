@@ -28,7 +28,7 @@ const incident: ActiveIncident = {
   incidentId: 'i1',
   type: TIncident.SERVICE_CUT,
   routeId: 'l3',
-  locationId: null,
+  stopId: null,
   userId: 'pau',
   source: TDataSource.COMMUNITY,
   validation: TIncidentValidation.UNCONFIRMED,
@@ -116,16 +116,12 @@ describe('affectationsOf', () => {
   describe('incidents', () => {
     it.each([
       ['on the line', {}, true],
-      ['at a stop in between', { locationId: 'espanya' }, true],
-      ['at another stop of the line', { locationId: 'liceu' }, false],
+      ['at a stop in between', { stopId: 'espanya' }, true],
+      ['at another stop of the line', { stopId: 'liceu' }, false],
       ['on another line', { routeId: 'l9' }, false],
-      ['of a whole stop', { routeId: null, locationId: 'sants' }, true],
-      [
-        'of a stop only passed',
-        { routeId: null, locationId: 'espanya' },
-        false,
-      ],
-      ['of an operator', { routeId: null, locationId: null }, false],
+      ['of a whole stop', { routeId: null, stopId: 'sants' }, true],
+      ['of a stop only passed', { routeId: null, stopId: 'espanya' }, false],
+      ['of an operator', { routeId: null, stopId: null }, false],
     ])('%s', (_, change, affects) => {
       const found = detect({ incidents: [{ ...incident, ...change }] });
       expect(found).toHaveLength(affects ? 1 : 0);
@@ -135,7 +131,7 @@ describe('affectationsOf', () => {
       const atTransfer = {
         ...incident,
         routeId: null,
-        locationId: 'diagonal',
+        stopId: 'diagonal',
       };
       expect(detect({ incidents: [atTransfer] })).toMatchObject([
         { id: 'incident:i1', sequence: 1, isConfirmed: false },

@@ -43,7 +43,7 @@ describe('AffectationDetector', () => {
 
   it('does not tell users about their own incidents', async () => {
     find.mockResolvedValue([
-      { incidentId: 'i1', routeId: 'l3', locationId: null, userId: 'marta' },
+      { incidentId: 'i1', routeId: 'l3', stopId: null, userId: 'marta' },
     ]);
     const [marta, pau] = await detector.detect(
       [route('marta'), route('pau')],

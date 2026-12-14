@@ -14,7 +14,6 @@ import { DelayHistory } from '../src/database/entities/gtfs/delay-history.entity
 import { Route } from '../src/database/entities/gtfs/route.entity';
 import { StopRoute } from '../src/database/entities/gtfs/stop-route.entity';
 import { Stop } from '../src/database/entities/gtfs/stop.entity';
-import { Location } from '../src/database/entities/location/location.entity';
 import { TArrivalMatchMethod, TRoute } from '../src/database/enums';
 import { CommunityDelaysService } from '../src/modules/delays/community-delays.service';
 import { DelayHistoryService } from '../src/modules/delays/delay-history.service';
@@ -71,11 +70,8 @@ describe('Delays (e2e)', () => {
       routeType: TRoute.SUBWAY,
     });
     await db.getRepository(Stop).save({
-      locationId: stopId,
-      location: {
-        locationId: stopId,
-        geom: { type: 'Point', coordinates: [2.17, 41.38] },
-      },
+      stopId,
+      geom: { type: 'Point', coordinates: [2.17, 41.38] },
       agencyId,
       sourceId: 'S1',
       stopName: 'Delays E2E',
@@ -86,7 +82,6 @@ describe('Delays (e2e)', () => {
   afterAll(async () => {
     if (db?.isInitialized) {
       await db.getRepository(Agency).delete({ agencyId });
-      await db.getRepository(Location).delete({ locationId: stopId });
     }
     await app?.close();
   });

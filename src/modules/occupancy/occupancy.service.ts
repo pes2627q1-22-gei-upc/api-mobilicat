@@ -83,10 +83,7 @@ export class OccupancyService {
         `Line ${routeId} not found in agency ${agencyId}`,
       );
     }
-    if (
-      stopId &&
-      !(await this.stopsRepo.existsBy({ locationId: stopId, agencyId }))
-    ) {
+    if (stopId && !(await this.stopsRepo.existsBy({ stopId, agencyId }))) {
       // The app takes a 404 that does not mention the line, the trip or the
       // vehicle as a missing endpoint
       throw new NotFoundException(

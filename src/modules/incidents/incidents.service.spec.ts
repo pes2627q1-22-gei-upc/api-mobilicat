@@ -33,7 +33,7 @@ const INCIDENT = 'c3d4e5f6-0000-4000-8000-000000000003';
 const NO_VOTES = { useful: 0, notUseful: 0, myVote: null };
 
 const v15 = { routeId: V15, agencyId: TMB };
-const stop = { locationId: STOP, agencyId: TMB };
+const stop = { stopId: STOP, agencyId: TMB };
 
 /** An active incident of Marta at a stop, as the repository returns it. */
 function incident(fields: Partial<Incident> = {}): Incident {
@@ -43,9 +43,9 @@ function incident(fields: Partial<Incident> = {}): Incident {
     source: TDataSource.COMMUNITY,
     agencyId: TMB,
     routeId: V15,
-    locationId: STOP,
-    location: {
-      locationId: STOP,
+    stopId: STOP,
+    stop: {
+      stopId: STOP,
       geom: { type: 'Point', coordinates: [2.1734, 41.3851] },
     },
     userId: MARTA,
@@ -116,7 +116,7 @@ describe('IncidentsService', () => {
           ...condition,
           validation: Not(TIncidentValidation.DISMISSED),
         })),
-        relations: { location: true },
+        relations: { stop: true },
         order: { startsAt: 'DESC' },
         take: 100,
       });
@@ -156,7 +156,7 @@ describe('IncidentsService', () => {
 
       const filters = {
         routeId: V15,
-        locationId: STOP,
+        stopId: STOP,
         type: 'DETOUR',
         validation: Not(TIncidentValidation.DISMISSED),
       };
@@ -199,7 +199,7 @@ describe('IncidentsService', () => {
 
     it('has no location without a stop', async () => {
       incidentsRepo.find.mockResolvedValue([
-        incident({ locationId: null, location: null }),
+        incident({ stopId: null, stop: null }),
       ]);
 
       const [result] = await service.findAll({}, null);
@@ -278,7 +278,7 @@ describe('IncidentsService', () => {
         source: TDataSource.COMMUNITY,
         agencyId: TMB,
         routeId: V15,
-        locationId: null,
+        stopId: null,
         userId: MARTA,
         startsAt: NOW,
         endsAt: new Date('2026-11-27T14:00:00Z'),
@@ -292,12 +292,12 @@ describe('IncidentsService', () => {
 
       await service.create(MARTA, { ...body, stopId: STOP });
 
-      expect(stopsRepo.findOneBy).toHaveBeenCalledWith({ locationId: STOP });
+      expect(stopsRepo.findOneBy).toHaveBeenCalledWith({ stopId: STOP });
       expect(incidentsRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({
           agencyId: FGC,
           routeId: null,
-          locationId: STOP,
+          stopId: STOP,
         }),
       );
     });
@@ -309,7 +309,7 @@ describe('IncidentsService', () => {
       await service.create(MARTA, { ...body, routeId: V15, stopId: STOP });
 
       expect(incidentsRepo.save).toHaveBeenCalledWith(
-        expect.objectContaining({ routeId: V15, locationId: STOP }),
+        expect.objectContaining({ routeId: V15, stopId: STOP }),
       );
     });
 

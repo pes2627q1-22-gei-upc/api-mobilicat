@@ -192,7 +192,7 @@ describe('OccupancyService', () => {
     it('saves the stop the user reports from', async () => {
       await service.report(USER, { ...dto, stopId: STOP }, NOW);
       expect(stopsRepo.existsBy).toHaveBeenCalledWith({
-        locationId: STOP,
+        stopId: STOP,
         agencyId: AGENCY,
       });
       expect(reportsRepo.insert).toHaveBeenCalledWith(

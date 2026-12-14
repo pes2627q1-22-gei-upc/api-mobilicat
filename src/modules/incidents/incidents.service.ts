@@ -32,7 +32,7 @@ type IncidentChanges = Partial<
 >;
 
 /**
- * An incident as the API returns it. `location` must be loaded (it is null
+ * An incident as the API returns it. `stop` must be loaded (it is null
  * without stop). `userId` is the caller, or null without token.
  */
 function toResponse(
@@ -49,14 +49,13 @@ function toResponse(
     validation: incident.validation,
     agencyId: incident.agencyId,
     routeId: incident.routeId,
-    // In the API a stop is identified by the location_id it shares
-    stopId: incident.locationId,
-    location: incident.location
+    stopId: incident.stopId,
+    location: incident.stop
       ? {
           type: 'Point',
           coordinates: [
-            incident.location.geom.coordinates[0],
-            incident.location.geom.coordinates[1],
+            incident.stop.geom.coordinates[0],
+            incident.stop.geom.coordinates[1],
           ],
         }
       : null,
@@ -92,7 +91,7 @@ export class IncidentsService {
       validation: Not(TIncidentValidation.DISMISSED),
     };
     if (query.routeId) filters.routeId = query.routeId;
-    if (query.stopId) filters.locationId = query.stopId;
+    if (query.stopId) filters.stopId = query.stopId;
     if (query.type) filters.type = query.type;
 
     const incidents = await this.incidentsRepo.find({
@@ -100,7 +99,7 @@ export class IncidentsService {
       where: statusWhere(query.status ?? IncidentStatus.ACTIVE, now).map(
         (condition) => ({ ...condition, ...filters }),
       ),
-      relations: { location: true },
+      relations: { stop: true },
       order: { startsAt: 'DESC' },
       take: MAX_INCIDENTS_PER_LIST,
     });
@@ -112,7 +111,7 @@ export class IncidentsService {
     const now = new Date();
     const incidents = await this.incidentsRepo.find({
       where: { userId },
-      relations: { location: true },
+      relations: { stop: true },
       order: { startsAt: 'DESC' },
       take: MAX_INCIDENTS_PER_LIST,
     });
@@ -126,7 +125,7 @@ export class IncidentsService {
   ): Promise<IncidentResponseDto> {
     const incident = await this.incidentsRepo.findOne({
       where: { incidentId },
-      relations: { location: true },
+      relations: { stop: true },
     });
     if (
       !incident ||
@@ -156,7 +155,7 @@ export class IncidentsService {
         source: TDataSource.COMMUNITY,
         agencyId,
         routeId: dto.routeId ?? null,
-        locationId: dto.stopId ?? null,
+        stopId: dto.stopId ?? null,
         userId,
         description: dto.description,
         startsAt,
@@ -259,9 +258,7 @@ export class IncidentsService {
     if (routeId && !route) {
       throw new NotFoundException(`Line ${routeId} not found`);
     }
-    const stop = stopId
-      ? await this.stopsRepo.findOneBy({ locationId: stopId })
-      : null;
+    const stop = stopId ? await this.stopsRepo.findOneBy({ stopId }) : null;
     if (stopId && !stop) {
       throw new NotFoundException(`Stop ${stopId} not found`);
     }

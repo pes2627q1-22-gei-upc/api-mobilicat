@@ -51,8 +51,8 @@ describe('ActiveRouteService', () => {
     );
     routes.find.mockResolvedValue([{ routeId: 'l3', sourceId: '1.3', agency }]);
     stops.find.mockResolvedValue([
-      { locationId: 'sants', sourceId: '1.1', agency },
-      { locationId: 'diagonal', sourceId: '1.2', agency },
+      { stopId: 'sants', sourceId: '1.1', agency },
+      { stopId: 'diagonal', sourceId: '1.2', agency },
     ]);
   });
 

@@ -30,6 +30,7 @@ import {
 } from '../../database/enums';
 import { FavouriteLinesService } from '../favourite-lines/favourite-lines.service';
 import { FavouriteRoutesService } from '../favourite-routes/favourite-routes.service';
+import { FavouriteLocationsService } from '../favourite-locations/favourite-locations.service';
 import { ScheduledTripsService } from '../scheduled-trips/scheduled-trips.service';
 import { FavouriteStationsService } from '../favourite-stations/favourite-stations.service';
 import { UserDataExportService } from './user-data-export.service';
@@ -101,7 +102,7 @@ const incident = {
   source: TDataSource.COMMUNITY,
   agencyId: null,
   routeId: ROUTE,
-  locationId: null,
+  stopId: null,
   userId: USER,
   description: 'Va amb retard',
   startsAt: CREATED,
@@ -188,6 +189,12 @@ const block = {
 };
 
 const favouriteStation = { stationId: STOP, name: 'Casa' };
+const favouriteLocation = {
+  favouriteLocationId: 'l1',
+  name: 'Platja',
+  color: 0x7a88bfff,
+  geom: { type: 'Point', coordinates: [2.19, 41.38] },
+};
 const favouriteLine = { routeId: ROUTE, name: 'Al cole' };
 const favouriteRoute = { favouriteRouteId: 'r1', name: 'A la feina' };
 const scheduledTrip = { id: 't1', name: 'Feina' };
@@ -208,6 +215,7 @@ describe('UserDataExportService', () => {
   const reportsRepo = repo();
   const blocksRepo = repo();
   const favouriteStations = { findAll: jest.fn() };
+  const favouriteLocations = { findAll: jest.fn() };
   const favouriteLines = { findAll: jest.fn() };
   const favouriteRoutes = { findAll: jest.fn() };
   const scheduledTrips = { findAll: jest.fn() };
@@ -227,6 +235,7 @@ describe('UserDataExportService', () => {
     reportsRepo.find.mockResolvedValue([report]);
     blocksRepo.find.mockResolvedValue([block]);
     favouriteStations.findAll.mockResolvedValue([favouriteStation]);
+    favouriteLocations.findAll.mockResolvedValue([favouriteLocation]);
     favouriteLines.findAll.mockResolvedValue([favouriteLine]);
     favouriteRoutes.findAll.mockResolvedValue([favouriteRoute]);
     scheduledTrips.findAll.mockResolvedValue([scheduledTrip]);
@@ -256,6 +265,7 @@ describe('UserDataExportService', () => {
         { provide: getRepositoryToken(ContentReport), useValue: reportsRepo },
         { provide: getRepositoryToken(UserBlock), useValue: blocksRepo },
         { provide: FavouriteStationsService, useValue: favouriteStations },
+        { provide: FavouriteLocationsService, useValue: favouriteLocations },
         { provide: FavouriteLinesService, useValue: favouriteLines },
         { provide: FavouriteRoutesService, useValue: favouriteRoutes },
         { provide: ScheduledTripsService, useValue: scheduledTrips },
@@ -308,6 +318,7 @@ describe('UserDataExportService', () => {
       },
     ]);
     expect(data.favouriteStations).toEqual([favouriteStation]);
+    expect(data.favouriteLocations).toEqual([favouriteLocation]);
     expect(data.favouriteLines).toEqual([favouriteLine]);
     expect(data.favouriteRoutes).toEqual([favouriteRoute]);
     expect(data.scheduledTrips).toEqual([scheduledTrip]);
@@ -318,7 +329,7 @@ describe('UserDataExportService', () => {
         source: TDataSource.COMMUNITY,
         agencyId: null,
         routeId: ROUTE,
-        locationId: null,
+        stopId: null,
         description: 'Va amb retard',
         startsAt: CREATED,
         endsAt: null,
@@ -413,6 +424,7 @@ describe('UserDataExportService', () => {
       expect.objectContaining({ where: { reporterId: USER } }),
     );
     expect(favouriteStations.findAll).toHaveBeenCalledWith(USER);
+    expect(favouriteLocations.findAll).toHaveBeenCalledWith(USER);
     expect(favouriteLines.findAll).toHaveBeenCalledWith(USER);
     expect(favouriteRoutes.findAll).toHaveBeenCalledWith(USER);
     expect(scheduledTrips.findAll).toHaveBeenCalledWith(USER);

@@ -7,6 +7,7 @@ export * from './t-exception.enum';
 export * from './t-identity-provider.enum';
 export * from './t-incident-validation.enum';
 export * from './t-incident.enum';
+export * from './t-place.enum';
 export * from './t-incident-vote.enum';
 export * from './t-occupancy-level.enum';
 export * from './t-platform.enum';

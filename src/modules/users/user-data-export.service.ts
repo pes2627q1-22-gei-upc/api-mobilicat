@@ -16,6 +16,7 @@ import { UserSubscription } from '../../database/entities/user/user-subscription
 import { User } from '../../database/entities/user/user.entity';
 import { toUserResponse } from '../auth/auth.service';
 import { FavouriteLinesService } from '../favourite-lines/favourite-lines.service';
+import { FavouriteLocationsService } from '../favourite-locations/favourite-locations.service';
 import { FavouriteRoutesService } from '../favourite-routes/favourite-routes.service';
 import { FavouriteStationsService } from '../favourite-stations/favourite-stations.service';
 import { toAppealResponse } from '../moderation/blocks.service';
@@ -84,7 +85,7 @@ function toIncident(incident: Incident): IncidentExportDto {
     source: incident.source,
     agencyId: incident.agencyId,
     routeId: incident.routeId,
-    locationId: incident.locationId,
+    stopId: incident.stopId,
     description: incident.description,
     validation: incident.validation,
     startsAt: incident.startsAt,
@@ -191,6 +192,7 @@ export class UserDataExportService {
     @InjectRepository(UserBlock)
     private readonly blocksRepo: Repository<UserBlock>,
     private readonly favouriteStations: FavouriteStationsService,
+    private readonly favouriteLocations: FavouriteLocationsService,
     private readonly favouriteLines: FavouriteLinesService,
     private readonly favouriteRoutes: FavouriteRoutesService,
     private readonly scheduledTrips: ScheduledTripsService,
@@ -206,6 +208,7 @@ export class UserDataExportService {
       devices,
       subscriptions,
       favouriteStations,
+      favouriteLocations,
       favouriteLines,
       favouriteRoutes,
       scheduledTrips,
@@ -229,6 +232,7 @@ export class UserDataExportService {
         order: { subscriptionId: 'ASC' },
       }),
       this.favouriteStations.findAll(userId),
+      this.favouriteLocations.findAll(userId),
       this.favouriteLines.findAll(userId),
       this.favouriteRoutes.findAll(userId),
       this.scheduledTrips.findAll(userId),
@@ -268,6 +272,7 @@ export class UserDataExportService {
       devices: devices.map(toDevice),
       subscriptions: subscriptions.map(toSubscription),
       favouriteStations,
+      favouriteLocations,
       favouriteLines,
       favouriteRoutes,
       scheduledTrips,

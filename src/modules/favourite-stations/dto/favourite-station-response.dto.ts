@@ -5,7 +5,10 @@ import { StationType } from '../enums/station-type.enum';
 
 export class FavouriteStationResponseDto {
   @Expose()
-  @ApiProperty({ format: 'uuid', description: 'location_id of the station' })
+  @ApiProperty({
+    format: 'uuid',
+    description: 'Id of the stop or of the docking station',
+  })
   stationId: string;
 
   @Expose()

@@ -11,12 +11,12 @@ import {
 import { TDataSource, TIncident, TIncidentValidation } from '../../enums';
 import { Agency } from '../gtfs/agency.entity';
 import { Route } from '../gtfs/route.entity';
-import { Location } from '../location/location.entity';
+import { Stop } from '../gtfs/stop.entity';
 import { User } from '../user/user.entity';
 
 @Entity('incidents')
 @Index('idx_incidents_route_id', ['routeId'])
-@Index('idx_incidents_location_id', ['locationId'])
+@Index('idx_incidents_stop_id', ['stopId'])
 @Index('idx_incidents_starts_at', ['startsAt'])
 @Index('idx_incidents_user_id', ['userId'])
 @Check(
@@ -47,12 +47,13 @@ export class Incident {
   @JoinColumn({ name: 'route_id' })
   route: Route | null;
 
+  /** Set to null if the stop is deleted: the report is kept. */
   @Column('uuid', { nullable: true })
-  locationId: string | null;
+  stopId: string | null;
 
-  @ManyToOne(() => Location, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'location_id' })
-  location: Location | null;
+  @ManyToOne(() => Stop, { onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'stop_id' })
+  stop: Stop | null;
 
   /** Reporting user. Set to null when the account is purged. */
   @Column('uuid', { nullable: true })

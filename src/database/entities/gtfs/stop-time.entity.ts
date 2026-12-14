@@ -44,7 +44,7 @@ export class StopTime {
   stopId: string;
 
   @ManyToOne(() => Stop, { onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'stop_id', referencedColumnName: 'locationId' })
+  @JoinColumn({ name: 'stop_id', referencedColumnName: 'stopId' })
   stop: Stop;
 
   @Column('integer', { nullable: true })

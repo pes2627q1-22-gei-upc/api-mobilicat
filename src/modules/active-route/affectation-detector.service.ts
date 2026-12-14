@@ -78,7 +78,7 @@ export class AffectationDetector {
     );
     return this.incidentsRepo.find({
       where: statusWhere(IncidentStatus.ACTIVE, now).flatMap((active) =>
-        [{ routeId: In([...routeIds]) }, { locationId: In([...stopIds]) }].map(
+        [{ routeId: In([...routeIds]) }, { stopId: In([...stopIds]) }].map(
           (place) => ({
             ...active,
             ...place,

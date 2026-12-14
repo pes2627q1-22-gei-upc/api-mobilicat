@@ -110,7 +110,6 @@ export class LinesService {
       stopSourceIds.length === 0
         ? []
         : await this.stopsRepo.find({
-            relations: { location: true },
             where: { agencyId, sourceId: In(stopSourceIds) },
           });
     const stopBySourceId = new Map(stops.map((stop) => [stop.sourceId, stop]));

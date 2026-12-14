@@ -4,7 +4,6 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { DockingStation } from '../../../database/entities/gbfs/docking-station.entity';
 import { Agency } from '../../../database/entities/gtfs/agency.entity';
-import { Location } from '../../../database/entities/location/location.entity';
 import { TAgencyType } from '../../../database/enums';
 import type { OtpRentalStation } from '../../otp/interfaces/otp-rental-station.interface';
 import { OtpService } from '../../otp/otp.service';
@@ -14,7 +13,7 @@ import {
 } from './bike-sharing-sync.service';
 
 const AGENCY_ID = '11111111-1111-4111-8111-111111111111';
-const KEPT_LOCATION_ID = '22222222-2222-4222-8222-222222222222';
+const KEPT_STATION_ID = '22222222-2222-4222-8222-222222222222';
 
 function otpStation(
   stationId: string,
@@ -134,7 +133,7 @@ describe('BikeSharingSyncService', () => {
       );
     });
 
-    it('upserts the stations with their locations, keeping known ids', async () => {
+    it('upserts the stations, keeping known ids', async () => {
       getRentalStations.mockResolvedValue([
         otpStation('bicing:1', {
           name: ' GRAN VIA, 760 ',
@@ -145,33 +144,27 @@ describe('BikeSharingSyncService', () => {
         otpStation('bicing:2', { capacity: -1 }),
       ]);
       manager.find.mockResolvedValue([
-        { locationId: KEPT_LOCATION_ID, sourceId: '1' },
+        { stationId: KEPT_STATION_ID, sourceId: '1' },
       ]);
 
       await service.sync();
-
-      const locations = manager.upsert.mock.calls.find(
-        ([entity]) => entity === Location,
-      )?.[1] as { locationId: string; geom: unknown }[];
-      expect(locations[0]).toEqual({
-        locationId: KEPT_LOCATION_ID,
-        geom: { type: 'Point', coordinates: [2.18, 41.4] },
-      });
-      expect(locations[1].locationId).not.toBe(KEPT_LOCATION_ID);
 
       const stations = manager.upsert.mock.calls.find(
         ([entity]) => entity === DockingStation,
       );
       expect(stations?.[1]).toEqual([
         {
-          locationId: KEPT_LOCATION_ID,
+          stationId: KEPT_STATION_ID,
           agencyId: AGENCY_ID,
           sourceId: '1',
+          geom: { type: 'Point', coordinates: [2.18, 41.4] },
           name: 'GRAN VIA, 760',
           capacity: 46,
         },
         expect.objectContaining({ sourceId: '2', capacity: null }),
       ]);
+      const [, added] = (stations?.[1] ?? []) as { stationId: string }[];
+      expect(added.stationId).not.toBe(KEPT_STATION_ID);
       expect(stations?.[2]).toEqual({
         conflictPaths: ['agencyId', 'sourceId'],
         skipUpdateIfNoValuesChanged: true,
@@ -181,7 +174,7 @@ describe('BikeSharingSyncService', () => {
     it('keeps and reports stations no longer in OTP', async () => {
       getRentalStations.mockResolvedValue([otpStation('bicing:1')]);
       manager.find.mockResolvedValue([
-        { locationId: KEPT_LOCATION_ID, sourceId: 'gone' },
+        { stationId: KEPT_STATION_ID, sourceId: 'gone' },
       ]);
 
       await service.sync();

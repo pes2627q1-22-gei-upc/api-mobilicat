@@ -103,7 +103,7 @@ describe('VehiclesService', () => {
     agenciesRepo.find.mockResolvedValue([fgc]);
     findOneOrFail.mockResolvedValue(fgc);
     routesRepo.find.mockResolvedValue([{ routeId: L12, sourceId: 'L12' }]);
-    stopsRepo.find.mockResolvedValue([{ locationId: SARRIA, sourceId: 'SR' }]);
+    stopsRepo.find.mockResolvedValue([{ stopId: SARRIA, sourceId: 'SR' }]);
     graphql.mockResolvedValue({
       routes: [
         {

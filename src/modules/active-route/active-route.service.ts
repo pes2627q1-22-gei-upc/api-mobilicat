@@ -86,10 +86,10 @@ export class ActiveRouteService {
         where: { routeId: In(stretches.map(({ routeId }) => routeId)) },
       }),
       this.stopsRepo.find({
-        select: { locationId: true, sourceId: true, agency: agencyColumns },
+        select: { stopId: true, sourceId: true, agency: agencyColumns },
         relations: { agency: true },
         where: {
-          locationId: In(
+          stopId: In(
             stretches.flatMap(({ fromStopId, toStopId }) => [
               fromStopId,
               toStopId,
@@ -104,9 +104,9 @@ export class ActiveRouteService {
         otpIds.set(routeId, toOtpId(agency.otpFeedId, sourceId));
       }
     }
-    for (const { locationId, sourceId, agency } of stops) {
+    for (const { stopId, sourceId, agency } of stops) {
       if (agency.otpFeedId) {
-        otpIds.set(locationId, toOtpId(agency.otpFeedId, sourceId));
+        otpIds.set(stopId, toOtpId(agency.otpFeedId, sourceId));
       }
     }
 

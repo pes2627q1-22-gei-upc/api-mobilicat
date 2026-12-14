@@ -14,6 +14,7 @@ import { UserSettings } from '../../database/entities/user/user-settings.entity'
 import { UserSubscription } from '../../database/entities/user/user-subscription.entity';
 import { User } from '../../database/entities/user/user.entity';
 import { FavouriteLinesModule } from '../favourite-lines/favourite-lines.module';
+import { FavouriteLocationsModule } from '../favourite-locations/favourite-locations.module';
 import { FavouriteRoutesModule } from '../favourite-routes/favourite-routes.module';
 import { FavouriteStationsModule } from '../favourite-stations/favourite-stations.module';
 import { ScheduledTripsModule } from '../scheduled-trips/scheduled-trips.module';
@@ -43,6 +44,7 @@ import { UsersService } from './users.service';
     ]),
     // Their findAll() gives the favourites and trips of the data export
     FavouriteStationsModule,
+    FavouriteLocationsModule,
     FavouriteLinesModule,
     FavouriteRoutesModule,
     ScheduledTripsModule,

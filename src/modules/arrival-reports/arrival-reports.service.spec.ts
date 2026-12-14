@@ -32,7 +32,7 @@ const route = {
   sourceId: 'R1',
   agency: { otpFeedId: 'generalitat', agencyTimezone: 'Europe/Madrid' },
 };
-const stop = { locationId: STOP, agencyId: AGENCY, sourceId: 'P1' };
+const stop = { stopId: STOP, agencyId: AGENCY, sourceId: 'P1' };
 
 /** OTP's answer: trip T1 scheduled at 08:00 and T2 at 08:30, line R1. */
 const otpResult = {

@@ -241,7 +241,7 @@ describe('RoutesService', () => {
       {
         incidentId: 'i1',
         routeId: metro.routeId,
-        locationId: null,
+        stopId: null,
         source: TDataSource.OFFICIAL,
         validation: TIncidentValidation.UNCONFIRMED,
         startsAt: new Date(metro.startTime),

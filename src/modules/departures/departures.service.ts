@@ -93,7 +93,7 @@ export class DeparturesService {
   ): Promise<DepartureBoardResponseDto> {
     const agency = await this.providersService.findOneOrFail(agencyId);
     const stop = await this.stopsRepo.findOneBy({
-      locationId: stopId,
+      stopId,
       agencyId,
     });
     if (!stop) {

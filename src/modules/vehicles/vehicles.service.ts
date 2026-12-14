@@ -230,12 +230,12 @@ export class VehiclesService {
         where: { agencyId, sourceId: In(routeIds.filter(isString)) },
       }),
       this.stopsRepo.find({
-        select: { locationId: true, sourceId: true },
+        select: { stopId: true, sourceId: true },
         where: { agencyId, sourceId: In(stopIds.filter(isString)) },
       }),
     ]);
     const routeUuid = new Map(routes.map((r) => [r.sourceId, r.routeId]));
-    const stopUuid = new Map(stops.map((s) => [s.sourceId, s.locationId]));
+    const stopUuid = new Map(stops.map((s) => [s.sourceId, s.stopId]));
 
     return otpVehicles.map((vehicle, i) => {
       const { trip } = vehicle;

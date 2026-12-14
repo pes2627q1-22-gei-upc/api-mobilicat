@@ -190,13 +190,13 @@ export class RoutesService {
     };
     const places = [
       { routeId: In(routeIds) },
-      { routeId: IsNull(), locationId: In(stopIds) },
+      { routeId: IsNull(), stopId: In(stopIds) },
     ];
     return this.incidentsRepo.find({
       select: {
         incidentId: true,
         routeId: true,
-        locationId: true,
+        stopId: true,
         source: true,
         validation: true,
         startsAt: true,

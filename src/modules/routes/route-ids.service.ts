@@ -92,7 +92,7 @@ export class RouteIdsService {
     if (where.length === 0) return new Map();
     const rows = await this.stopsRepo.find({
       select: {
-        locationId: true,
+        stopId: true,
         agencyId: true,
         sourceId: true,
         agency: { otpFeedId: true },
@@ -104,7 +104,7 @@ export class RouteIdsService {
     for (const row of rows) {
       const otpId = toOtpId(row.agency.otpFeedId!, row.sourceId);
       const refs = stops.get(otpId) ?? [];
-      refs.push({ stopId: row.locationId, agencyId: row.agencyId });
+      refs.push({ stopId: row.stopId, agencyId: row.agencyId });
       stops.set(otpId, refs);
     }
     return stops;
@@ -116,7 +116,7 @@ export class RouteIdsService {
     if (where.length === 0) return new Map();
     const rows = await this.stationsRepo.find({
       select: {
-        locationId: true,
+        stationId: true,
         sourceId: true,
         agency: { otpFeedId: true },
       },
@@ -126,7 +126,7 @@ export class RouteIdsService {
     return new Map(
       rows.map((row) => [
         toOtpId(row.agency.otpFeedId!, row.sourceId),
-        row.locationId,
+        row.stationId,
       ]),
     );
   }

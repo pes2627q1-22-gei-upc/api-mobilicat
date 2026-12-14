@@ -1,10 +1,17 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { In, QueryFailedError } from 'typeorm';
+import { QueryFailedError } from 'typeorm';
 import { DockingStation } from '../../database/entities/gbfs/docking-station.entity';
 import { Stop } from '../../database/entities/gtfs/stop.entity';
-import { FavouriteLocation } from '../../database/entities/user/favourite-location.entity';
+import {
+  FAVOURITE_DOCKING_STATIONS_PK,
+  FavouriteDockingStation,
+} from '../../database/entities/user/favourite-docking-station.entity';
+import {
+  FAVOURITE_STOPS_PK,
+  FavouriteStop,
+} from '../../database/entities/user/favourite-stop.entity';
 import { StationType } from './enums/station-type.enum';
 import { FavouriteStationsService } from './favourite-stations.service';
 
@@ -13,42 +20,38 @@ const FGC = '7d1f8a52-3c4e-4b8e-9a51-0f6f2c1d9e01';
 const BICING = '2c3d4e5f-0000-4000-8000-0000000000b1';
 const CATALUNYA = 'a1b2c3d4-0000-4000-8000-000000000001';
 const BICING_1 = 'b1b2c3d4-0000-4000-8000-000000000001';
-const PARKING = 'c1b2c3d4-0000-4000-8000-000000000001';
+const UNKNOWN = 'c1b2c3d4-0000-4000-8000-000000000001';
 
 const catalunya = {
-  locationId: CATALUNYA,
+  stopId: CATALUNYA,
   agencyId: FGC,
   stopName: 'Catalunya',
-  location: {
-    locationId: CATALUNYA,
-    geom: { type: 'Point', coordinates: [2.1689, 41.3866] },
-  },
+  geom: { type: 'Point', coordinates: [2.1689, 41.3866] },
 } as unknown as Stop;
 
 const bicing1 = {
-  locationId: BICING_1,
+  stationId: BICING_1,
   agencyId: BICING,
   name: 'GRAN VIA CORTS CATALANES, 760',
-  location: {
-    locationId: BICING_1,
-    geom: { type: 'Point', coordinates: [2.1805, 41.3979] },
-  },
+  geom: { type: 'Point', coordinates: [2.1805, 41.3979] },
 } as unknown as DockingStation;
 
+/** A favourite stop, as the repository returns it with its stop. */
 const home = {
-  favLocId: 'f0000000-0000-4000-8000-000000000001',
   userId: USER,
-  locationId: CATALUNYA,
+  stopId: CATALUNYA,
   name: 'Casa',
   color: 0x7a88bfff,
+  stop: catalunya,
 };
 
+/** A favourite docking station, with its station. */
 const work = {
-  favLocId: 'f0000000-0000-4000-8000-000000000002',
   userId: USER,
-  locationId: BICING_1,
+  stationId: BICING_1,
   name: 'Feina',
   color: 0xff0000ff,
+  station: bicing1,
 };
 
 const homeResponse = {
@@ -73,44 +76,48 @@ const workResponse = {
 
 function uniqueViolation(constraint: string): QueryFailedError {
   return new QueryFailedError(
-    'INSERT INTO "favourite_locations"',
+    'INSERT INTO "favourite_stops"',
     [],
     Object.assign(new Error('duplicate key'), { code: '23505', constraint }),
   );
 }
 
+const favouriteRepo = () => ({
+  find: jest.fn(),
+  findOne: jest.fn(),
+  insert: jest.fn(),
+  update: jest.fn(),
+  delete: jest.fn(),
+});
+
 describe('FavouriteStationsService', () => {
   let service: FavouriteStationsService;
-  const favouritesRepo = {
-    find: jest.fn(),
-    findOneBy: jest.fn(),
-    create: jest.fn(),
-    save: jest.fn(),
-    delete: jest.fn(),
-  };
-  const stopsRepo = { find: jest.fn() };
-  const dockingStationsRepo = { find: jest.fn() };
-
-  /** Makes the station lookups find these rows (and nothing else). */
-  function givenStations(stops: Stop[], dockingStations: DockingStation[]) {
-    stopsRepo.find.mockResolvedValue(stops);
-    dockingStationsRepo.find.mockResolvedValue(dockingStations);
-  }
+  const favouriteStopsRepo = favouriteRepo();
+  const favouriteDockingStationsRepo = favouriteRepo();
+  const stopsRepo = { findOneBy: jest.fn() };
+  const dockingStationsRepo = { findOneBy: jest.fn() };
 
   beforeEach(async () => {
     jest.resetAllMocks();
-    favouritesRepo.create.mockImplementation(
-      (fields: Partial<FavouriteLocation>) => ({ ...fields }),
-    );
-    favouritesRepo.save.mockImplementation((row: FavouriteLocation) => row);
-    givenStations([], []);
+    favouriteStopsRepo.find.mockResolvedValue([]);
+    favouriteDockingStationsRepo.find.mockResolvedValue([]);
+    favouriteStopsRepo.findOne.mockResolvedValue(null);
+    favouriteDockingStationsRepo.findOne.mockResolvedValue(null);
+    favouriteStopsRepo.delete.mockResolvedValue({ affected: 0 });
+    favouriteDockingStationsRepo.delete.mockResolvedValue({ affected: 0 });
+    stopsRepo.findOneBy.mockResolvedValue(null);
+    dockingStationsRepo.findOneBy.mockResolvedValue(null);
 
     const moduleRef = await Test.createTestingModule({
       providers: [
         FavouriteStationsService,
         {
-          provide: getRepositoryToken(FavouriteLocation),
-          useValue: favouritesRepo,
+          provide: getRepositoryToken(FavouriteStop),
+          useValue: favouriteStopsRepo,
+        },
+        {
+          provide: getRepositoryToken(FavouriteDockingStation),
+          useValue: favouriteDockingStationsRepo,
         },
         { provide: getRepositoryToken(Stop), useValue: stopsRepo },
         {
@@ -125,44 +132,27 @@ describe('FavouriteStationsService', () => {
 
   describe('findAll', () => {
     it("returns the user's stops and docking stations, by name", async () => {
-      favouritesRepo.find.mockResolvedValue([home, work]);
-      givenStations([catalunya], [bicing1]);
+      favouriteStopsRepo.find.mockResolvedValue([home]);
+      favouriteDockingStationsRepo.find.mockResolvedValue([
+        { ...work, name: 'Bici' },
+      ]);
 
       await expect(service.findAll(USER)).resolves.toEqual([
+        { ...workResponse, name: 'Bici' },
         homeResponse,
-        workResponse,
       ]);
-      expect(favouritesRepo.find).toHaveBeenCalledWith({
+      expect(favouriteStopsRepo.find).toHaveBeenCalledWith({
         where: { userId: USER },
-        order: { name: 'ASC' },
+        relations: { stop: true },
       });
-      const where = { locationId: In([CATALUNYA, BICING_1]) };
-      expect(stopsRepo.find).toHaveBeenCalledWith({
-        relations: { location: true },
-        where,
-      });
-      expect(dockingStationsRepo.find).toHaveBeenCalledWith({
-        relations: { location: true },
-        where,
+      expect(favouriteDockingStationsRepo.find).toHaveBeenCalledWith({
+        where: { userId: USER },
+        relations: { station: true },
       });
     });
 
-    it('leaves out favourite locations that are not stations', async () => {
-      favouritesRepo.find.mockResolvedValue([
-        home,
-        { ...home, locationId: PARKING, name: 'Parking' },
-      ]);
-      givenStations([catalunya], []);
-
-      await expect(service.findAll(USER)).resolves.toEqual([homeResponse]);
-    });
-
-    it('returns an empty list without looking up stations', async () => {
-      favouritesRepo.find.mockResolvedValue([]);
-
+    it('returns an empty list', async () => {
       await expect(service.findAll(USER)).resolves.toEqual([]);
-      expect(stopsRepo.find).not.toHaveBeenCalled();
-      expect(dockingStationsRepo.find).not.toHaveBeenCalled();
     });
   });
 
@@ -170,19 +160,21 @@ describe('FavouriteStationsService', () => {
     const dto = { stationId: CATALUNYA, name: 'Casa', color: 0x7a88bfff };
 
     it('saves a stop as frequent', async () => {
-      givenStations([catalunya], []);
+      stopsRepo.findOneBy.mockResolvedValue(catalunya);
 
       await expect(service.create(USER, dto)).resolves.toEqual(homeResponse);
-      expect(favouritesRepo.save).toHaveBeenCalledWith({
+      expect(stopsRepo.findOneBy).toHaveBeenCalledWith({ stopId: CATALUNYA });
+      expect(favouriteStopsRepo.insert).toHaveBeenCalledWith({
         userId: USER,
-        locationId: CATALUNYA,
+        stopId: CATALUNYA,
         name: 'Casa',
         color: 0x7a88bfff,
       });
+      expect(favouriteDockingStationsRepo.insert).not.toHaveBeenCalled();
     });
 
     it('saves a docking station as frequent', async () => {
-      givenStations([], [bicing1]);
+      dockingStationsRepo.findOneBy.mockResolvedValue(bicing1);
 
       await expect(
         service.create(USER, {
@@ -191,19 +183,34 @@ describe('FavouriteStationsService', () => {
           color: 0xff0000ff,
         }),
       ).resolves.toEqual(workResponse);
+      expect(favouriteDockingStationsRepo.insert).toHaveBeenCalledWith({
+        userId: USER,
+        stationId: BICING_1,
+        name: 'Feina',
+        color: 0xff0000ff,
+      });
+      expect(favouriteStopsRepo.insert).not.toHaveBeenCalled();
     });
 
-    it('answers 404 for a location that is not a station', async () => {
+    it('answers 404 for an id that is not a stop or a station', async () => {
       await expect(
-        service.create(USER, { ...dto, stationId: PARKING }),
+        service.create(USER, { ...dto, stationId: UNKNOWN }),
       ).rejects.toThrow(NotFoundException);
-      expect(favouritesRepo.save).not.toHaveBeenCalled();
+      expect(favouriteStopsRepo.insert).not.toHaveBeenCalled();
+      expect(favouriteDockingStationsRepo.insert).not.toHaveBeenCalled();
     });
 
-    it('answers 409 for a station already saved', async () => {
-      givenStations([catalunya], []);
-      favouritesRepo.save.mockRejectedValue(
-        uniqueViolation('uq_favourite_locations_user_id_location_id'),
+    it.each([
+      ['stop', FAVOURITE_STOPS_PK],
+      ['docking station', FAVOURITE_DOCKING_STATIONS_PK],
+    ])('answers 409 for a %s already saved', async (_, constraint) => {
+      stopsRepo.findOneBy.mockResolvedValue(
+        constraint === FAVOURITE_STOPS_PK ? catalunya : null,
+      );
+      dockingStationsRepo.findOneBy.mockResolvedValue(bicing1);
+      favouriteStopsRepo.insert.mockRejectedValue(uniqueViolation(constraint));
+      favouriteDockingStationsRepo.insert.mockRejectedValue(
+        uniqueViolation(constraint),
       );
 
       await expect(service.create(USER, dto)).rejects.toThrow(
@@ -212,9 +219,9 @@ describe('FavouriteStationsService', () => {
     });
 
     it('rethrows other database errors', async () => {
-      givenStations([catalunya], []);
+      stopsRepo.findOneBy.mockResolvedValue(catalunya);
       const error = uniqueViolation('another_constraint');
-      favouritesRepo.save.mockRejectedValue(error);
+      favouriteStopsRepo.insert.mockRejectedValue(error);
 
       await expect(service.create(USER, dto)).rejects.toBe(error);
     });
@@ -222,55 +229,68 @@ describe('FavouriteStationsService', () => {
 
   describe('update', () => {
     it('changes only the fields sent', async () => {
-      favouritesRepo.findOneBy.mockResolvedValue({ ...home });
-      givenStations([catalunya], []);
+      favouriteStopsRepo.findOne.mockResolvedValue(home);
 
       await expect(
         service.update(USER, CATALUNYA, { name: 'Casa nova' }),
       ).resolves.toEqual({ ...homeResponse, name: 'Casa nova' });
-      expect(favouritesRepo.findOneBy).toHaveBeenCalledWith({
-        userId: USER,
-        locationId: CATALUNYA,
+      expect(favouriteStopsRepo.findOne).toHaveBeenCalledWith({
+        where: { userId: USER, stopId: CATALUNYA },
+        relations: { stop: true },
       });
-      expect(favouritesRepo.save).toHaveBeenCalledWith({
-        ...home,
-        name: 'Casa nova',
-      });
+      expect(favouriteStopsRepo.update).toHaveBeenCalledWith(
+        { userId: USER, stopId: CATALUNYA },
+        { name: 'Casa nova' },
+      );
     });
 
-    it('changes the color', async () => {
-      favouritesRepo.findOneBy.mockResolvedValue({ ...home });
-      givenStations([catalunya], []);
+    it('changes the color of a docking station', async () => {
+      favouriteDockingStationsRepo.findOne.mockResolvedValue(work);
 
       await expect(
-        service.update(USER, CATALUNYA, { color: 0x000000ff }),
-      ).resolves.toEqual({ ...homeResponse, color: 0x000000ff });
+        service.update(USER, BICING_1, { color: 0x000000ff }),
+      ).resolves.toEqual({ ...workResponse, color: 0x000000ff });
+      expect(favouriteDockingStationsRepo.update).toHaveBeenCalledWith(
+        { userId: USER, stationId: BICING_1 },
+        { color: 0x000000ff },
+      );
+      expect(favouriteStopsRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('an empty body is a read', async () => {
+      favouriteStopsRepo.findOne.mockResolvedValue(home);
+
+      await expect(service.update(USER, CATALUNYA, {})).resolves.toEqual(
+        homeResponse,
+      );
+      expect(favouriteStopsRepo.update).not.toHaveBeenCalled();
     });
 
     it('answers 404 if the user has not saved it', async () => {
-      favouritesRepo.findOneBy.mockResolvedValue(null);
-
       await expect(
         service.update(USER, CATALUNYA, { name: 'Casa' }),
       ).rejects.toThrow(NotFoundException);
-      expect(favouritesRepo.save).not.toHaveBeenCalled();
+      expect(favouriteStopsRepo.update).not.toHaveBeenCalled();
+      expect(favouriteDockingStationsRepo.update).not.toHaveBeenCalled();
     });
   });
 
   describe('remove', () => {
-    it("deletes the user's favourite", async () => {
-      favouritesRepo.delete.mockResolvedValue({ affected: 1 });
+    it("deletes the user's favourite, whichever kind it is", async () => {
+      favouriteStopsRepo.delete.mockResolvedValue({ affected: 1 });
 
       await expect(service.remove(USER, CATALUNYA)).resolves.toBeUndefined();
-      expect(favouritesRepo.delete).toHaveBeenCalledWith({
+      expect(favouriteStopsRepo.delete).toHaveBeenCalledWith({
         userId: USER,
-        locationId: CATALUNYA,
+        stopId: CATALUNYA,
+      });
+      expect(favouriteDockingStationsRepo.delete).toHaveBeenCalledWith({
+        userId: USER,
+        stationId: CATALUNYA,
       });
     });
 
     it('answers 404 if the user has not saved it', async () => {
-      favouritesRepo.delete.mockResolvedValue({ affected: 0 });
-
       await expect(service.remove(USER, CATALUNYA)).rejects.toThrow(
         NotFoundException,
       );

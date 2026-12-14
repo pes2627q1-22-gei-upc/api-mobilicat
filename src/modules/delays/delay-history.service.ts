@@ -25,7 +25,7 @@ const APPEND_QUERY = `
     "delays" smallint[]
   )
   JOIN "routes" r ON r."route_id" = n."routeId"
-  JOIN "stops" s ON s."location_id" = n."stopId"
+  JOIN "stops" s ON s."stop_id" = n."stopId"
   ON CONFLICT ("route_id", "stop_id", "weekday", "time_band") DO UPDATE SET
     "delays" = (h."delays" || EXCLUDED."delays")[
       GREATEST(

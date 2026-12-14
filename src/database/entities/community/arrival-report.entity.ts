@@ -70,7 +70,7 @@ export class ArrivalReport {
   stopId: string;
 
   @ManyToOne(() => Stop, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'stop_id', referencedColumnName: 'locationId' })
+  @JoinColumn({ name: 'stop_id', referencedColumnName: 'stopId' })
   stop: Stop;
 
   /** The direction, if the user sent it. */

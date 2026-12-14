@@ -18,13 +18,10 @@ export class RentalUrisDto {
   web: string | null;
 }
 
-/**
- * A bike sharing docking station with its latest status. Its id is the
- * location_id it shares with locations.
- */
+/** A bike sharing docking station with its latest status. */
 export class StationResponseDto {
   @Expose()
-  @ApiProperty({ format: 'uuid', description: 'location_id of the station' })
+  @ApiProperty({ format: 'uuid' })
   stationId: string;
 
   @Expose()

@@ -36,7 +36,7 @@ const REPORTED_CALLS_SQL = `
   FROM arrival_reports ar
   JOIN routes r ON r.route_id = ar.route_id
   JOIN agencies a ON a.agency_id = r.agency_id
-  JOIN stops s ON s.location_id = ar.stop_id
+  JOIN stops s ON s.stop_id = ar.stop_id
   WHERE a.otp_feed_id = $1 AND ar.observed_at > $2
   GROUP BY ar.trip_source_id, ar.service_date, ar.stop_sequence, s.source_id,
            ar.scheduled_at, ar.scheduled_departure_at

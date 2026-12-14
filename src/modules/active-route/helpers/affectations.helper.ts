@@ -25,7 +25,7 @@ export type ActiveIncident = Pick<
   | 'incidentId'
   | 'type'
   | 'routeId'
-  | 'locationId'
+  | 'stopId'
   | 'userId'
   | 'source'
   | 'validation'
@@ -100,12 +100,12 @@ function isOnStretch(incident: ActiveIncident, stretch: ActiveStretch) {
   const ends = [stretch.fromStopId, stretch.toStopId];
   if (incident.routeId === null) {
     // Of a whole stop: it only matters where the user gets on or off
-    return incident.locationId !== null && ends.includes(incident.locationId);
+    return incident.stopId !== null && ends.includes(incident.stopId);
   }
   return (
     incident.routeId === stretch.routeId &&
-    (incident.locationId === null ||
-      [...ends, ...stretch.intermediateStopIds].includes(incident.locationId))
+    (incident.stopId === null ||
+      [...ends, ...stretch.intermediateStopIds].includes(incident.stopId))
   );
 }
 
