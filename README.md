@@ -181,6 +181,14 @@ Cada ruta de `GET /routes` amb transport públic porta un índex de fiabilitat (
 
 El nivell és `HIGH` a partir de 80, `MEDIUM` a partir de 50 i `LOW` per sota. Sense prou històric, la puntualitat no resta punts i el seu `value` és null. Els valors són a `src/modules/routes/reliability.constants.ts`.
 
+### Hora de sortida recomanada
+
+`GET /departure-advice?from=lat,lon&to=lat,lon` (US #28, `src/modules/departure-advice/`) diu a quina hora cal sortir de la ubicació actual per agafar cada un dels pròxims vehicles cap a un destí. Retorna fins a `limit` sortides (3 per defecte, 5 com a màxim), de la primera a l'última:
+
+- `leaveAt` és l'hora de sortida del vehicle (en temps real, si n'hi ha) menys el temps caminant fins a la parada i 1 minut de marge. Si no queda temps per al marge, és l'hora actual.
+- Surt de les rutes de `GET /routes`, només amb transport públic. Si dues rutes comencen amb el mateix vehicle, es queda la que arriba abans.
+- No hi surten els vehicles a què ja no s'arriba. Si no n'hi ha cap, `departures` és buit (200), i si el planificador no respon, `503`.
+- El retard habitual (`expectedDelay`) només informa: no endarrereix `leaveAt`, perquè el vehicle pot passar a l'hora.
 ### Arribaré a temps?
 
 Amb `targetArrival` (ISO 8601 amb zona horària), cada ruta de `GET /routes` porta `arrivalEstimate` (US #29), que diu si s'arriba a l'hora:

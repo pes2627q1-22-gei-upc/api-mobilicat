@@ -9,6 +9,7 @@ import { ArrivalReportsModule } from './modules/arrival-reports/arrival-reports.
 import { AuthModule } from './modules/auth/auth.module';
 import { ChatModule } from './modules/chat/chat.module';
 import { DelaysModule } from './modules/delays/delays.module';
+import { DepartureAdviceModule } from './modules/departure-advice/departure-advice.module';
 import { DeparturesModule } from './modules/departures/departures.module';
 import { FavouriteLinesModule } from './modules/favourite-lines/favourite-lines.module';
 import { FavouriteLocationsModule } from './modules/favourite-locations/favourite-locations.module';
@@ -77,6 +78,7 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
     DelaysModule,
     JourneysModule,
     RoutesModule,
+    DepartureAdviceModule,
     ActiveRouteModule,
     GeocodingModule,
     TmbRealtimeModule,
