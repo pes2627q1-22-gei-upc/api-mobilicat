@@ -149,7 +149,7 @@ L'API fa servir una instància d'[OpenTripPlanner](https://www.opentripplanner.o
 
 - La tasca s'executa cada dia a les 03:00 i a les 15:00 (hora d'Europe/Madrid), amb el decorador `@Cron` de `SyncService`. Les dades només canvien quan es reconstrueix el graf d'OTP; l'execució de la tarda recupera la de la nit si OTP no responia.
 - Primer copia les agències i després, agència per agència, les seves línies (`routes`), les parades (`stops`) i quines línies passen per cada parada (`stop_routes`). Cada agència es fa amb una consulta petita a OTP i una transacció pròpia.
-- En arrencar, només s'executa si la taula `agencies` o la taula `stops` és buida, en segon pla i sense endarrerir l'arrencada.
+- En arrencar, només s'executa si la taula `agencies` o la taula `stops` és buida, o si OTP té alguna agència que encara no és a la BD (p. ex. en afegir un GTFS nou al graf), en segon pla i sense endarrerir l'arrencada. Per això, després de reconstruir el graf amb un feed nou, cal reiniciar l'API o esperar la tasca programada: mentrestant, `/routes` ja en retorna les rutes però sense `routeId` ni `stopId`.
 - Les agències s'identifiquen pel `sourceId`, que és el `gtfsId` d'OTP (`feed:agency_id`, p. ex. `2:2`), i guarden el feed a `otpFeedId`. Les línies i parades guarden com a `sourceId` l'id del GTFS sense el feed (p. ex. `L6`).
 - Una parada per on passen línies de diverses agències té una fila per a cada agència.
 - Si una agència, línia o parada desapareix d'OTP, no s'esborra (s'esborrarien en cascada dades com els missatges de xat d'una parada): només surt un avís al log. Les parades que ja no són a OTP es queden sense línies.

@@ -9,7 +9,11 @@ describe('SyncService', () => {
   let service: SyncService;
   let env: Record<string, unknown>;
   const calls: string[] = [];
-  const agenciesSync = { sync: jest.fn(), isEmpty: jest.fn() };
+  const agenciesSync = {
+    sync: jest.fn(),
+    isEmpty: jest.fn(),
+    hasNewAgencies: jest.fn(),
+  };
   const networkSync = { sync: jest.fn(), isEmpty: jest.fn() };
   const bikeSharingSync = { sync: jest.fn(), isEmpty: jest.fn() };
 
@@ -104,8 +108,20 @@ describe('SyncService', () => {
       expect(calls.indexOf('agencies')).toBeLessThan(calls.indexOf('network'));
     });
 
+    it('syncs the transit data when OTP has new agencies', async () => {
+      agenciesSync.isEmpty.mockResolvedValue(false);
+      networkSync.isEmpty.mockResolvedValue(false);
+      bikeSharingSync.isEmpty.mockResolvedValue(false);
+      agenciesSync.hasNewAgencies.mockResolvedValue(true);
+
+      await bootstrap();
+
+      expect(calls).toEqual(['agencies', 'network']);
+    });
+
     it('does not sync on startup when all have data', async () => {
       agenciesSync.isEmpty.mockResolvedValue(false);
+      agenciesSync.hasNewAgencies.mockResolvedValue(false);
       networkSync.isEmpty.mockResolvedValue(false);
       bikeSharingSync.isEmpty.mockResolvedValue(false);
 

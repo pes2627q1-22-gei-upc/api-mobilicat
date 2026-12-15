@@ -20,7 +20,12 @@ describe('AgenciesSyncService', () => {
   let warn: jest.SpyInstance;
   let error: jest.SpyInstance;
   const getAgencies = jest.fn();
-  const repo = { upsert: jest.fn(), find: jest.fn(), count: jest.fn() };
+  const repo = {
+    upsert: jest.fn(),
+    find: jest.fn(),
+    count: jest.fn(),
+    countBy: jest.fn(),
+  };
 
   beforeEach(async () => {
     jest.resetAllMocks();
@@ -46,6 +51,38 @@ describe('AgenciesSyncService', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
+  });
+
+  describe('hasNewAgencies', () => {
+    const tram = { ...fgc, gtfsId: 'tbx:1', name: 'TRAMBAIX' };
+
+    it('is true when OTP has an agency that is not in the table', async () => {
+      getAgencies.mockResolvedValue([fgc, tram]);
+      repo.countBy.mockResolvedValue(1);
+
+      await expect(service.hasNewAgencies()).resolves.toBe(true);
+    });
+
+    it('is false when every OTP agency is in the table', async () => {
+      getAgencies.mockResolvedValue([fgc, tram]);
+      repo.countBy.mockResolvedValue(2);
+
+      await expect(service.hasNewAgencies()).resolves.toBe(false);
+    });
+
+    it('is false when OTP returns no agencies', async () => {
+      getAgencies.mockResolvedValue([]);
+
+      await expect(service.hasNewAgencies()).resolves.toBe(false);
+      expect(repo.countBy).not.toHaveBeenCalled();
+    });
+
+    it('is false, without throwing, when OTP does not answer', async () => {
+      getAgencies.mockRejectedValue(new Error('OTP is down'));
+
+      await expect(service.hasNewAgencies()).resolves.toBe(false);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('OTP is down'));
+    });
   });
 
   describe('sync', () => {

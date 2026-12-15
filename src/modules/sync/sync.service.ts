@@ -20,7 +20,7 @@ export class SyncService implements OnApplicationBootstrap {
     private readonly bikeSharingSync: BikeSharingSyncService,
   ) {}
 
-  /** Fills the empty tables on boot, in the background. */
+  /** Fills the empty tables on boot, and adds new feeds, in the background. */
   async onApplicationBootstrap(): Promise<void> {
     if (!this.config.get('OTP_SYNC_ENABLED', { infer: true })) return;
 
@@ -31,6 +31,8 @@ export class SyncService implements OnApplicationBootstrap {
       (await this.networkSync.isEmpty())
     ) {
       void this.syncTransit();
+    } else {
+      void this.syncNewAgencies();
     }
     if (await this.bikeSharingSync.isEmpty()) {
       void this.bikeSharingSync.sync();
@@ -44,6 +46,16 @@ export class SyncService implements OnApplicationBootstrap {
     await this.syncTransit();
     // Independent of the GTFS agencies: its own agencies and stations
     await this.bikeSharingSync.sync();
+  }
+
+  /**
+   * Without this, the lines and stops of a feed just added to OTP are missing
+   * until the next scheduled run, while /routes already uses them.
+   */
+  private async syncNewAgencies(): Promise<void> {
+    if (await this.agenciesSync.hasNewAgencies()) {
+      await this.syncTransit();
+    }
   }
 
   /** Lines and stops belong to agencies, so the agencies go first. */
