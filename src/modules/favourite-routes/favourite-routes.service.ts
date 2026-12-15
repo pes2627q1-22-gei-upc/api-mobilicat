@@ -5,11 +5,11 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Point } from 'geojson';
-import { DataSource, In, Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { DockingStation } from '../../database/entities/gbfs/docking-station.entity';
+import { Route } from '../../database/entities/gtfs/route.entity';
 import { Stop } from '../../database/entities/gtfs/stop.entity';
-import { StopTime } from '../../database/entities/gtfs/stop-time.entity';
-import { Trip } from '../../database/entities/gtfs/trip.entity';
+import type { StopTime } from '../../database/entities/gtfs/stop-time.entity';
 import { PersonalizedRoute } from '../../database/entities/route/personalized-route.entity';
 import { Stretch } from '../../database/entities/route/stretch.entity';
 import { FavouriteRoute } from '../../database/entities/user/favourite-route.entity';
@@ -39,6 +39,7 @@ const WITH_ROUTE = {
       toStop: true,
       fromStation: true,
       toStation: true,
+      route: true,
       fromStopTime: { stop: true },
       toStopTime: { stop: true },
     },
@@ -51,7 +52,7 @@ const STRETCHES_IN_ORDER = {
 
 const INITIAL_FIABILITY = 1;
 
-/** One end of a non public transport stretch, as it is stored. */
+/** One end of a stretch, as it is stored. */
 interface ResolvedPlace {
   type: TPlace;
   geom: Point;
@@ -69,9 +70,9 @@ type ResolvedLeg = ResolvedTimes &
   (
     | {
         mode: TStretchMode.PUBLIC_TRANSPORT;
-        tripId: string;
-        fromStopSequence: number;
-        toStopSequence: number;
+        routeId: string | null;
+        from: ResolvedPlace;
+        to: ResolvedPlace;
       }
     | {
         mode: Exclude<TStretchMode, TStretchMode.PUBLIC_TRANSPORT>;
@@ -86,9 +87,7 @@ export class FavouriteRoutesService {
     private readonly dataSource: DataSource,
     @InjectRepository(FavouriteRoute)
     private readonly favouritesRepo: Repository<FavouriteRoute>,
-    @InjectRepository(Trip) private readonly tripsRepo: Repository<Trip>,
-    @InjectRepository(StopTime)
-    private readonly stopTimesRepo: Repository<StopTime>,
+    @InjectRepository(Route) private readonly routesRepo: Repository<Route>,
     @InjectRepository(Stop) private readonly stopsRepo: Repository<Stop>,
     @InjectRepository(DockingStation)
     private readonly dockingStationsRepo: Repository<DockingStation>,
@@ -224,69 +223,62 @@ export class FavouriteRoutesService {
       };
     }
 
-    const tripOtpId = leg.trip?.gtfsId;
-    const fromOtpStop = leg.from.stop?.gtfsId;
-    const toOtpStop = leg.to.stop?.gtfsId;
-    if (!tripOtpId || !fromOtpStop || !toOtpStop) {
+    // Like a saved stop: the line and its stops, which are in our database
+    // (trips are not synced from the planner)
+    if (!hasStop(leg.from) || !hasStop(leg.to)) {
       throw new BadRequestException(
-        `Leg ${index} is ${leg.mode}: it needs trip, from.stop and to.stop`,
+        `Leg ${index} is ${leg.mode}: it needs the stop of from and of to`,
       );
     }
-    const [trip, fromStop, toStop] = await Promise.all([
-      this.findByOtpId(this.tripsRepo, tripOtpId),
-      this.findByOtpId(this.stopsRepo, fromOtpStop),
-      this.findByOtpId(this.stopsRepo, toOtpStop),
+    const [fromStop, toStop, line] = await Promise.all([
+      this.findStop(leg.from),
+      this.findStop(leg.to),
+      leg.routeId ? this.routesRepo.findOneBy({ routeId: leg.routeId }) : null,
     ]);
-    if (!trip) throw new NotFoundException(`Trip ${tripOtpId} not found`);
-    if (!fromStop) throw new NotFoundException(`Stop ${fromOtpStop} not found`);
-    if (!toStop) throw new NotFoundException(`Stop ${toOtpStop} not found`);
-
-    const stopTimes = await this.stopTimesRepo.find({
-      where: {
-        tripId: trip.tripId,
-        stopId: In([fromStop.stopId, toStop.stopId]),
-      },
-      order: { stopSequence: 'ASC' },
-    });
-    const board = stopTimes.find((st) => st.stopId === fromStop.stopId);
-    const alight =
-      board &&
-      stopTimes.find(
-        (st) =>
-          st.stopId === toStop.stopId && st.stopSequence > board.stopSequence,
-      );
-    if (!board || !alight) {
-      throw new NotFoundException(
-        `Trip ${tripOtpId} does not go from ${fromOtpStop} to ${toOtpStop}`,
-      );
+    if (!fromStop)
+      throw new NotFoundException(`Stop ${stopRef(leg.from)} not found`);
+    if (!toStop)
+      throw new NotFoundException(`Stop ${stopRef(leg.to)} not found`);
+    if (leg.routeId && !line) {
+      throw new NotFoundException(`Line ${leg.routeId} not found`);
     }
     return {
       mode,
       ...times,
-      tripId: trip.tripId,
-      fromStopSequence: board.stopSequence,
-      toStopSequence: alight.stopSequence,
+      routeId: line?.routeId ?? null,
+      from: stopPlace(fromStop),
+      to: stopPlace(toStop),
     };
+  }
+
+  /** The stop of the place, by our id or else by the planner's. */
+  private findStop(place: OtpPlaceDto): Promise<Stop | null> {
+    if (place.stopId) return this.stopsRepo.findOneBy({ stopId: place.stopId });
+    if (place.stop) return this.findByOtpId(this.stopsRepo, place.stop.gtfsId);
+    return Promise.resolve(null);
+  }
+
+  /** The docking station of the place, by our id or else by the planner's. */
+  private findStation(place: OtpPlaceDto): Promise<DockingStation | null> {
+    if (place.stationId) {
+      return this.dockingStationsRepo.findOneBy({ stationId: place.stationId });
+    }
+    if (place.vehicleRentalStation) {
+      return this.findByOtpId(
+        this.dockingStationsRepo,
+        place.vehicleRentalStation.stationId,
+      );
+    }
+    return Promise.resolve(null);
   }
 
   /** A stop or docking station we know, or else a bare point. */
   private async resolvePlace(place: OtpPlaceDto): Promise<ResolvedPlace> {
-    const stop =
-      place.stop && (await this.findByOtpId(this.stopsRepo, place.stop.gtfsId));
+    const stop = await this.findStop(place);
     if (stop) {
-      return {
-        type: TPlace.STOP,
-        geom: stop.geom,
-        stopId: stop.stopId,
-        stationId: null,
-      };
+      return stopPlace(stop);
     }
-    const station =
-      place.vehicleRentalStation &&
-      (await this.findByOtpId(
-        this.dockingStationsRepo,
-        place.vehicleRentalStation.stationId,
-      ));
+    const station = await this.findStation(place);
     if (station) {
       return {
         type: TPlace.STATION,
@@ -303,7 +295,7 @@ export class FavouriteRoutesService {
     };
   }
 
-  private findByOtpId<T extends Trip | Stop | DockingStation>(
+  private findByOtpId<T extends Route | Stop | DockingStation>(
     repo: Repository<T>,
     otpId: string,
   ): Promise<T | null> {
@@ -318,6 +310,23 @@ export class FavouriteRoutesService {
       },
     } as Parameters<Repository<T>['findOne']>[0]);
   }
+}
+
+function hasStop(place: OtpPlaceDto): boolean {
+  return Boolean(place.stopId ?? place.stop);
+}
+
+function stopRef(place: OtpPlaceDto): string | undefined {
+  return place.stopId ?? place.stop?.gtfsId;
+}
+
+function stopPlace(stop: Stop): ResolvedPlace {
+  return {
+    type: TPlace.STOP,
+    geom: stop.geom,
+    stopId: stop.stopId,
+    stationId: null,
+  };
 }
 
 function notFrequent(favouriteRouteId: string): NotFoundException {
@@ -346,16 +355,9 @@ function stretchFields(leg: ResolvedLeg): Partial<Stretch> {
     medianTime,
     fiability: INITIAL_FIABILITY,
   };
-  if (leg.mode === TStretchMode.PUBLIC_TRANSPORT) {
-    return {
-      ...common,
-      tripId: leg.tripId,
-      fromStopSequence: leg.fromStopSequence,
-      toStopSequence: leg.toStopSequence,
-    };
-  }
   return {
     ...common,
+    routeId: leg.mode === TStretchMode.PUBLIC_TRANSPORT ? leg.routeId : null,
     tripId: null,
     fromStopSequence: null,
     toStopSequence: null,
@@ -389,7 +391,9 @@ function toResponse(favourite: FavouriteRoute): FavouriteRouteResponseDto {
 }
 
 function toStretchResponse(stretch: Stretch): StretchResponseDto {
-  const publicTransport = isPublicTransport(stretch.mode);
+  // Saved with a trip (before trips were optional): its ends are stop times
+  const byTrip = isPublicTransport(stretch.mode) && stretch.tripId !== null;
+  const line = stretch.route;
   return {
     sequence: stretch.sequence,
     mode: stretch.mode,
@@ -397,16 +401,16 @@ function toStretchResponse(stretch: Stretch): StretchResponseDto {
     endTime: stretch.endTime,
     medianTime: stretch.medianTime,
     fiability: stretch.fiability,
-    from: publicTransport
-      ? stopPlace(stretch.fromStopTime)
+    from: byTrip
+      ? stopTimePlace(stretch.fromStopTime)
       : place(
           stretch.fromType,
           stretch.fromGeom,
           stretch.fromStop,
           stretch.fromStation,
         ),
-    to: publicTransport
-      ? stopPlace(stretch.toStopTime)
+    to: byTrip
+      ? stopTimePlace(stretch.toStopTime)
       : place(
           stretch.toType,
           stretch.toGeom,
@@ -414,10 +418,12 @@ function toStretchResponse(stretch: Stretch): StretchResponseDto {
           stretch.toStation,
         ),
     tripId: stretch.tripId,
+    routeId: stretch.routeId,
+    lineName: line ? (line.routeShortName ?? line.routeLongName) : null,
   };
 }
 
-function stopPlace(stopTime: StopTime | null): StretchPlaceDto {
+function stopTimePlace(stopTime: StopTime | null): StretchPlaceDto {
   if (!stopTime) {
     throw new Error('Public transport stretch without its stop time');
   }
