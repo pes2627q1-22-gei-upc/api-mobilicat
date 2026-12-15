@@ -76,7 +76,26 @@ export class StretchResponseDto {
     type: String,
     format: 'uuid',
     nullable: true,
-    description: 'Trip, for public transport stretches only',
+    description:
+      'Trip, for public transport stretches saved with one; null otherwise',
   })
   tripId: string | null;
+
+  @Expose()
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'Line, for public transport stretches only',
+  })
+  routeId: string | null;
+
+  @Expose()
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'L3',
+    description: 'Short name of the line (or the long one if it has none)',
+  })
+  lineName: string | null;
 }

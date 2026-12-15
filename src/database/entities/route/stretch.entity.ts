@@ -11,13 +11,15 @@ import {
 } from 'typeorm';
 import { TPlace, TStretchMode } from '../../enums';
 import { DockingStation } from '../gbfs/docking-station.entity';
+import { Route } from '../gtfs/route.entity';
 import { Stop } from '../gtfs/stop.entity';
 import { StopTime } from '../gtfs/stop-time.entity';
 import { PersonalizedRoute } from './personalized-route.entity';
 
 // One table for every kind of stretch, with `mode` as the discriminator.
-// PUBLIC_TRANSPORT stretches go between two stop times of the same trip. The
-// others go between two places: each end has its type, the point it had when
+// PUBLIC_TRANSPORT stretches go between two stop times of the same trip, or,
+// as trips are not synced from OTP, between two stops (type STOP) of the line
+// in route_id. The others go between two places: each end has its type, the point it had when
 // the route was saved and, for a stop or docking station, a link to it.
 // PARKING ends only keep their point: there are no parking features yet.
 //
@@ -49,11 +51,16 @@ import { PersonalizedRoute } from './personalized-route.entity';
 @Check('chk_stretches_fiability_range', '"fiability" BETWEEN 0 AND 1')
 @Check(
   'chk_stretches_mode_fields',
-  `("mode" = 'PUBLIC_TRANSPORT' AND "trip_id" IS NOT NULL AND "from_stop_sequence" IS NOT NULL
+  `("mode" = 'PUBLIC_TRANSPORT' AND (
+     ("trip_id" IS NOT NULL AND "from_stop_sequence" IS NOT NULL
      AND "to_stop_sequence" IS NOT NULL AND "from_type" IS NULL AND "to_type" IS NULL
      AND "from_geom" IS NULL AND "to_geom" IS NULL)
+     OR
+     ("trip_id" IS NULL AND "from_stop_sequence" IS NULL
+     AND "to_stop_sequence" IS NULL AND "from_type" IS NOT NULL AND "to_type" IS NOT NULL
+     AND "from_geom" IS NOT NULL AND "to_geom" IS NOT NULL AND "from_type" = 'STOP' AND "to_type" = 'STOP')))
    OR
-   ("mode" <> 'PUBLIC_TRANSPORT' AND "trip_id" IS NULL AND "from_stop_sequence" IS NULL
+   ("mode" <> 'PUBLIC_TRANSPORT' AND "route_id" IS NULL AND "trip_id" IS NULL AND "from_stop_sequence" IS NULL
      AND "to_stop_sequence" IS NULL AND "from_type" IS NOT NULL AND "to_type" IS NOT NULL
      AND "from_geom" IS NOT NULL AND "to_geom" IS NOT NULL)`,
 )
@@ -166,6 +173,14 @@ export class Stretch {
   @ManyToOne(() => DockingStation, { onDelete: 'NO ACTION' })
   @JoinColumn({ name: 'to_station_id' })
   toStation: DockingStation | null;
+
+  /** Line of a public transport stretch between stops; null otherwise. */
+  @Column('uuid', { nullable: true })
+  routeId: string | null;
+
+  @ManyToOne(() => Route, { onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'route_id' })
+  route: Route | null;
 
   // fromStopTime and toStopTime share trip_id, so write these scalar columns
   // instead of assigning the relations.

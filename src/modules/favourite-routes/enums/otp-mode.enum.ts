@@ -1,7 +1,12 @@
 import { TStretchMode } from '../../../database/enums';
 
+// The modes of the planner, and ours (BIKE, BIKE_SHARE, PUBLIC_TRANSPORT) as they come
+// in `/routes`
 export const OTP_MODES = {
   WALK: TStretchMode.WALK,
+  BIKE: TStretchMode.BIKE,
+  BIKE_SHARE: TStretchMode.BIKE,
+  PUBLIC_TRANSPORT: TStretchMode.PUBLIC_TRANSPORT,
   BICYCLE: TStretchMode.BIKE,
   SCOOTER: TStretchMode.BIKE,
   CAR: TStretchMode.CAR,
