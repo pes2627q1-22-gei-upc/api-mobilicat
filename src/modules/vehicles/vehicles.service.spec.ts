@@ -9,6 +9,7 @@ import { Stop } from '../../database/entities/gtfs/stop.entity';
 import { OtpService } from '../otp/otp.service';
 import { ProvidersService } from '../providers/providers.service';
 import { VehicleStopStatus } from '../realtime/enums/vehicle-stop-status.enum';
+import { TramVehiclesService } from './tram-vehicles.service';
 import { VehiclesService } from './vehicles.service';
 
 const FGC = '7d1f8a52-3c4e-4b8e-9a51-0f6f2c1d9e01';
@@ -97,9 +98,11 @@ describe('VehiclesService', () => {
   const stopsRepo = { find: jest.fn() };
   const findOneOrFail = jest.fn();
   const graphql = jest.fn();
+  const findTrams = jest.fn();
 
   beforeEach(async () => {
     jest.resetAllMocks();
+    findTrams.mockResolvedValue([]);
     agenciesRepo.find.mockResolvedValue([fgc]);
     findOneOrFail.mockResolvedValue(fgc);
     routesRepo.find.mockResolvedValue([{ routeId: L12, sourceId: 'L12' }]);
@@ -129,6 +132,10 @@ describe('VehiclesService', () => {
         { provide: getRepositoryToken(Stop), useValue: stopsRepo },
         { provide: OtpService, useValue: { graphql } },
         { provide: ProvidersService, useValue: { findOneOrFail } },
+        {
+          provide: TramVehiclesService,
+          useValue: { findByAgency: findTrams },
+        },
       ],
     }).compile();
 
@@ -169,8 +176,24 @@ describe('VehiclesService', () => {
         speed: 8.5,
         currentStopId: SARRIA,
         currentStatus: VehicleStopStatus.STOPPED_AT,
+        estimated: false,
         updatedAt: new Date('2026-10-29T23:19:30Z'),
       });
+    });
+
+    it('adds the trams, whose positions OTP does not have', async () => {
+      const TBX = '7d1f8a52-3c4e-4b8e-9a51-0f6f2c1d9e02';
+      const trambaix = { ...fgc, agencyId: TBX, sourceId: 'tbx:1' };
+      const tram = { vehicleId: 'LT12', agencyId: TBX, estimated: true };
+      agenciesRepo.find.mockResolvedValue([fgc, trambaix]);
+      findTrams.mockImplementation((agency: { agencyId: string }) =>
+        Promise.resolve(agency.agencyId === TBX ? [tram] : []),
+      );
+
+      const vehicles = await service.findAll();
+
+      expect(vehicles[TBX]).toEqual([tram]);
+      expect(vehicles[FGC]).toHaveLength(3);
     });
 
     it('takes the service date of the run closest to now', async () => {

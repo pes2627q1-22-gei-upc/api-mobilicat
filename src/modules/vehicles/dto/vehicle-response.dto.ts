@@ -3,7 +3,7 @@ import { Expose, Type } from 'class-transformer';
 import { GeoPointDto } from '../../../common/dto/geo-point.dto';
 import { VehicleStopStatus } from '../../realtime/enums/vehicle-stop-status.enum';
 
-/** A live vehicle, as last reported by its realtime feed. */
+/** A live vehicle, as last reported by its realtime feed, or estimated. */
 export class VehicleResponseDto {
   @Expose()
   @ApiProperty({ description: 'Id in the realtime feed' })
@@ -82,6 +82,14 @@ export class VehicleResponseDto {
     nullable: true,
   })
   currentStatus: VehicleStopStatus | null;
+
+  @Expose()
+  @ApiProperty({
+    description:
+      'True when the operator gives no positions (TRAM) and this one is ' +
+      'worked out from the predicted arrivals of the vehicle',
+  })
+  estimated: boolean;
 
   @Expose()
   @ApiProperty()

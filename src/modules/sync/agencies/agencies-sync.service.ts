@@ -26,6 +26,24 @@ export class AgenciesSyncService {
   }
 
   /**
+   * Whether OTP has an agency that is not in the table: its graph was rebuilt
+   * with a new feed. False if OTP does not answer, the scheduled run will tell.
+   */
+  async hasNewAgencies(): Promise<boolean> {
+    try {
+      const agencies = await this.otp.getAgencies();
+      if (agencies.length === 0) return false;
+      const known = await this.agenciesRepo.countBy({
+        sourceId: In(agencies.map((agency) => agency.gtfsId)),
+      });
+      return known < agencies.length;
+    } catch (error) {
+      this.logger.warn(`Could not look for new agencies: ${String(error)}`);
+      return false;
+    }
+  }
+
+  /**
    * Upserts every OTP agency by sourceId (its gtfsId). Agencies missing from
    * OTP are only reported: deleting one cascades to its lines, stops and
    * trips. Never throws, so a failed run keeps the data of the previous one.

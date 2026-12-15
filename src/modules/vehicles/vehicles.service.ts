@@ -12,6 +12,7 @@ import { OtpService } from '../otp/otp.service';
 import { ProvidersService } from '../providers/providers.service';
 import { VehicleStopStatus } from '../realtime/enums/vehicle-stop-status.enum';
 import { VehicleResponseDto } from './dto/vehicle-response.dto';
+import { TramVehiclesService } from './tram-vehicles.service';
 
 // OTP has no list of every vehicle: they hang from the patterns of each line.
 // Nor does it give the service date of the trip of a vehicle: the trip is
@@ -136,6 +137,7 @@ export class VehiclesService {
     @InjectRepository(Stop) private readonly stopsRepo: Repository<Stop>,
     private readonly otpService: OtpService,
     private readonly providersService: ProvidersService,
+    private readonly tramVehicles: TramVehiclesService,
   ) {}
 
   /** Live vehicles of every agency loaded in OTP, grouped by agency. */
@@ -203,6 +205,9 @@ export class VehiclesService {
         ...(await this.toResponses(agency, otpVehicles, now.getTime())),
       );
     }
+    for (const agency of agencyByOtpId.values()) {
+      vehicles.push(...(await this.tramVehicles.findByAgency(agency, now)));
+    }
     return vehicles;
   }
 
@@ -259,6 +264,7 @@ export class VehiclesService {
         speed: vehicle.speed,
         currentStopId: stopUuid.get(stopIds[i] ?? '') ?? null,
         currentStatus: vehicle.stopRelationship?.status ?? null,
+        estimated: false,
         updatedAt: new Date(vehicle.lastUpdated * 1000),
       };
     });
