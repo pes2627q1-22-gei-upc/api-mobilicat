@@ -159,7 +159,7 @@ El graf d'OTP es construeix amb `otp/setup.sh` (o `setup.ps1`) a partir dels GTF
 Alguns operadors no publiquen un GTFS-RT que OTP pugui llegir directament, i l'API els el serveix a `/gtfs-rt/...` (vegeu `otp/config/router-config.json`):
 
 - TMB (`/gtfs-rt/tmb/trip-updates.pb`): es construeix a partir de l'API de temps real de TMB.
-- TRAM (`/gtfs-rt/tram/{tbx,tbs}/trip-updates.pb` i `.../alerts.pb`): TRAM ja publica GTFS-RT, però cal un token OAuth2 que caduca cada hora i OTP no el sap renovar. `src/modules/tram-realtime/` el renova i reenvia els feeds tal com arriben, cada 30 s (previsions) i cada minut (avisos).
+- TRAM (`/gtfs-rt/tram/{tbx,tbs}/trip-updates.pb` i `.../alerts.pb`): TRAM ja publica GTFS-RT, però cal un token OAuth2 que caduca cada hora i OTP no el sap renovar. `src/modules/tram-realtime/` el renova i reenvia els feeds tal com arriben, cada 30 s (previsions) i cada minut (avisos). TRAM no publica la posició dels tramvies: `GET /vehicles` l'estima amb l'hora prevista d'arribada a cada parada i el traçat d'OTP, i la marca amb `estimated: true`.
 - Generalitat (`/gtfs-rt/generalitat/trip-updates.pb`): es construeix amb els avisos d'arribada dels usuaris.
 
 Dins de Docker, `compose.yml` apunta `OTP_URL` a `http://host.docker.internal:8080`, és a dir, a l'OTP que corre a l'ordinador.
