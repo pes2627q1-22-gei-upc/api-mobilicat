@@ -17,6 +17,7 @@ import {
 import { ParseCanonicalUuidPipe } from '../../common/pipes/parse-canonical-uuid.pipe';
 import { Auth } from '../auth/decorators/auth.decorator';
 import { PublicUserResponseDto } from './dto/public-user-response.dto';
+import { ReputationService } from './reputation.service';
 import { UserAvatarService } from './user-avatar.service';
 import { AVATAR_CONTENT_TYPES } from './users.constants';
 import { UsersService } from './users.service';
@@ -29,20 +30,27 @@ export class UsersController {
   constructor(
     private readonly usersService: UsersService,
     private readonly avatarService: UserAvatarService,
+    private readonly reputationService: ReputationService,
   ) {}
 
   @Get(':userId')
   @ApiOperation({
     summary: 'A user',
-    description: 'The public profile of a user: never their email.',
+    description:
+      'The public profile of a user, with their bio, birth date and ' +
+      'reputation: never their email.',
   })
   @ApiOkResponse({ type: PublicUserResponseDto })
   @ApiBadRequestResponse({ description: 'Invalid id' })
   @ApiNotFoundResponse({ description: 'No user with that id, or deleted' })
-  findOne(
+  async findOne(
     @Param('userId', ParseCanonicalUuidPipe) userId: string,
   ): Promise<PublicUserResponseDto> {
-    return this.usersService.findPublic(userId);
+    const [user, reputation] = await Promise.all([
+      this.usersService.findPublic(userId),
+      this.reputationService.find(userId),
+    ]);
+    return { ...user, reputation };
   }
 
   @Get(':userId/avatar')

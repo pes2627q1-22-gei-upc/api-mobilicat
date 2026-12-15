@@ -189,6 +189,7 @@ El nivell és `HIGH` a partir de 80, `MEDIUM` a partir de 50 i `LOW` per sota. S
 - Surt de les rutes de `GET /routes`, només amb transport públic. Si dues rutes comencen amb el mateix vehicle, es queda la que arriba abans.
 - No hi surten els vehicles a què ja no s'arriba. Si no n'hi ha cap, `departures` és buit (200), i si el planificador no respon, `503`.
 - El retard habitual (`expectedDelay`) només informa: no endarrereix `leaveAt`, perquè el vehicle pot passar a l'hora.
+
 ### Arribaré a temps?
 
 Amb `targetArrival` (ISO 8601 amb zona horària), cada ruta de `GET /routes` porta `arrivalEstimate` (US #29), que diu si s'arriba a l'hora:
@@ -278,6 +279,7 @@ El compte propi és a `/me` (mòdul `src/modules/users/`):
 
 - `GET /me` el retorna, amb la reputació (vegeu més avall). `PATCH /me` canvia només els camps enviats: `nickname`, `email`, `preferredName`, `bio` (fins a 160 caràcters) i `birthDate` (`YYYY-MM-DD`, de l'1-1-1900 fins avui). Amb `null`, la `bio` i la `birthDate` s'esborren. Un `nickname` o un `email` que ja té un altre compte respon 409. Les velocitats (`walkingSpeed`, `bikingSpeed`) també es retornen, però es canvien amb `PATCH /me/preferences`.
 - `GET /me/preferences` i `PATCH /me/preferences` (mòdul `src/modules/preferences/`) són les preferències del compte: idioma, avisos, velocitats i preferències de ruta. Les de ruta es diuen com els paràmetres de `GET /routes` (`routingPreference`, `transitModes` i `wheelchair`), i `useOwnBike` i `useBikeShare` diuen si a `modes` hi va `BIKE` i `BIKE_SHARE`. `GET /routes` és públic i no les llegeix: l'app les envia a cada cerca.
+- `GET /users/{userId}` és el perfil públic d'un altre usuari: nom, `nickname`, `bio`, `birthDate` i reputació. Mai l'email ni la configuració.
 - `PUT /me/avatar` desa la foto de perfil. El cos és la imatge mateixa, no un formulari, amb `Content-Type` `image/jpeg`, `image/png` o `image/webp` i fins a 1 MiB. L'API en comprova els primers bytes: si no és una imatge d'aquest tipus respon 400, si és un altre tipus 415 i si és massa gran 413. `DELETE /me/avatar` l'esborra. Qualsevol usuari identificat la veu a `GET /users/{userId}/avatar` (404 si no en té). Es guarda a `user_avatars` i no a `users`, perquè carregar un usuari no llegeixi mai la imatge.
 - `DELETE /me` el dona de baixa. És un soft delete (`users.deleted_at`): esborra les identitats externes, els device tokens, la foto i l'historial de trajectes, revoca els refresh tokens i deixa lliures el `nickname` i l'`email`.
 - `GET /me/export-data` retorna en JSON totes les seves dades personals, amb la foto en base64 i sense contrasenyes ni tokens.
