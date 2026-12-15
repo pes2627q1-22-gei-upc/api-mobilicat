@@ -412,6 +412,13 @@ node -p "fs.readFileSync('key.json').toString('base64')"
 
 La clau dona accés al projecte de Firebase: no la pugis mai a git i esborra el fitxer quan l'hagis copiat.
 
+### Rutes desades
+
+El mòdul `src/modules/favourite-routes/` desa les rutes de cada usuari, amb els dies i l'hora en què les fa.
+
+- `POST /me/favourite-routes` en desa una amb els trams d'una ruta de `GET /routes`: el mitjà (`mode`), les hores i, de cada extrem, el punt i el `stopId` o el `stationId`. Un tram de transport públic guarda la línia (`routeId`) i les dues parades, com una parada desada, no el viatge d'aquell dia.
+- `GET /me/favourite-routes` les retorna per nom; `PATCH` i `DELETE /me/favourite-routes/{id}` en canvien els camps enviats o l'esborren.
+
 ### Trajectes programats
 
 El mòdul `src/modules/scheduled-trips/` (US #269) desa el calendari de trajectes de cada usuari. Cadascú només veu i canvia els seus: amb els dels altres respon 404.

@@ -10,6 +10,7 @@ import {
   IsLatitude,
   IsLongitude,
   IsOptional,
+  IsUUID,
   Matches,
   MaxLength,
   Min,
@@ -53,6 +54,27 @@ export class OtpPlaceDto {
   @ApiProperty({ minimum: -180, maximum: 180, example: 2.1689 })
   @IsLongitude()
   lon: number;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    description:
+      'Our id of the stop (`stopId` of `/routes`). Preferred to `stop`',
+  })
+  @IsOptional()
+  @IsUUID()
+  stopId?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    description:
+      'Our id of the docking station (`stationId` of `/routes`). Preferred ' +
+      'to `vehicleRentalStation`',
+  })
+  @IsOptional()
+  @IsUUID()
+  stationId?: string;
 
   @ApiPropertyOptional({
     type: OtpStopRefDto,
@@ -110,12 +132,23 @@ export class OtpLegDto {
 
   @ApiPropertyOptional({
     type: OtpTripRefDto,
-    description: 'Required for public transport legs',
+    description:
+      'Trip of a public transport leg. Not needed: a saved route keeps the ' +
+      'line and the stops of each leg, not the trip of that day',
   })
   @IsOptional()
   @ValidateNested()
   @Type(() => OtpTripRefDto)
   trip?: OtpTripRefDto;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    description: 'Our id of the line of a public transport leg (`routeId`)',
+  })
+  @IsOptional()
+  @IsUUID()
+  routeId?: string;
 }
 
 export class OtpItineraryDto {

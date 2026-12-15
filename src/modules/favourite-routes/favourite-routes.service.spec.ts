@@ -1,11 +1,10 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { DataSource, In } from 'typeorm';
+import { DataSource } from 'typeorm';
 import { DockingStation } from '../../database/entities/gbfs/docking-station.entity';
+import { Route } from '../../database/entities/gtfs/route.entity';
 import { Stop } from '../../database/entities/gtfs/stop.entity';
-import { StopTime } from '../../database/entities/gtfs/stop-time.entity';
-import { Trip } from '../../database/entities/gtfs/trip.entity';
 import { PersonalizedRoute } from '../../database/entities/route/personalized-route.entity';
 import { Stretch } from '../../database/entities/route/stretch.entity';
 import { FavouriteRoute } from '../../database/entities/user/favourite-route.entity';
@@ -19,6 +18,7 @@ const USER = '6f1c2e3d-0000-4000-8000-000000000001';
 const FAVOURITE = 'f0000000-0000-4000-8000-000000000001';
 const ROUTE = 'e0000000-0000-4000-8000-000000000001';
 const TRIP = 'd0000000-0000-4000-8000-000000000001';
+const S1 = 'c0000000-0000-4000-8000-000000000001';
 const CATALUNYA = 'a1b2c3d4-0000-4000-8000-000000000001';
 const SANT_CUGAT = 'a1b2c3d4-0000-4000-8000-000000000002';
 const BICING_1 = 'b1b2c3d4-0000-4000-8000-000000000001';
@@ -59,7 +59,9 @@ const train = {
   endTime: at(25),
   from: { lat: 41.3866, lon: 2.1689, stop: { gtfsId: 'fgc:PC' } },
   to: { lat: 41.4721, lon: 2.0866, stop: { gtfsId: 'fgc:SC' } },
+  // Not needed, and not kept
   trip: { gtfsId: 'fgc:S1-0815' },
+  routeId: S1,
 } satisfies OtpLegDto;
 const walkToWork = {
   mode: 'WALK',
@@ -113,6 +115,8 @@ const saved = {
         toStop: catalunya,
         toStation: null,
         tripId: null,
+        routeId: null,
+        route: null,
         fromStopTime: null,
         toStopTime: null,
       },
@@ -123,13 +127,19 @@ const saved = {
         endTime: '08:25:00',
         medianTime: 1200,
         fiability: 1,
-        fromType: null,
-        fromGeom: null,
-        toType: null,
-        toGeom: null,
-        tripId: TRIP,
-        fromStopTime: { stop: catalunya },
-        toStopTime: { stop: santCugat },
+        fromType: TPlace.STOP,
+        fromGeom: point(2.1689, 41.3866),
+        fromStop: catalunya,
+        fromStation: null,
+        toType: TPlace.STOP,
+        toGeom: point(2.0866, 41.4721),
+        toStop: santCugat,
+        toStation: null,
+        tripId: null,
+        routeId: S1,
+        route: { routeShortName: 'S1', routeLongName: 'Barcelona - Terrassa' },
+        fromStopTime: null,
+        toStopTime: null,
       },
     ],
   },
@@ -167,6 +177,8 @@ const savedResponse = {
           geom: point(2.1689, 41.3866),
         },
         tripId: null,
+        routeId: null,
+        lineName: null,
       },
       {
         sequence: 1,
@@ -187,7 +199,9 @@ const savedResponse = {
           name: 'Sant Cugat',
           geom: point(2.0866, 41.4721),
         },
-        tripId: TRIP,
+        tripId: null,
+        routeId: S1,
+        lineName: 'S1',
       },
     ],
   },
@@ -201,10 +215,9 @@ describe('FavouriteRoutesService', () => {
     findOneBy: jest.fn(),
     save: jest.fn(),
   };
-  const tripsRepo = { findOne: jest.fn() };
-  const stopsRepo = { findOne: jest.fn() };
-  const dockingStationsRepo = { findOne: jest.fn() };
-  const stopTimesRepo = { find: jest.fn() };
+  const routesRepo = { findOneBy: jest.fn() };
+  const stopsRepo = { findOne: jest.fn(), findOneBy: jest.fn() };
+  const dockingStationsRepo = { findOne: jest.fn(), findOneBy: jest.fn() };
   const manager = {
     create: jest.fn(),
     save: jest.fn(),
@@ -247,13 +260,21 @@ describe('FavouriteRoutesService', () => {
     );
     manager.save.mockImplementation((row: unknown) => Promise.resolve(row));
     favouritesRepo.findOne.mockResolvedValue(saved);
-    givenRows(tripsRepo, { 'S1-0815': { tripId: TRIP } });
     givenRows(stopsRepo, { PC: catalunya, SC: santCugat });
     givenRows(dockingStationsRepo, { '1': bicing1 });
-    stopTimesRepo.find.mockResolvedValue([
-      { tripId: TRIP, stopSequence: 3, stopId: CATALUNYA },
-      { tripId: TRIP, stopSequence: 9, stopId: SANT_CUGAT },
-    ]);
+    stopsRepo.findOneBy.mockImplementation(({ stopId }: { stopId: string }) =>
+      Promise.resolve(
+        [catalunya, santCugat].find((stop) => stop.stopId === stopId) ?? null,
+      ),
+    );
+    dockingStationsRepo.findOneBy.mockImplementation(
+      ({ stationId }: { stationId: string }) =>
+        Promise.resolve(stationId === BICING_1 ? bicing1 : null),
+    );
+    routesRepo.findOneBy.mockImplementation(
+      ({ routeId }: { routeId: string }) =>
+        Promise.resolve(routeId === S1 ? { routeId: S1 } : null),
+    );
 
     const moduleRef = await Test.createTestingModule({
       providers: [
@@ -263,8 +284,7 @@ describe('FavouriteRoutesService', () => {
           provide: getRepositoryToken(FavouriteRoute),
           useValue: favouritesRepo,
         },
-        { provide: getRepositoryToken(Trip), useValue: tripsRepo },
-        { provide: getRepositoryToken(StopTime), useValue: stopTimesRepo },
+        { provide: getRepositoryToken(Route), useValue: routesRepo },
         { provide: getRepositoryToken(Stop), useValue: stopsRepo },
         {
           provide: getRepositoryToken(DockingStation),
@@ -290,6 +310,43 @@ describe('FavouriteRoutesService', () => {
           },
         }),
       );
+    });
+
+    it('still shows a stretch saved with its trip', async () => {
+      const [walk, publicTransport] = saved.personalizedRoute.stretches;
+      favouritesRepo.find.mockResolvedValue([
+        {
+          ...saved,
+          personalizedRoute: {
+            ...saved.personalizedRoute,
+            stretches: [
+              walk,
+              {
+                ...publicTransport,
+                fromType: null,
+                fromGeom: null,
+                fromStop: null,
+                toType: null,
+                toGeom: null,
+                toStop: null,
+                tripId: TRIP,
+                routeId: null,
+                route: null,
+                fromStopTime: { stop: catalunya },
+                toStopTime: { stop: santCugat },
+              },
+            ],
+          },
+        },
+      ]);
+
+      const [route] = await service.findAll(USER);
+
+      expect(route.route.stretches[1]).toMatchObject({
+        from: { type: TPlace.STOP, id: CATALUNYA, name: 'Catalunya' },
+        to: { type: TPlace.STOP, id: SANT_CUGAT, name: 'Sant Cugat' },
+        tripId: TRIP,
+      });
     });
 
     it('returns an empty list', async () => {
@@ -325,6 +382,7 @@ describe('FavouriteRoutesService', () => {
           toGeom: point(2.1689, 41.3866),
           toStopId: CATALUNYA,
           toStationId: null,
+          routeId: null,
           tripId: null,
           fromStopSequence: null,
           toStopSequence: null,
@@ -336,9 +394,19 @@ describe('FavouriteRoutesService', () => {
           startTime: '08:05:00',
           endTime: '08:25:00',
           medianTime: 1200,
-          tripId: TRIP,
-          fromStopSequence: 3,
-          toStopSequence: 9,
+          // The line and its stops, without the trip
+          fromType: TPlace.STOP,
+          fromGeom: point(2.1689, 41.3866),
+          fromStopId: CATALUNYA,
+          fromStationId: null,
+          toType: TPlace.STOP,
+          toGeom: point(2.0866, 41.4721),
+          toStopId: SANT_CUGAT,
+          toStationId: null,
+          routeId: S1,
+          tripId: null,
+          fromStopSequence: null,
+          toStopSequence: null,
         },
         {
           ...common,
@@ -355,6 +423,7 @@ describe('FavouriteRoutesService', () => {
           toGeom: point(2.0871, 41.4735),
           toStopId: null,
           toStationId: null,
+          routeId: null,
           tripId: null,
           fromStopSequence: null,
           toStopSequence: null,
@@ -381,16 +450,62 @@ describe('FavouriteRoutesService', () => {
       );
     });
 
-    it('looks rows up by OTP feed and source id', async () => {
+    it('looks stops up by the feed and source id of the planner', async () => {
       await service.create(USER, dto);
 
-      expect(tripsRepo.findOne).toHaveBeenCalledWith({
-        where: { sourceId: 'S1-0815', agency: { otpFeedId: 'fgc' } },
+      expect(stopsRepo.findOne).toHaveBeenCalledWith({
+        where: { sourceId: 'PC', agency: { otpFeedId: 'fgc' } },
       });
-      expect(stopTimesRepo.find).toHaveBeenCalledWith({
-        where: { tripId: TRIP, stopId: In([CATALUNYA, SANT_CUGAT]) },
-        order: { stopSequence: 'ASC' },
+    });
+
+    it('takes our own ids of stops, stations and lines', async () => {
+      await service.create(USER, {
+        ...dto,
+        itinerary: {
+          legs: [
+            {
+              mode: 'BIKE_SHARE',
+              startTime: at(0),
+              endTime: at(5),
+              from: { lat: 41.3979, lon: 2.1805, stationId: BICING_1 },
+              to: { lat: 41.3866, lon: 2.1689, stopId: CATALUNYA },
+            },
+            {
+              mode: 'PUBLIC_TRANSPORT',
+              startTime: at(5),
+              endTime: at(25),
+              from: { lat: 41.3866, lon: 2.1689, stopId: CATALUNYA },
+              to: { lat: 41.4721, lon: 2.0866, stopId: SANT_CUGAT },
+              routeId: S1,
+            },
+          ],
+        },
       });
+
+      expect(stopsRepo.findOne).not.toHaveBeenCalled();
+      expect(savedStretches()).toEqual([
+        expect.objectContaining({
+          mode: TStretchMode.BIKE,
+          fromStationId: BICING_1,
+          toStopId: CATALUNYA,
+        }),
+        expect.objectContaining({
+          mode: TStretchMode.PUBLIC_TRANSPORT,
+          fromStopId: CATALUNYA,
+          toStopId: SANT_CUGAT,
+          routeId: S1,
+          tripId: null,
+        }),
+      ]);
+    });
+
+    it('saves a public transport leg without its line', async () => {
+      await service.create(USER, {
+        ...dto,
+        itinerary: { legs: [{ ...train, routeId: undefined }] },
+      });
+
+      expect(savedStretches()[0]).toMatchObject({ routeId: null });
     });
 
     it('links a bike sharing station, with its own point', async () => {
@@ -444,24 +559,7 @@ describe('FavouriteRoutesService', () => {
       });
     });
 
-    it('boards at the first pass of a circular line', async () => {
-      stopTimesRepo.find.mockResolvedValue([
-        { stopSequence: 1, stopId: SANT_CUGAT },
-        { stopSequence: 2, stopId: CATALUNYA },
-        { stopSequence: 5, stopId: SANT_CUGAT },
-        { stopSequence: 8, stopId: CATALUNYA },
-      ]);
-
-      await service.create(USER, { ...dto, itinerary: { legs: [train] } });
-
-      expect(savedStretches()[0]).toMatchObject({
-        fromStopSequence: 2,
-        toStopSequence: 5,
-      });
-    });
-
     it.each([
-      ['trip', { trip: undefined }],
       ['from stop', { from: { lat: 41.38, lon: 2.16 } }],
       ['to stop', { to: { lat: 41.47, lon: 2.08 } }],
     ])('answers 400 to a public transport leg without %s', async (_, leg) => {
@@ -492,7 +590,7 @@ describe('FavouriteRoutesService', () => {
     });
 
     it.each([
-      ['trip', { trip: { gtfsId: 'fgc:unknown' } }, 'Trip fgc:unknown'],
+      ['line', { routeId: TRIP }, `Line ${TRIP}`],
       [
         'stop',
         { to: { lat: 41.47, lon: 2.08, stop: { gtfsId: 'fgc:XX' } } },
@@ -505,18 +603,6 @@ describe('FavouriteRoutesService', () => {
           itinerary: { legs: [{ ...train, ...leg }] },
         }),
       ).rejects.toThrow(new NotFoundException(`${message} not found`));
-      expect(dataSource.transaction).not.toHaveBeenCalled();
-    });
-
-    it('answers 404 if the trip does not go between the stops', async () => {
-      stopTimesRepo.find.mockResolvedValue([
-        { stopSequence: 3, stopId: SANT_CUGAT },
-        { stopSequence: 9, stopId: CATALUNYA },
-      ]);
-
-      await expect(
-        service.create(USER, { ...dto, itinerary: { legs: [train] } }),
-      ).rejects.toThrow(NotFoundException);
       expect(dataSource.transaction).not.toHaveBeenCalled();
     });
   });
