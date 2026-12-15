@@ -46,7 +46,8 @@ export class DepartureEventResponseDto {
   @ApiProperty({
     type: String,
     nullable: true,
-    description: 'stop_headsign, or else trip_headsign',
+    description:
+      'stop_headsign, or else trip_headsign, or else the last stop of the trip',
   })
   headsign: string | null;
 

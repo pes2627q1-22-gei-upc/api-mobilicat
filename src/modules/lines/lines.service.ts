@@ -18,6 +18,7 @@ import {
   directionOf,
   pickDirections,
   stopSourceIdsOf,
+  withTramHeadsigns,
 } from './helpers/otp-pattern.helper';
 import type { RoutePatternsQueryResult } from './interfaces/route-patterns-query-result.interface';
 
@@ -34,7 +35,7 @@ const ROUTE_PATTERNS_QUERY = `
         directionId
         headsign
         trips { gtfsId }
-        stops { gtfsId }
+        stops { gtfsId name }
       }
     }
   }
@@ -47,7 +48,7 @@ const ROUTE_GEOMETRY_QUERY = `
         directionId
         headsign
         trips { gtfsId }
-        stops { gtfsId lat lon }
+        stops { gtfsId name lat lon }
         patternGeometry { points }
       }
     }
@@ -102,7 +103,9 @@ export class LinesService {
       ROUTE_PATTERNS_QUERY,
       { id: toOtpId(agency.otpFeedId, route.sourceId) },
     );
-    const patterns = pickDirections(data.route?.patterns ?? []);
+    const patterns = pickDirections(
+      withTramHeadsigns(agency.otpFeedId, data.route?.patterns ?? []),
+    );
 
     // OTP stop ids → our stops, in one query
     const stopSourceIds = stopSourceIdsOf(patterns);
@@ -149,12 +152,13 @@ export class LinesService {
       ROUTE_GEOMETRY_QUERY,
       { id: toOtpId(agency.otpFeedId, route.sourceId) },
     );
-    geometry.features = pickDirections(data.route?.patterns ?? []).flatMap(
-      (pattern) => {
-        const feature = toLineGeometryFeature(pattern);
-        return feature ? [feature] : [];
-      },
+    const patterns = pickDirections(
+      withTramHeadsigns(agency.otpFeedId, data.route?.patterns ?? []),
     );
+    geometry.features = patterns.flatMap((pattern) => {
+      const feature = toLineGeometryFeature(pattern);
+      return feature ? [feature] : [];
+    });
     return geometry;
   }
 

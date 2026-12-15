@@ -233,6 +233,52 @@ describe('LinesService', () => {
       ]);
     });
 
+    it('names the directions of TRAM after their last stop', async () => {
+      findOneOrFail.mockResolvedValue({ agencyId: FGC, otpFeedId: 'tbx' });
+      routesRepo.findOneBy.mockResolvedValue(l6);
+      const run = (names: string[], trips: number) => ({
+        ...pattern(-1, null, names, trips),
+        stops: names.map((name) => ({ gtfsId: `tbx:${name}`, name })),
+      });
+      graphql.mockResolvedValue({
+        route: {
+          patterns: [
+            run(['Francesc Macià', 'Bon Viatge'], 3),
+            run(['Bon Viatge', 'Francesc Macià'], 5),
+            run(['Francesc Macià', 'Bon Viatge'], 9),
+          ],
+        },
+      });
+      stopsRepo.find.mockResolvedValue([]);
+
+      const line = await service.findOne(FGC, l6.routeId);
+
+      expect(
+        line.directions.map((d) => [d.directionId, d.tripHeadsign]),
+      ).toEqual([
+        [null, 'Bon Viatge'],
+        [null, 'Francesc Macià'],
+      ]);
+    });
+
+    it('keeps one direction for the short runs of Renfe', async () => {
+      findOneOrFail.mockResolvedValue({ agencyId: FGC, otpFeedId: 'renfe' });
+      routesRepo.findOneBy.mockResolvedValue(l6);
+      graphql.mockResolvedValue({
+        route: {
+          patterns: [
+            pattern(-1, null, ['renfe:A', 'renfe:B', 'renfe:C']),
+            pattern(-1, null, ['renfe:A', 'renfe:B']),
+          ],
+        },
+      });
+      stopsRepo.find.mockResolvedValue([]);
+
+      const line = await service.findOne(FGC, l6.routeId);
+
+      expect(line.directions).toHaveLength(1);
+    });
+
     it('leaves out the stops that are not in the database', async () => {
       findOneOrFail.mockResolvedValue({ agencyId: FGC, otpFeedId: 'fgc' });
       routesRepo.findOneBy.mockResolvedValue(l6);
