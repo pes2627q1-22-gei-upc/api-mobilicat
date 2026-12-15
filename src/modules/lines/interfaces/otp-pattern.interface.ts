@@ -4,6 +4,11 @@ export interface OtpPattern {
   directionId: number | null;
   headsign: string | null;
   trips: { gtfsId: string }[];
-  stops: { gtfsId: string; lat?: number | null; lon?: number | null }[];
+  stops: {
+    gtfsId: string;
+    name?: string | null;
+    lat?: number | null;
+    lon?: number | null;
+  }[];
   patternGeometry?: { points: string | null } | null;
 }
