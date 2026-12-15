@@ -327,6 +327,28 @@ describe('DeparturesService', () => {
     expect(outbound.departures).toEqual([]);
   });
 
+  it('says where it goes by its last stop when the feed has no headsign', async () => {
+    otpReturns({
+      pattern: {
+        route: { gtfsId: 'tmb:2.47.3083' },
+        stops: [{ name: 'Pl. Catalunya' }, { name: 'Canyelles' }],
+      },
+      stoptimes: [
+        stoptime('2.47.55.3387271.3083', 80200, {
+          trip: {
+            gtfsId: 'tmb:2.47.55.3387271.3083',
+            directionId: '0',
+            tripHeadsign: null,
+          },
+        }),
+      ],
+    });
+
+    const board = await service.getBoard(TMB, STOP, departuresQuery());
+
+    expect(board.departures[0].headsign).toBe('Canyelles');
+  });
+
   it('gives the right service date on the day the clocks go forward', async () => {
     // 29 Mar 2026: the service day starts at noon minus 12 h, which is
     // 23:00 on 28 Mar in Barcelona
