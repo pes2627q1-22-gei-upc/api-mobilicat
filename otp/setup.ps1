@@ -70,8 +70,8 @@ try {
   ## next 30 days: run this script at least once a month, or TRAM disappears
   ## from the routes.
 
-  Invoke-Native { curl.exe -fL https://opendata.tram.cat/GTFS/zip/TBX.zip -o catalonia/tram_tbx_gtfs.zip }
-  Invoke-Native { curl.exe -fL https://opendata.tram.cat/GTFS/zip/TBS.zip -o catalonia/tram_tbs_gtfs.zip }
+  Invoke-Native { curl.exe -fL --proto '=https' --proto-redir '=https' https://opendata.tram.cat/GTFS/zip/TBX.zip -o catalonia/tram_tbx_gtfs.zip }
+  Invoke-Native { curl.exe -fL --proto '=https' --proto-redir '=https' https://opendata.tram.cat/GTFS/zip/TBS.zip -o catalonia/tram_tbs_gtfs.zip }
 
   # Pull new image if it exists.
 

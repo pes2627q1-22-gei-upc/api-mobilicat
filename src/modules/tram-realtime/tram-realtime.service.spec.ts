@@ -112,6 +112,34 @@ describe('TramRealtimeService', () => {
     ]);
   });
 
+  it('ignores a slow response that arrives after a later refresh', async () => {
+    let finishEarlierTbs!: (bytes: Uint8Array) => void;
+    const earlierTbs = new Promise<Uint8Array>((resolve) => {
+      finishEarlierTbs = resolve;
+    });
+    fetchFeed.mockImplementation((_kind: string, networkId: number) =>
+      Promise.resolve(tramFeed(networkId === 1 ? 'tbx-new' : 'tbs-new')),
+    );
+    // The first poll's Trambesòs request hangs; Trambaix answers at once
+    fetchFeed.mockImplementationOnce(() =>
+      Promise.resolve(tramFeed('tbx-old')),
+    );
+    fetchFeed.mockImplementationOnce(() => earlierTbs);
+
+    const earlier = service.refresh('trip-updates');
+    await Promise.resolve();
+    await service.refresh('trip-updates');
+    finishEarlierTbs(tramFeed('tbs-old'));
+    await earlier;
+
+    expect(tripIds(service.getFeed('tbs', 'trip-updates'))).toEqual([
+      'tbs-new',
+    ]);
+    expect(tripIds(service.getFeed('tbx', 'trip-updates'))).toEqual([
+      'tbx-new',
+    ]);
+  });
+
   it('stays off without credentials', () => {
     api.isConfigured.mockReturnValue(false);
 

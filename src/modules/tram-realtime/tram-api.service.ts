@@ -86,6 +86,8 @@ export class TramApiService {
         client_id: this.clientId,
         client_secret: this.clientSecret,
       }),
+      // A redirect would send the credentials to wherever it points
+      redirect: 'error',
       signal: AbortSignal.timeout(TRAM_TIMEOUT_MS),
     });
     if (!response.ok) {

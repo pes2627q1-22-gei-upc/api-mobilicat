@@ -30,6 +30,8 @@ interface StoredFeed {
   bytes: Uint8Array;
   feed: transit_realtime.FeedMessage;
   fetchedAt: number;
+  /** Order in which its request was started, to tell newer from older. */
+  sequence: number;
 }
 
 /**
@@ -43,6 +45,7 @@ export class TramRealtimeService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(TramRealtimeService.name);
   private readonly feeds = new Map<string, StoredFeed>();
   private timers: NodeJS.Timeout[] = [];
+  private requestSequence = 0;
 
   constructor(private readonly tramApi: TramApiService) {}
 
@@ -85,14 +88,20 @@ export class TramRealtimeService implements OnModuleInit, OnModuleDestroy {
   /** Fetches one kind of feed of every network. On error the old one is kept. */
   async refresh(kind: TramFeedKind): Promise<void> {
     for (const network of TRAM_NETWORKS) {
+      // Taken when the request starts: polls may overlap if TRAM is slow
+      const sequence = ++this.requestSequence;
       try {
         const bytes = await this.tramApi.fetchFeed(kind, network.networkId);
         // Decoding checks that TRAM sent a feed and not, say, an error page
         const feed = transit_realtime.FeedMessage.decode(bytes);
-        this.feeds.set(key(network.feedId, kind), {
+        const feedKey = key(network.feedId, kind);
+        // A slow response must not replace one asked for after it
+        if ((this.feeds.get(feedKey)?.sequence ?? 0) > sequence) continue;
+        this.feeds.set(feedKey, {
           bytes,
           feed,
           fetchedAt: Date.now(),
+          sequence,
         });
       } catch (error) {
         this.logger.error(

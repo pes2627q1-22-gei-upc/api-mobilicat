@@ -73,6 +73,18 @@ describe('TramApiService', () => {
     });
   });
 
+  it('does not follow redirects when asking for the token', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('fetch failed'));
+
+    await expect(
+      new TramApiService(config()).fetchFeed('trip-updates', 1),
+    ).rejects.toThrow('fetch failed');
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(init.redirect).toBe('error');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('asks for the alerts as protobuf', async () => {
     fetchMock
       .mockResolvedValueOnce(tokenResponse('t1'))
