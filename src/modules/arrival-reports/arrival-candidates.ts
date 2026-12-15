@@ -1,4 +1,5 @@
 import { toServiceDate } from '../../common/helpers/service-time.helper';
+import { headsignOf } from '../otp/otp-headsign.helper';
 import { fromOtpId } from '../otp/otp-id.helper';
 import type { CandidateCall } from './arrival-matcher';
 
@@ -18,7 +19,7 @@ export const ARRIVAL_CANDIDATES_QUERY = `
         numberOfDepartures: $numberOfDepartures
         omitNonPickups: false
       ) {
-        pattern { route { gtfsId } }
+        pattern { route { gtfsId } stops { name } }
         stoptimes {
           serviceDay
           scheduledArrival
@@ -55,7 +56,11 @@ export interface OtpArrivalStoptime {
 export interface ArrivalCandidatesQueryResult {
   stop: {
     stoptimesForPatterns: {
-      pattern: { route: { gtfsId: string } };
+      pattern: {
+        route: { gtfsId: string };
+        /** In order: the last one is where the pattern ends. */
+        stops?: { name: string }[] | null;
+      };
       stoptimes: OtpArrivalStoptime[];
     }[];
   } | null;
@@ -105,7 +110,7 @@ export function toCandidates(
         // when the clocks change: noon always falls on the service date
         serviceDate: toServiceDate(otpTime(serviceDay, NOON), timeZone),
         stopSequence: stoptime.stopPosition,
-        headsign: stoptime.headsign ?? stoptime.trip.tripHeadsign,
+        headsign: headsignOf(stoptime, pattern),
         scheduledArrival: otpTime(serviceDay, stoptime.scheduledArrival),
         scheduledDeparture: otpTime(
           serviceDay,
