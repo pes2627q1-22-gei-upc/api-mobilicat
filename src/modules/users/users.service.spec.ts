@@ -89,6 +89,8 @@ describe('UsersService', () => {
         userId: marta.userId,
         nickname: 'marta.vila',
         preferredName: 'Marta',
+        bio: null,
+        birthDate: null,
       });
     });
 

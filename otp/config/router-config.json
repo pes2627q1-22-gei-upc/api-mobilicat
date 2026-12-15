@@ -78,6 +78,32 @@
       "feedId": "generalitat",
       "frequency": "10s",
       "url": "https://api.mobili.cat/gtfs-rt/generalitat/trip-updates.pb"
+    },
+
+    {
+      "type": "stop-time-updater",
+      "feedId": "tbx",
+      "frequency": "30s",
+      "url": "https://api.mobili.cat/gtfs-rt/tram/tbx/trip-updates.pb"
+    },
+    {
+      "type": "real-time-alerts",
+      "feedId": "tbx",
+      "frequency": "1m",
+      "url": "https://api.mobili.cat/gtfs-rt/tram/tbx/alerts.pb"
+    },
+
+    {
+      "type": "stop-time-updater",
+      "feedId": "tbs",
+      "frequency": "30s",
+      "url": "https://api.mobili.cat/gtfs-rt/tram/tbs/trip-updates.pb"
+    },
+    {
+      "type": "real-time-alerts",
+      "feedId": "tbs",
+      "frequency": "1m",
+      "url": "https://api.mobili.cat/gtfs-rt/tram/tbs/alerts.pb"
     }
   ]
 }

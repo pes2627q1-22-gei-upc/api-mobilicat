@@ -16,6 +16,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import type { User } from '../../database/entities/user/user.entity';
 import { PNG } from './helpers/image.fixture';
+import { ReputationService } from './reputation.service';
 import { UserAvatarService } from './user-avatar.service';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
@@ -44,6 +45,7 @@ describe('UsersController', () => {
   let token: string;
   const service = { findPublic: jest.fn() };
   const avatarService = { find: jest.fn() };
+  const reputationService = { find: jest.fn() };
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -59,6 +61,7 @@ describe('UsersController', () => {
         TestJwtAuth,
         { provide: UsersService, useValue: service },
         { provide: UserAvatarService, useValue: avatarService },
+        { provide: ReputationService, useValue: reputationService },
       ],
     }).compile();
 
@@ -88,11 +91,29 @@ describe('UsersController', () => {
   });
 
   it('returns the public profile of a user', async () => {
-    const pau = { userId: PAU, nickname: 'pau', preferredName: 'Pau' };
+    const pau = {
+      userId: PAU,
+      nickname: 'pau',
+      preferredName: 'Pau',
+      bio: 'Sempre en bici',
+      birthDate: '2002-05-01',
+    };
+    const reputation = {
+      points: 12,
+      incidentsPublished: 3,
+      usefulVotesReceived: 6,
+      notUsefulVotesReceived: 0,
+      arrivalReportsValidated: 0,
+    };
     service.findPublic.mockResolvedValue(pau);
+    reputationService.find.mockResolvedValue(reputation);
 
-    await http().get(`/users/${PAU}`).set(auth()).expect(200, pau);
+    await http()
+      .get(`/users/${PAU}`)
+      .set(auth())
+      .expect(200, { ...pau, reputation });
     expect(service.findPublic).toHaveBeenCalledWith(PAU);
+    expect(reputationService.find).toHaveBeenCalledWith(PAU);
   });
 
   it('lowercases the user id', async () => {

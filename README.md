@@ -112,6 +112,8 @@ Es defineixen a `.env` (que no es puja mai a git). La plantilla és [`.env.examp
 | `SWAGGER_ENABLED`                 | No          | `false`                               | Serveix Swagger a `/docs`                                                                                      |
 | `TMB_APP_ID`                      | No          | —                                     | Credencials de l'API de TMB. Sense elles, el temps real de TMB no s'activa                                     |
 | `TMB_APP_KEY`                     | No          | —                                     | Clau de l'API de TMB (no la pugis mai a git)                                                                   |
+| `TRAM_CLIENT_ID`                  | No          | —                                     | Credencials de TRAM Open Data. Sense elles, el temps real de TRAM no s'activa                                  |
+| `TRAM_CLIENT_SECRET`              | No          | —                                     | Secret de TRAM Open Data (no el pugis mai a git)                                                               |
 | `OTP_URL`                         | Sí          | —                                     | URL base d'OpenTripPlanner, sense `/otp` (`http://localhost:8080`)                                             |
 | `OTP_TIMEOUT_MS`                  | No          | `10000`                               | Temps màxim de cada petició a OTP, en mil·lisegons                                                             |
 | `OTP_SYNC_ENABLED`                | No          | `true`                                | Sincronitza les dades estàtiques d'OTP a la BD (03:00 i 15:00)                                                 |
@@ -152,13 +154,21 @@ L'API fa servir una instància d'[OpenTripPlanner](https://www.opentripplanner.o
 - Una parada per on passen línies de diverses agències té una fila per a cada agència.
 - Si una agència, línia o parada desapareix d'OTP, no s'esborra (s'esborrarien en cascada dades com els missatges de xat d'una parada): només surt un avís al log. Les parades que ja no són a OTP es queden sense línies.
 
+El graf d'OTP es construeix amb `otp/setup.sh` (o `setup.ps1`) a partir dels GTFS de Renfe, FGC, TMB, AMB, la Generalitat i TRAM. TRAM en té dos, un per xarxa: Trambaix (feed `tbx`, T1–T3) i Trambesòs (feed `tbs`, T4–T6). Cada GTFS de TRAM només cobreix els 30 dies següents, així que cal tornar a executar `setup.sh` com a mínim un cop al mes, o TRAM desapareix de les rutes.
+
+Alguns operadors no publiquen un GTFS-RT que OTP pugui llegir directament, i l'API els el serveix a `/gtfs-rt/...` (vegeu `otp/config/router-config.json`):
+
+- TMB (`/gtfs-rt/tmb/trip-updates.pb`): es construeix a partir de l'API de temps real de TMB.
+- TRAM (`/gtfs-rt/tram/{tbx,tbs}/trip-updates.pb` i `.../alerts.pb`): TRAM ja publica GTFS-RT, però cal un token OAuth2 que caduca cada hora i OTP no el sap renovar. `src/modules/tram-realtime/` el renova i reenvia els feeds tal com arriben, cada 30 s (previsions) i cada minut (avisos).
+- Generalitat (`/gtfs-rt/generalitat/trip-updates.pb`): es construeix amb els avisos d'arribada dels usuaris.
+
 Dins de Docker, `compose.yml` apunta `OTP_URL` a `http://host.docker.internal:8080`, és a dir, a l'OTP que corre a l'ordinador.
 
 ### Històric de retards
 
 El mòdul `src/modules/delays/` (US #33) desa els retards reals a `delay_history` per preveure els de les sortides sense temps real:
 
-- Cada 2 minuts, `DelayCollectorService` demana a OTP les sortides dels 5 minuts següents dels operadors amb temps real (Renfe, FGC, AMB i TMB). Els operadors només publiquen previsions: com a retard real es pren l'última d'abans que marxi, de 2 minuts abans com a molt.
+- Cada 2 minuts, `DelayCollectorService` demana a OTP les sortides dels 5 minuts següents dels operadors amb temps real (Renfe, FGC, AMB, TMB i TRAM). Els operadors només publiquen previsions: com a retard real es pren l'última d'abans que marxi, de 2 minuts abans com a molt.
 - Dels operadors sense temps real, `CommunityDelaysService` hi afegeix els avisos d'arribada dels usuaris (US #37). Quan fa 5 minuts que un viatge no rep avisos en una parada, es compara la mediana de les hores avisades amb l'horari i s'hi desa un sol retard. Cal el mínim d'`ARRIVAL_REPORTS_MIN_REPORTS` avisos, i es descarten els viatges amb avisos ambigus. `in_delay_history` marca els avisos ja tractats.
 - Hi ha una fila per línia, parada, dia de la setmana i franja de 2 hores, amb els últims 30 retards en segons. Així la taula no creix sense límit i la previsió segueix com va la línia ara.
 - No es desen els retards de més d'una hora (són errors del feed) ni les sortides cancel·lades.
@@ -189,6 +199,7 @@ El nivell és `HIGH` a partir de 80, `MEDIUM` a partir de 50 i `LOW` per sota. S
 - Surt de les rutes de `GET /routes`, només amb transport públic. Si dues rutes comencen amb el mateix vehicle, es queda la que arriba abans.
 - No hi surten els vehicles a què ja no s'arriba. Si no n'hi ha cap, `departures` és buit (200), i si el planificador no respon, `503`.
 - El retard habitual (`expectedDelay`) només informa: no endarrereix `leaveAt`, perquè el vehicle pot passar a l'hora.
+
 ### Arribaré a temps?
 
 Amb `targetArrival` (ISO 8601 amb zona horària), cada ruta de `GET /routes` porta `arrivalEstimate` (US #29), que diu si s'arriba a l'hora:
@@ -278,6 +289,7 @@ El compte propi és a `/me` (mòdul `src/modules/users/`):
 
 - `GET /me` el retorna, amb la reputació (vegeu més avall). `PATCH /me` canvia només els camps enviats: `nickname`, `email`, `preferredName`, `bio` (fins a 160 caràcters) i `birthDate` (`YYYY-MM-DD`, de l'1-1-1900 fins avui). Amb `null`, la `bio` i la `birthDate` s'esborren. Un `nickname` o un `email` que ja té un altre compte respon 409. Les velocitats (`walkingSpeed`, `bikingSpeed`) també es retornen, però es canvien amb `PATCH /me/preferences`.
 - `GET /me/preferences` i `PATCH /me/preferences` (mòdul `src/modules/preferences/`) són les preferències del compte: idioma, avisos, velocitats i preferències de ruta. Les de ruta es diuen com els paràmetres de `GET /routes` (`routingPreference`, `transitModes` i `wheelchair`), i `useOwnBike` i `useBikeShare` diuen si a `modes` hi va `BIKE` i `BIKE_SHARE`. `GET /routes` és públic i no les llegeix: l'app les envia a cada cerca.
+- `GET /users/{userId}` és el perfil públic d'un altre usuari: nom, `nickname`, `bio`, `birthDate` i reputació. Mai l'email ni la configuració.
 - `PUT /me/avatar` desa la foto de perfil. El cos és la imatge mateixa, no un formulari, amb `Content-Type` `image/jpeg`, `image/png` o `image/webp` i fins a 1 MiB. L'API en comprova els primers bytes: si no és una imatge d'aquest tipus respon 400, si és un altre tipus 415 i si és massa gran 413. `DELETE /me/avatar` l'esborra. Qualsevol usuari identificat la veu a `GET /users/{userId}/avatar` (404 si no en té). Es guarda a `user_avatars` i no a `users`, perquè carregar un usuari no llegeixi mai la imatge.
 - `DELETE /me` el dona de baixa. És un soft delete (`users.deleted_at`): esborra les identitats externes, els device tokens, la foto i l'historial de trajectes, revoca els refresh tokens i deixa lliures el `nickname` i l'`email`.
 - `GET /me/export-data` retorna en JSON totes les seves dades personals, amb la foto en base64 i sense contrasenyes ni tokens.
@@ -546,6 +558,7 @@ src/
     ├── scheduled-trips/     # calendari de trajectes programats (/me/scheduled-trips)
     ├── stops/               # GET /stops (parades, amb filtre per proximitat)
     ├── sync/                # tasques programades que copien dades d'OTP a la BD
+    ├── tram-realtime/       # reenvia el GTFS-RT de TRAM a OTP (/gtfs-rt/tram/...)
     └── trip-history/        # trajectes cercats i iniciats (POST /me/trip-history)
 test/                        # tests end-to-end
 Dockerfile                   # imatges development, build i production

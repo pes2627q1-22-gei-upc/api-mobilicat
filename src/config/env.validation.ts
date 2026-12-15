@@ -33,6 +33,9 @@ export interface EnvironmentVariables {
   /** TMB API credentials; without them the TMB realtime feed stays off. */
   TMB_APP_ID: string;
   TMB_APP_KEY: string;
+  /** TRAM Open Data credentials; without them the TRAM realtime feeds stay off. */
+  TRAM_CLIENT_ID: string;
+  TRAM_CLIENT_SECRET: string;
   /** HMAC key (HS256) that signs the access tokens. */
   JWT_ACCESS_SECRET: string;
   JWT_ACCESS_EXPIRES_IN: DurationString;
@@ -164,6 +167,8 @@ export const envValidationSchema = Joi.object<EnvironmentVariables, true>({
   GEOCODING_TIMEOUT_MS: Joi.number().integer().min(1).default(3000),
   TMB_APP_ID: Joi.string().allow('').default(''),
   TMB_APP_KEY: Joi.string().allow('').default(''),
+  TRAM_CLIENT_ID: Joi.string().allow('').default(''),
+  TRAM_CLIENT_SECRET: Joi.string().allow('').default(''),
   // HS256 needs a key of at least 32 bytes
   JWT_ACCESS_SECRET: Joi.string().min(32).required(),
   JWT_ACCESS_EXPIRES_IN: duration.default('15m'),

@@ -34,7 +34,9 @@ export class UsersService {
   ) {}
 
   /** The profile any signed-in user can see. 404 for a deleted account. */
-  async findPublic(userId: string): Promise<PublicUserResponseDto> {
+  async findPublic(
+    userId: string,
+  ): Promise<Omit<PublicUserResponseDto, 'reputation'>> {
     // A soft-deleted user is not found
     const user = await this.usersRepo.findOneBy({ userId });
     if (!user) {

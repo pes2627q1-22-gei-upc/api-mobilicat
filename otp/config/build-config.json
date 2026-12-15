@@ -8,6 +8,8 @@
       "source": "generalitat_gtfs.zip"
     },
     { "type": "gtfs", "feedId": "renfe", "source": "rodalies_renfe_gtfs.zip" },
-    { "type": "gtfs", "feedId": "tmb", "source": "tmb_gtfs.zip" }
+    { "type": "gtfs", "feedId": "tmb", "source": "tmb_gtfs.zip" },
+    { "type": "gtfs", "feedId": "tbx", "source": "tram_tbx_gtfs.zip" },
+    { "type": "gtfs", "feedId": "tbs", "source": "tram_tbs_gtfs.zip" }
   ]
 }
