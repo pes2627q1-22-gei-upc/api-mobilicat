@@ -307,6 +307,35 @@ describe('DeparturesSummaryService', () => {
     ).toEqual([encodeJourneyId('v15.2', '2026-12-11')]);
   });
 
+  it('says where it goes by its last stop when the feed has no headsign', async () => {
+    stopsRepo.find.mockResolvedValue([stopA]);
+    otpReturns({
+      'tmb:2.100.1': [
+        {
+          pattern: {
+            route: { gtfsId: 'tmb:V15' },
+            stops: [{ name: 'Pl. Catalunya' }, { name: 'Barceloneta' }],
+          },
+          stoptimes: [
+            stoptime('v15.1', at(13, 4), {
+              trip: {
+                gtfsId: 'tmb:v15.1',
+                directionId: '0',
+                tripHeadsign: null,
+              },
+            }),
+          ],
+        },
+      ],
+    });
+
+    const summary = await service.getSummary(summaryQuery({ stops: [STOP_A] }));
+
+    expect(summary.stops[0].lines[0].departures[0].headsign).toBe(
+      'Barceloneta',
+    );
+  });
+
   it('marks the stops of agencies without OTP as unavailable', async () => {
     stopsRepo.find.mockResolvedValue([stopA, stopC]);
     otpReturns({ 'tmb:2.100.1': [v15At13()] });

@@ -5,6 +5,7 @@ import { encodeJourneyId } from '../../common/helpers/journey-id.helper';
 import { toServiceDate } from '../../common/helpers/service-time.helper';
 import { Route } from '../../database/entities/gtfs/route.entity';
 import { Stop } from '../../database/entities/gtfs/stop.entity';
+import { headsignOf } from '../otp/otp-headsign.helper';
 import { fromOtpId, toOtpId } from '../otp/otp-id.helper';
 import { OtpService } from '../otp/otp.service';
 import { DeparturesSummaryQueryDto } from './dto/departures-summary-query.dto';
@@ -53,7 +54,7 @@ const STOPS_DEPARTURES_QUERY = `
         numberOfDepartures: $numberOfDepartures
         omitNonPickups: true
       ) {
-        pattern { route { gtfsId } }
+        pattern { route { gtfsId } stops { name } }
         stoptimes {
           serviceDay
           scheduledArrival
@@ -382,7 +383,7 @@ export class DeparturesSummaryService {
 
         line.departures.push({
           journeyId: encodeJourneyId(tripSourceId, serviceDate),
-          headsign: stoptime.headsign ?? stoptime.trip.tripHeadsign,
+          headsign: headsignOf(stoptime, pattern),
           directionId: otpDirection == null ? null : otpDirection === '1',
           departureTime,
           minutesRemaining: Math.floor(

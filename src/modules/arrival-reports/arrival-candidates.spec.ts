@@ -76,6 +76,36 @@ describe('toCandidates', () => {
     ]);
   });
 
+  it('says where it goes by its last stop when the feed has no headsign', () => {
+    const candidates = toCandidates(
+      {
+        stop: {
+          stoptimesForPatterns: [
+            {
+              pattern: {
+                route: { gtfsId: 'generalitat:R1' },
+                stops: [{ name: 'Barcelona' }, { name: 'Igualada' }],
+              },
+              stoptimes: [
+                stoptime('T1', {
+                  trip: {
+                    gtfsId: 'generalitat:T1',
+                    directionId: '1',
+                    tripHeadsign: null,
+                  },
+                }),
+              ],
+            },
+          ],
+        },
+      },
+      'generalitat:R1',
+      undefined,
+      'Europe/Madrid',
+    );
+    expect(candidates[0].headsign).toBe('Igualada');
+  });
+
   it('filters by direction and drops cancelled calls', () => {
     const candidates = toCandidates(
       result([

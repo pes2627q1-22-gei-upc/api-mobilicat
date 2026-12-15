@@ -19,6 +19,10 @@ export interface OtpStoptime {
 
 /** The next departures of one pattern (a variant of a line) at the stop. */
 export interface OtpPatternStoptimes {
-  pattern: { route: { gtfsId: string } };
+  pattern: {
+    route: { gtfsId: string };
+    /** In order: the last one is where the pattern ends. */
+    stops?: { name: string }[] | null;
+  };
   stoptimes: OtpStoptime[];
 }

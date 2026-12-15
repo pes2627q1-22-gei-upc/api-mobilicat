@@ -11,6 +11,7 @@ import { Route } from '../../database/entities/gtfs/route.entity';
 import { Stop } from '../../database/entities/gtfs/stop.entity';
 import { DelayPredictionService } from '../delays/delay-prediction.service';
 import { REALTIME_FEEDS } from '../delays/delays.constants';
+import { headsignOf } from '../otp/otp-headsign.helper';
 import { fromOtpId, toOtpId } from '../otp/otp-id.helper';
 import { OtpService } from '../otp/otp.service';
 import { ProvidersService } from '../providers/providers.service';
@@ -45,7 +46,7 @@ const DEPARTURES_QUERY = `
         numberOfDepartures: $numberOfDepartures
         omitNonPickups: true
       ) {
-        pattern { route { gtfsId } }
+        pattern { route { gtfsId } stops { name } }
         stoptimes {
           serviceDay
           scheduledArrival
@@ -72,6 +73,7 @@ interface Call {
   routeId: string;
   tripSourceId: string;
   directionId: boolean | null;
+  headsign: string | null;
   stoptime: OtpStoptime;
 }
 
@@ -197,7 +199,13 @@ export class DeparturesService {
         ) {
           continue;
         }
-        calls.push({ routeId, tripSourceId, directionId, stoptime });
+        calls.push({
+          routeId,
+          tripSourceId,
+          directionId,
+          headsign: headsignOf(stoptime, pattern),
+          stoptime,
+        });
       }
     }
     // Each pattern brings its own first departures, in no particular order
@@ -230,7 +238,7 @@ export class DeparturesService {
         serviceDate,
         routeId: call.routeId,
         directionId: call.directionId,
-        headsign: stoptime.headsign ?? stoptime.trip.tripHeadsign,
+        headsign: call.headsign,
         stopId,
         stopSourceId: stop.sourceId,
         stopSequence: stoptime.stopPosition,
