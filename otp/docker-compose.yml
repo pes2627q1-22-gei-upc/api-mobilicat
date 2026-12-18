@@ -4,6 +4,11 @@ services:
     command: --load --serve
     environment:
       JAVA_TOOL_OPTIONS: '-Xmx8g'
+      # Base URL of our API, used by the realtime feeds in router-config.json
+      MOBILICAT_API_URL: ${MOBILICAT_API_URL:-https://api.mobili.cat}
+    # Lets http://host.docker.internal:3000 reach the local API on Linux too
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
     ports:
       - '8080:8080'
     volumes:

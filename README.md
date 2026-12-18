@@ -162,6 +162,8 @@ Alguns operadors no publiquen un GTFS-RT que OTP pugui llegir directament, i l'A
 - TRAM (`/gtfs-rt/tram/{tbx,tbs}/trip-updates.pb` i `.../alerts.pb`): TRAM ja publica GTFS-RT, però cal un token OAuth2 que caduca cada hora i OTP no el sap renovar. `src/modules/tram-realtime/` el renova i reenvia els feeds tal com arriben, cada 30 s (previsions) i cada minut (avisos). TRAM no publica la posició dels tramvies: `GET /vehicles` l'estima amb l'hora prevista d'arribada a cada parada i el traçat d'OTP, i la marca amb `estimated: true`.
 - Generalitat (`/gtfs-rt/generalitat/trip-updates.pb`): es construeix amb els avisos d'arribada dels usuaris.
 
+OTP agafa aquests feeds de l'API indicada a `MOBILICAT_API_URL` (a `otp/.env`, sense `/` al final). Per defecte és la de producció (`https://api.mobili.cat`), així que un OTP local fa servir el temps real de producció. Per provar-lo amb l'API local, posa-hi `MOBILICAT_API_URL=http://host.docker.internal:3000` i reinicia OTP (`docker compose up -d` a `otp/`; no cal reconstruir el graf). Funciona a Linux, Windows i macOS. L'API local llavors necessita les seves pròpies credencials de TMB i TRAM al `.env`, o aquests feeds no tenen dades.
+
 Dins de Docker, `compose.yml` apunta `OTP_URL` a `http://host.docker.internal:8080`, és a dir, a l'OTP que corre a l'ordinador.
 
 ### Històric de retards
